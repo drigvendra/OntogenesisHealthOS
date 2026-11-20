@@ -33,12 +33,16 @@ if (-not (Test-Path $envFile)) {
     Write-Host 'Generated .env with random local secrets.'
 }
 
+if (-not (Select-String -Path $envFile -Pattern '^HOS_DEV_TOTP_SECRET=' -Quiet)) {
+    [IO.File]::AppendAllText($envFile, "HOS_DEV_TOTP_SECRET=$(New-Secret 10)`n", (New-Object Text.UTF8Encoding $false))
+}
+
 $cfg = @{}
 Get-Content $envFile | Where-Object { $_ -match '^[A-Z_]+=' } | ForEach-Object {
     $k, $v = $_ -split '=', 2; $cfg[$k] = $v
 }
 
-docker compose --env-file $envFile -f deploy/local/compose.yaml up -d --wait
+docker compose --env-file $envFile -f deploy/local/compose.yaml up -d --wait --wait-timeout 300
 if ($LASTEXITCODE -ne 0) { throw 'docker compose up failed.' }
 
 $api = 'services/core-api/src/HealthOS.CoreApi'
@@ -47,8 +51,10 @@ dotnet user-secrets set 'Database:ConnectionString' "$pg;Database=healthos;Usern
 dotnet user-secrets set 'Authentication:Oidc:ClientSecret' $cfg['HOS_BFF_CLIENT_SECRET'] --project $api | Out-Null
 
 # Database roles, module schemas and migrations (idempotent).
-dotnet build $api -v q | Out-Null
-$dll = Join-Path $root "$api/bin/Debug/net10.0/HealthOS.CoreApi.dll"
+New-Item -ItemType Directory -Force (Join-Path $root '.run') | Out-Null
+dotnet build $api -v q -o (Join-Path $root '.run/core-api') | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'core-api build failed.' }
+$dll = Join-Path $root '.run/core-api/HealthOS.CoreApi.dll'
 $env:Database__AdminConnectionString = "$pg;Database=postgres;Username=hos_superuser;Password=$($cfg['HOS_PG_SUPERUSER_PASSWORD'])"
 $env:Database__MigratorPassword = $cfg['HOS_MIGRATOR_PASSWORD']
 $env:Database__AppPassword = $cfg['HOS_APP_PASSWORD']
@@ -60,9 +66,4 @@ try {
     Remove-Item Env:Database__AdminConnectionString, Env:Database__MigratorPassword, Env:Database__AppPassword, Env:Database__MigratorConnectionString -ErrorAction SilentlyContinue
 }
 
-Write-Host ''
-Write-Host 'Local stack is up:'
-Write-Host '  Keycloak   http://localhost:8080   (realm healthos-dev; users synthetic.admin / synthetic.user, password in .env HOS_DEV_USER_PASSWORD)'
-Write-Host '  Jaeger     http://localhost:16686'
-Write-Host '  Mailpit    http://localhost:8025'
-Write-Host 'Next: dotnet run --project services/core-api/src/HealthOS.CoreApi   and   pnpm --filter @healthos/admin-web dev'
+Write-Host 'Stack is up and the database is migrated.'
