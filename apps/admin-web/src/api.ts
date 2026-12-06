@@ -88,6 +88,47 @@ export interface QualitySummary {
   training: { assigned: number; completed: number; open: number; overdue: number; completionRate: number | null };
   deviations: { open: number; minor: number; major: number; critical: number; openActions: number; overdueActions: number; closedLast90Days: number };
 }
+// ClinicOS (synthetic data only)
+export interface ClinicCapabilities {
+  readPatients: boolean; register: boolean; manageConsent: boolean; managePractitioners: boolean; manageAppointments: boolean;
+  writeNotes: boolean; signNotes: boolean; manageFollowUps: boolean; manageBilling: boolean; reports: boolean;
+}
+export interface PatientSummary { id: string; mrn: string; givenName: string; familyName: string; dateOfBirth: string; sex: string }
+export interface DuplicateCandidate { id: string; mrn: string; givenName: string; familyName: string; dateOfBirth: string; reasons: string[] }
+export interface Consent { id: string; kind: string; status: "granted" | "withdrawn"; grantedAt: string; grantedByName: string | null; withdrawnAt: string | null; note: string | null }
+export interface Patient extends PatientSummary { phone: string | null; email: string | null; createdAt: string; consents: Consent[] }
+export interface EncounterSummary { id: string; startedAt: string; practitionerName: string; status: string; noteStatus: string | null }
+export interface InvoiceSummary { id: string; number: string; patientId: string; patientName: string; mrn: string; currency: string; status: string; totalMinor: number; paidMinor: number; balanceMinor: number; createdAt: string }
+export interface Practitioner { id: string; userId: string; displayName: string; specialty: string; registrationNumber: string | null; active: boolean }
+export interface Appointment {
+  id: string; patientId: string; patientName: string; mrn: string; practitionerId: string; practitionerName: string; startsAt: string; endsAt: string;
+  reason: string | null; status: string; statusReason: string | null; encounterId: string | null;
+}
+export interface FollowUp {
+  id: string; patientId: string; patientName: string; encounterId: string | null; description: string; dueOn: string; assignedTo: string | null;
+  assignedToName: string | null; status: string; overdue: boolean; completedAt: string | null; outcome: string | null;
+}
+export interface PatientChart { patient: Patient; appointments: Appointment[]; encounters: EncounterSummary[]; followUps: FollowUp[]; invoices: InvoiceSummary[] }
+export interface ClinicalNote {
+  id: string; version: number; amendsNoteId: string | null; amendmentReason: string | null; subjective: string; objective: string; assessment: string; plan: string;
+  status: "draft" | "signed"; authorUserId: string; authorName: string | null; updatedAt: string; signedAt: string | null; signedBy: string | null; signedByName: string | null;
+  signatureMeaning: string | null; contentSha256: string | null; signatureSha256: string | null; superseded: boolean;
+}
+export interface Encounter {
+  id: string; patientId: string; patientName: string; mrn: string; appointmentId: string | null; practitionerId: string; practitionerName: string; practitionerUserId: string;
+  startedAt: string; status: "open" | "closed"; closedAt: string | null; notes: ClinicalNote[]; followUps: FollowUp[];
+}
+export interface InvoiceLine { id: string; description: string; quantity: number; unitPriceMinor: number; amountMinor: number }
+export interface Payment { id: string; receiptNumber: string; amountMinor: number; method: string; reference: string | null; receivedAt: string; receivedByName: string | null }
+export interface Invoice extends InvoiceSummary { encounterId: string | null; issuedAt: string | null; voidedAt: string | null; voidReason: string | null; lines: InvoiceLine[]; payments: Payment[] }
+export interface Receipt {
+  paymentId: string; receiptNumber: string; invoiceNumber: string; patientName: string; mrn: string; currency: string; amountMinor: number; method: string; reference: string | null;
+  receivedAt: string; receivedByName: string | null; invoiceTotalMinor: number; balanceAfterMinor: number; lines: InvoiceLine[];
+}
+export interface ClinicSummary {
+  from: string; to: string; newPatients: number; appointments: number; completed: number; cancelled: number; noShows: number; encounters: number;
+  unsignedNotesOlderThan24Hours: number; openFollowUps: number; overdueFollowUps: number; currency: string; invoicedMinor: number; collectedMinor: number; outstandingMinor: number;
+}
 export interface ConfigProfile { scope: string; key: string; displayName: string; note: string }
 
 export class ApiError extends Error {

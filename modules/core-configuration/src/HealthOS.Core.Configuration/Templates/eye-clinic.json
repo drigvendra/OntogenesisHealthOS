@@ -6,9 +6,9 @@
   "specialty": "vision",
   "modules": ["clinicos.core", "specialty.vision"],
   "roles": [
-    { "code": "ophthalmologist", "name": "Ophthalmologist", "permissions": ["clinicos.patients.read", "clinicos.appointments.manage", "clinicos.notes.write", "clinicos.notes.sign", "specialty.vision.exams.read", "specialty.vision.exams.write"] },
+    { "code": "ophthalmologist", "name": "Ophthalmologist", "permissions": ["clinicos.patients.read", "clinicos.appointments.manage", "clinicos.notes.write", "clinicos.notes.sign", "clinicos.followups.manage", "clinicos.reports.read", "specialty.vision.exams.read", "specialty.vision.exams.write"] },
     { "code": "optometrist", "name": "Optometrist", "permissions": ["clinicos.patients.read", "specialty.vision.exams.read", "specialty.vision.exams.write"] },
-    { "code": "front-desk", "name": "Front desk", "permissions": ["clinicos.patients.read", "clinicos.patients.register", "clinicos.appointments.manage", "clinicos.billing.manage"] }
+    { "code": "front-desk", "name": "Front desk", "permissions": ["clinicos.patients.read", "clinicos.patients.register", "clinicos.consent.manage", "clinicos.appointments.manage", "clinicos.followups.manage", "clinicos.billing.manage"] }
   ],
   "forms": [
     {

@@ -1,0 +1,345 @@
+using HealthOS.Platform.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace HealthOS.ClinicOS.Core;
+
+public sealed class Patient
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public required string Mrn { get; set; }
+    public required string GivenName { get; set; }
+    public required string FamilyName { get; set; }
+    public DateOnly DateOfBirth { get; set; }
+    public required string Sex { get; set; }
+    public string? Phone { get; set; }
+    public string? Email { get; set; }
+    public string? DuplicateOverrideReason { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid CreatedBy { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public Guid UpdatedBy { get; set; }
+}
+
+public sealed class Consent
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid PatientId { get; set; }
+    public required string Kind { get; set; }
+    public required string Status { get; set; }
+    public DateTimeOffset GrantedAt { get; set; }
+    public Guid GrantedBy { get; set; }
+    public DateTimeOffset? WithdrawnAt { get; set; }
+    public Guid? WithdrawnBy { get; set; }
+    public string? Note { get; set; }
+}
+
+public sealed class Practitioner
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid UserId { get; set; }
+    public required string DisplayName { get; set; }
+    public required string Specialty { get; set; }
+    public string? RegistrationNumber { get; set; }
+    public bool Active { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public sealed class Appointment
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid PatientId { get; set; }
+    public Guid PractitionerId { get; set; }
+    public DateTimeOffset StartsAt { get; set; }
+    public DateTimeOffset EndsAt { get; set; }
+    public string? Reason { get; set; }
+    public required string Status { get; set; }
+    public string? StatusReason { get; set; }
+    public DateTimeOffset? CheckedInAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid CreatedBy { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+public sealed class Encounter
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid PatientId { get; set; }
+    public Guid? AppointmentId { get; set; }
+    public Guid PractitionerId { get; set; }
+    public DateTimeOffset StartedAt { get; set; }
+    public Guid StartedBy { get; set; }
+    public required string Status { get; set; }
+    public DateTimeOffset? ClosedAt { get; set; }
+    public Guid? ClosedBy { get; set; }
+}
+
+public sealed class ClinicalNote
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid EncounterId { get; set; }
+    public Guid PatientId { get; set; }
+    public int Version { get; set; }
+    public Guid? AmendsNoteId { get; set; }
+    public string? AmendmentReason { get; set; }
+    public required string Subjective { get; set; }
+    public required string Objective { get; set; }
+    public required string Assessment { get; set; }
+    public required string Plan { get; set; }
+    public required string Status { get; set; }
+    public Guid AuthorUserId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public DateTimeOffset? SignedAt { get; set; }
+    public Guid? SignedBy { get; set; }
+    public string? SignatureMeaning { get; set; }
+    public string? ContentSha256 { get; set; }
+    public string? SignatureSha256 { get; set; }
+}
+
+public sealed class FollowUp
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid PatientId { get; set; }
+    public Guid? EncounterId { get; set; }
+    public required string Description { get; set; }
+    public DateOnly DueOn { get; set; }
+    public Guid? AssignedTo { get; set; }
+    public required string Status { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid CreatedBy { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
+    public Guid? CompletedBy { get; set; }
+    public string? Outcome { get; set; }
+}
+
+public sealed class Invoice
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public required string Number { get; set; }
+    public Guid PatientId { get; set; }
+    public Guid? EncounterId { get; set; }
+    public required string Currency { get; set; }
+    public required string Status { get; set; }
+    public long TotalMinor { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid CreatedBy { get; set; }
+    public DateTimeOffset? IssuedAt { get; set; }
+    public Guid? IssuedBy { get; set; }
+    public DateTimeOffset? VoidedAt { get; set; }
+    public Guid? VoidedBy { get; set; }
+    public string? VoidReason { get; set; }
+}
+
+public sealed class InvoiceLine
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid InvoiceId { get; set; }
+    public required string Description { get; set; }
+    public int Quantity { get; set; }
+    public long UnitPriceMinor { get; set; }
+    public long AmountMinor { get; set; }
+}
+
+public sealed class Payment
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid InvoiceId { get; set; }
+    public required string ReceiptNumber { get; set; }
+    public long AmountMinor { get; set; }
+    public required string Method { get; set; }
+    public string? Reference { get; set; }
+    public DateTimeOffset ReceivedAt { get; set; }
+    public Guid ReceivedBy { get; set; }
+}
+
+public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) : ModuleDbContext(options)
+{
+    public const string SchemaName = "clinicos";
+
+    protected override string Schema => SchemaName;
+
+    public DbSet<Patient> Patients => Set<Patient>();
+    public DbSet<Consent> Consents => Set<Consent>();
+    public DbSet<Practitioner> Practitioners => Set<Practitioner>();
+    public DbSet<Appointment> Appointments => Set<Appointment>();
+    public DbSet<Encounter> Encounters => Set<Encounter>();
+    public DbSet<ClinicalNote> Notes => Set<ClinicalNote>();
+    public DbSet<FollowUp> FollowUps => Set<FollowUp>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
+    public DbSet<Payment> Payments => Set<Payment>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<Patient>(e =>
+        {
+            e.ToTable("patient");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.Mrn).HasColumnName("mrn");
+            e.Property(x => x.GivenName).HasColumnName("given_name");
+            e.Property(x => x.FamilyName).HasColumnName("family_name");
+            e.Property(x => x.DateOfBirth).HasColumnName("date_of_birth");
+            e.Property(x => x.Sex).HasColumnName("sex");
+            e.Property(x => x.Phone).HasColumnName("phone");
+            e.Property(x => x.Email).HasColumnName("email");
+            e.Property(x => x.DuplicateOverrideReason).HasColumnName("duplicate_override_reason");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.CreatedBy).HasColumnName("created_by");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+        });
+        modelBuilder.Entity<Consent>(e =>
+        {
+            e.ToTable("consent");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.Kind).HasColumnName("kind");
+            e.Property(x => x.Status).HasColumnName("status");
+            e.Property(x => x.GrantedAt).HasColumnName("granted_at");
+            e.Property(x => x.GrantedBy).HasColumnName("granted_by");
+            e.Property(x => x.WithdrawnAt).HasColumnName("withdrawn_at");
+            e.Property(x => x.WithdrawnBy).HasColumnName("withdrawn_by");
+            e.Property(x => x.Note).HasColumnName("note");
+        });
+        modelBuilder.Entity<Practitioner>(e =>
+        {
+            e.ToTable("practitioner");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.UserId).HasColumnName("user_id");
+            e.Property(x => x.DisplayName).HasColumnName("display_name");
+            e.Property(x => x.Specialty).HasColumnName("specialty");
+            e.Property(x => x.RegistrationNumber).HasColumnName("registration_number");
+            e.Property(x => x.Active).HasColumnName("active");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+        });
+        modelBuilder.Entity<Appointment>(e =>
+        {
+            e.ToTable("appointment");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.PractitionerId).HasColumnName("practitioner_id");
+            e.Property(x => x.StartsAt).HasColumnName("starts_at");
+            e.Property(x => x.EndsAt).HasColumnName("ends_at");
+            e.Property(x => x.Reason).HasColumnName("reason");
+            e.Property(x => x.Status).HasColumnName("status");
+            e.Property(x => x.StatusReason).HasColumnName("status_reason");
+            e.Property(x => x.CheckedInAt).HasColumnName("checked_in_at");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.CreatedBy).HasColumnName("created_by");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+        });
+        modelBuilder.Entity<Encounter>(e =>
+        {
+            e.ToTable("encounter");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.AppointmentId).HasColumnName("appointment_id");
+            e.Property(x => x.PractitionerId).HasColumnName("practitioner_id");
+            e.Property(x => x.StartedAt).HasColumnName("started_at");
+            e.Property(x => x.StartedBy).HasColumnName("started_by");
+            e.Property(x => x.Status).HasColumnName("status");
+            e.Property(x => x.ClosedAt).HasColumnName("closed_at");
+            e.Property(x => x.ClosedBy).HasColumnName("closed_by");
+        });
+        modelBuilder.Entity<ClinicalNote>(e =>
+        {
+            e.ToTable("clinical_note");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.EncounterId).HasColumnName("encounter_id");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.Version).HasColumnName("version");
+            e.Property(x => x.AmendsNoteId).HasColumnName("amends_note_id");
+            e.Property(x => x.AmendmentReason).HasColumnName("amendment_reason");
+            e.Property(x => x.Subjective).HasColumnName("subjective");
+            e.Property(x => x.Objective).HasColumnName("objective");
+            e.Property(x => x.Assessment).HasColumnName("assessment");
+            e.Property(x => x.Plan).HasColumnName("plan");
+            e.Property(x => x.Status).HasColumnName("status");
+            e.Property(x => x.AuthorUserId).HasColumnName("author_user_id");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.Property(x => x.SignedAt).HasColumnName("signed_at");
+            e.Property(x => x.SignedBy).HasColumnName("signed_by");
+            e.Property(x => x.SignatureMeaning).HasColumnName("signature_meaning");
+            e.Property(x => x.ContentSha256).HasColumnName("content_sha256");
+            e.Property(x => x.SignatureSha256).HasColumnName("signature_sha256");
+        });
+        modelBuilder.Entity<FollowUp>(e =>
+        {
+            e.ToTable("follow_up");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.EncounterId).HasColumnName("encounter_id");
+            e.Property(x => x.Description).HasColumnName("description");
+            e.Property(x => x.DueOn).HasColumnName("due_on");
+            e.Property(x => x.AssignedTo).HasColumnName("assigned_to");
+            e.Property(x => x.Status).HasColumnName("status");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.CreatedBy).HasColumnName("created_by");
+            e.Property(x => x.CompletedAt).HasColumnName("completed_at");
+            e.Property(x => x.CompletedBy).HasColumnName("completed_by");
+            e.Property(x => x.Outcome).HasColumnName("outcome");
+        });
+        modelBuilder.Entity<Invoice>(e =>
+        {
+            e.ToTable("invoice");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.Number).HasColumnName("number");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.EncounterId).HasColumnName("encounter_id");
+            e.Property(x => x.Currency).HasColumnName("currency");
+            e.Property(x => x.Status).HasColumnName("status");
+            e.Property(x => x.TotalMinor).HasColumnName("total_minor");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.CreatedBy).HasColumnName("created_by");
+            e.Property(x => x.IssuedAt).HasColumnName("issued_at");
+            e.Property(x => x.IssuedBy).HasColumnName("issued_by");
+            e.Property(x => x.VoidedAt).HasColumnName("voided_at");
+            e.Property(x => x.VoidedBy).HasColumnName("voided_by");
+            e.Property(x => x.VoidReason).HasColumnName("void_reason");
+        });
+        modelBuilder.Entity<InvoiceLine>(e =>
+        {
+            e.ToTable("invoice_line");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.InvoiceId).HasColumnName("invoice_id");
+            e.Property(x => x.Description).HasColumnName("description");
+            e.Property(x => x.Quantity).HasColumnName("quantity");
+            e.Property(x => x.UnitPriceMinor).HasColumnName("unit_price_minor");
+            e.Property(x => x.AmountMinor).HasColumnName("amount_minor");
+        });
+        modelBuilder.Entity<Payment>(e =>
+        {
+            e.ToTable("payment");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.InvoiceId).HasColumnName("invoice_id");
+            e.Property(x => x.ReceiptNumber).HasColumnName("receipt_number");
+            e.Property(x => x.AmountMinor).HasColumnName("amount_minor");
+            e.Property(x => x.Method).HasColumnName("method");
+            e.Property(x => x.Reference).HasColumnName("reference");
+            e.Property(x => x.ReceivedAt).HasColumnName("received_at");
+            e.Property(x => x.ReceivedBy).HasColumnName("received_by");
+        });
+    }
+}

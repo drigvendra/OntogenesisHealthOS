@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "displayName": "Dental pack",
   "requiresCore": "^0.1.0",
-  "dependencies": [{ "id": "clinicos.core", "version": "^0.1.0" }],
+  "dependencies": [{ "id": "clinicos.core", "version": "^0.2.0" }],
   "license": { "productCode": "DENTAL", "feature": "pack" },
   "capabilities": [],
   "permissions": [

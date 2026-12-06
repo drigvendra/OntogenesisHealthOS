@@ -1,0 +1,84 @@
+namespace HealthOS.ClinicOS.Core.Contracts;
+
+public static class ClinicProblems
+{
+    public const string NotFound = "NOT_FOUND";
+    public const string Validation = "VALIDATION";
+    public const string Conflict = "CONFLICT";
+    public const string Forbidden = "FORBIDDEN";
+    public const string PossibleDuplicate = "POSSIBLE_DUPLICATE";
+    public const string ConsentRequired = "CONSENT_REQUIRED";
+    public const string DoubleBooked = "DOUBLE_BOOKED";
+    public const string ReauthenticationRequired = "REAUTH_REQUIRED";
+    public const string SignatureMeaningRequired = "SIGNATURE_MEANING_REQUIRED";
+}
+
+public static class ConsentKinds
+{
+    public const string Treatment = "treatment";
+    public const string DataProcessing = "data-processing";
+    public const string Communication = "communication";
+    public static readonly IReadOnlyList<string> All = [Treatment, DataProcessing, Communication];
+}
+
+public sealed record PatientSummary(Guid Id, string Mrn, string GivenName, string FamilyName, DateOnly DateOfBirth, string Sex);
+
+public sealed record DuplicateCandidate(Guid Id, string Mrn, string GivenName, string FamilyName, DateOnly DateOfBirth, IReadOnlyList<string> Reasons);
+
+public sealed record ConsentDto(Guid Id, string Kind, string Status, DateTimeOffset GrantedAt, string? GrantedByName, DateTimeOffset? WithdrawnAt, string? Note);
+
+public sealed record PatientDto(
+    Guid Id, string Mrn, string GivenName, string FamilyName, DateOnly DateOfBirth, string Sex, string? Phone, string? Email,
+    DateTimeOffset CreatedAt, IReadOnlyList<ConsentDto> Consents);
+
+public sealed record EncounterSummary(Guid Id, DateTimeOffset StartedAt, string PractitionerName, string Status, string? NoteStatus);
+
+public sealed record InvoiceSummary(Guid Id, string Number, Guid PatientId, string PatientName, string Mrn, string Currency, string Status,
+    long TotalMinor, long PaidMinor, long BalanceMinor, DateTimeOffset CreatedAt);
+
+public sealed record PatientChartDto(
+    PatientDto Patient, IReadOnlyList<AppointmentDto> Appointments, IReadOnlyList<EncounterSummary> Encounters,
+    IReadOnlyList<FollowUpDto> FollowUps, IReadOnlyList<InvoiceSummary> Invoices);
+
+public sealed record PractitionerDto(Guid Id, Guid UserId, string DisplayName, string Specialty, string? RegistrationNumber, bool Active);
+
+public sealed record PersonDto(Guid UserId, string? DisplayName);
+
+public sealed record AppointmentDto(
+    Guid Id, Guid PatientId, string PatientName, string Mrn, Guid PractitionerId, string PractitionerName,
+    DateTimeOffset StartsAt, DateTimeOffset EndsAt, string? Reason, string Status, string? StatusReason, Guid? EncounterId);
+
+public sealed record NoteDto(
+    Guid Id, int Version, Guid? AmendsNoteId, string? AmendmentReason, string Subjective, string Objective, string Assessment, string Plan,
+    string Status, Guid AuthorUserId, string? AuthorName, DateTimeOffset UpdatedAt, DateTimeOffset? SignedAt, Guid? SignedBy, string? SignedByName,
+    string? SignatureMeaning, string? ContentSha256, string? SignatureSha256, bool Superseded);
+
+public sealed record FollowUpDto(
+    Guid Id, Guid PatientId, string PatientName, Guid? EncounterId, string Description, DateOnly DueOn, Guid? AssignedTo, string? AssignedToName,
+    string Status, bool Overdue, DateTimeOffset? CompletedAt, string? Outcome);
+
+public sealed record EncounterDto(
+    Guid Id, Guid PatientId, string PatientName, string Mrn, Guid? AppointmentId, Guid PractitionerId, string PractitionerName, Guid PractitionerUserId,
+    DateTimeOffset StartedAt, string Status, DateTimeOffset? ClosedAt, IReadOnlyList<NoteDto> Notes, IReadOnlyList<FollowUpDto> FollowUps);
+
+public sealed record InvoiceLineDto(Guid Id, string Description, int Quantity, long UnitPriceMinor, long AmountMinor);
+
+public sealed record PaymentDto(Guid Id, string ReceiptNumber, long AmountMinor, string Method, string? Reference, DateTimeOffset ReceivedAt, string? ReceivedByName);
+
+public sealed record InvoiceDto(
+    Guid Id, string Number, Guid PatientId, string PatientName, string Mrn, Guid? EncounterId, string Currency, string Status,
+    long TotalMinor, long PaidMinor, long BalanceMinor, DateTimeOffset CreatedAt, DateTimeOffset? IssuedAt, DateTimeOffset? VoidedAt, string? VoidReason,
+    IReadOnlyList<InvoiceLineDto> Lines, IReadOnlyList<PaymentDto> Payments);
+
+public sealed record ReceiptDto(
+    Guid PaymentId, string ReceiptNumber, string InvoiceNumber, string PatientName, string Mrn, string Currency, long AmountMinor, string Method, string? Reference,
+    DateTimeOffset ReceivedAt, string? ReceivedByName, long InvoiceTotalMinor, long BalanceAfterMinor, IReadOnlyList<InvoiceLineDto> Lines);
+
+public sealed record ClinicSummaryDto(
+    DateOnly From, DateOnly To, int NewPatients, int Appointments, int Completed, int Cancelled, int NoShows, int Encounters,
+    int UnsignedNotesOlderThan24Hours, int OpenFollowUps, int OverdueFollowUps, string Currency, long InvoicedMinor, long CollectedMinor, long OutstandingMinor);
+
+/// <summary>What the signed-in member may do in ClinicOS (the UI offers only these; each endpoint still checks).</summary>
+public sealed record ClinicCapabilities(
+    bool ReadPatients, bool Register, bool ManageConsent, bool ManagePractitioners, bool ManageAppointments, bool WriteNotes, bool SignNotes,
+    bool ManageFollowUps, bool ManageBilling, bool Reports);

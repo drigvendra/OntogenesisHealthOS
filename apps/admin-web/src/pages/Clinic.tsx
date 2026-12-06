@@ -1,0 +1,862 @@
+import {
+  Alert, Badge, Button, Card, DataTable, EmptyState, HelpPanel, PageHeader, SelectField, StatCard, TextAreaField, TextField,
+} from "@healthos/ui-kit";
+import {
+  ArrowLeft, Banknote, BadgeCheck, CalendarDays, ClipboardPlus, FileText, HeartPulse, ListTodo, LogIn, PenLine, Plus, Printer, Receipt,
+  RotateCcw, Search, Stethoscope, UserPlus, UserRound, Users, Wallet,
+} from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import {
+  ApiError, loginUrl, post, put, type Appointment, type ClinicCapabilities, type ClinicSummary, type DuplicateCandidate, type Encounter, type FollowUp,
+  type Invoice, type InvoiceSummary, type Patient, type PatientChart, type PatientSummary, type Practitioner, type Receipt as ReceiptData,
+} from "../api";
+import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
+
+const API = "/api/clinicos";
+const useCaps = () => useApi<ClinicCapabilities>(`${API}/me`).data;
+
+export function money(minor: number, currency: string): string {
+  return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(minor / 100);
+}
+
+const day = (iso: string) => new Date(iso).toLocaleDateString();
+/** A calendar date (YYYY-MM-DD) shown without any time-zone shift. */
+const dateOnly = (d: string) => {
+  const [y, m, dd] = d.split("-").map(Number);
+  return new Date(y ?? 1970, (m ?? 1) - 1, dd ?? 1).toLocaleDateString();
+};
+const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const ageOf = (dob: string) => {
+  const [y, m, dd] = dob.split("-").map(Number);
+  const now = new Date();
+  return now.getFullYear() - (y ?? 0) - (now < new Date(now.getFullYear(), (m ?? 1) - 1, dd ?? 1) ? 1 : 0);
+};
+
+const apptTone = (s: string) => (s === "completed" ? "success" : s === "checked-in" ? "info" : s === "booked" ? "neutral" : "warning");
+
+function BackLink({ to, label }: { to: string; label: string }) {
+  return <Link to={to} className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-text"><ArrowLeft className="size-4" /> {label}</Link>;
+}
+
+function SyntheticNotice() {
+  return (
+    <Alert tone="warning" title="Synthetic data only">
+      This environment is for development and demonstration. Never enter real patients' names, dates of birth or health information.
+    </Alert>
+  );
+}
+
+// ---------- overview ----------
+
+export function ClinicHomePage() {
+  const caps = useCaps();
+  const [{ from, to }] = useState(() => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    return { from: start.toISOString(), to: end.toISOString() };
+  });
+  const today = useApi<Appointment[]>(`${API}/appointments?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+  const summary = useApi<ClinicSummary>(caps?.reports ? `${API}/reports/summary` : null);
+  const s = summary.data;
+  const waiting = (today.data ?? []).filter((a) => a.status === "checked-in").length;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader icon={<HeartPulse />} title="Clinic" description="Today's patients, the work in progress and the last 30 days at a glance. Figures are counted from the records." />
+      <SyntheticNotice />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard icon={<CalendarDays />} label="Appointments today" value={today.data ? today.data.length : "—"} hint={`${waiting} checked in and waiting`} />
+        {s ? (
+          <>
+            <StatCard icon={<Stethoscope />} label="Encounters (30 days)" value={s.encounters} hint={`${s.unsignedNotesOlderThan24Hours} notes unsigned for over 24 hours`} />
+            <StatCard icon={<ListTodo />} label="Open follow-ups" value={s.openFollowUps} hint={`${s.overdueFollowUps} overdue`} />
+            <StatCard icon={<Wallet />} label="Collected (30 days)" value={money(s.collectedMinor, s.currency)} hint={`${money(s.outstandingMinor, s.currency)} outstanding`} />
+          </>
+        ) : null}
+      </div>
+      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+        <Card title="Today" icon={<CalendarDays />} actions={<Link className="text-sm font-medium text-brand-700 hover:underline" to="/clinic/appointments">Full schedule</Link>}>
+          <QueryState error={today.error} isPending={today.isPending} label="appointments" />
+          {today.data ? <AppointmentTable rows={today.data} caps={caps} /> : null}
+        </Card>
+        <PatientSearch />
+      </div>
+    </div>
+  );
+}
+
+
+function PatientSearch() {
+  const [q, setQ] = useState("");
+  const [submitted, setSubmitted] = useState("");
+  const results = useApi<PatientSummary[]>(submitted.length >= 2 ? `${API}/patients?q=${encodeURIComponent(submitted)}` : null);
+  return (
+    <Card title="Find a patient" icon={<Search />}>
+      <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); setSubmitted(q.trim()); }}>
+        <div className="flex-1"><TextField label="Name, MRN or date of birth (YYYY-MM-DD)" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <Button type="submit" variant="secondary" icon={<Search />}>Search</Button>
+      </form>
+      <QueryState error={results.error} isPending={results.isPending && submitted.length >= 2} label="patients" />
+      {results.data ? (
+        <ul className="mt-4 divide-y divide-border text-sm">
+          {results.data.length === 0 ? <li className="py-2 text-text-muted">No matching patients.</li> : null}
+          {results.data.map((p) => (
+            <li key={p.id} className="py-2">
+              <Link className="font-medium text-brand-700 hover:underline" to={`/clinic/patients/${p.id}`}>{p.familyName}, {p.givenName}</Link>
+              <span className="ml-2 text-text-muted">{p.mrn} · born {dateOnly(p.dateOfBirth)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Card>
+  );
+}
+
+// ---------- patients ----------
+
+export function PatientsPage() {
+  const caps = useCaps();
+  return (
+    <div className="space-y-6">
+      <BackLink to="/clinic" label="Clinic" />
+      <PageHeader icon={<Users />} title="Patients" description="Search the register or add a new patient. Opening a patient's record is logged in the audit trail." />
+      <SyntheticNotice />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <PatientSearch />
+        {caps?.register ? <RegisterPatient /> : null}
+      </div>
+    </div>
+  );
+}
+
+function RegisterPatient() {
+  const navigate = useNavigate();
+  const [f, setF] = useState({ givenName: "", familyName: "", dateOfBirth: "", sex: "unknown", phone: "", email: "" });
+  const [reason, setReason] = useState("");
+  const [candidates, setCandidates] = useState<DuplicateCandidate[] | null>(null);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => { setF({ ...f, [k]: e.target.value }); setCandidates(null); };
+  const s = useSubmit([], "Patient registered");
+  return (
+    <Card title="Register a patient" icon={<UserPlus />}>
+      <form className="space-y-3" onSubmit={(e) => void s.run(e, async () => {
+        try {
+          const created = await post<Patient>(`${API}/patients`, { ...f, phone: f.phone || null, email: f.email || null, duplicateOverrideReason: candidates ? reason : null });
+          navigate(`/clinic/patients/${created.id}`);
+        } catch (err) {
+          const body = err instanceof ApiError ? (err.body as { code?: string; candidates?: DuplicateCandidate[] } | undefined) : undefined;
+          if (body?.code === "POSSIBLE_DUPLICATE" && body.candidates) { setCandidates(body.candidates); return; }
+          throw err;
+        }
+      })}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField label="Given name" value={f.givenName} onChange={set("givenName")} required maxLength={100} />
+          <TextField label="Family name" value={f.familyName} onChange={set("familyName")} required maxLength={100} />
+          <TextField label="Date of birth" type="date" value={f.dateOfBirth} onChange={set("dateOfBirth")} required />
+          <SelectField label="Sex" value={f.sex} onChange={set("sex")}>
+            {["female", "male", "other", "unknown"].map((x) => <option key={x} value={x}>{x}</option>)}
+          </SelectField>
+          <TextField label="Phone (optional)" value={f.phone} onChange={set("phone")} maxLength={32} />
+          <TextField label="Email (optional)" type="email" value={f.email} onChange={set("email")} maxLength={200} />
+        </div>
+        {candidates ? (
+          <Alert tone="warning" title="This patient may already be registered">
+            <ul className="mt-2 space-y-1">
+              {candidates.map((c) => (
+                <li key={c.id}><Link className="font-medium underline" to={`/clinic/patients/${c.id}`}>{c.familyName}, {c.givenName} ({c.mrn})</Link> — {c.reasons.join(", ")}</li>
+              ))}
+            </ul>
+            <div className="mt-3"><TextField label="Reason this is a different person" value={reason} onChange={(e) => setReason(e.target.value)} required maxLength={500} /></div>
+          </Alert>
+        ) : null}
+        <SubmitError error={s.error} />
+        <Button type="submit" icon={<UserPlus />} disabled={s.busy}>{candidates ? "Register anyway" : "Register"}</Button>
+      </form>
+    </Card>
+  );
+}
+
+export function PatientPage() {
+  const { patientId } = useParams();
+  const caps = useCaps();
+  const path = `${API}/patients/${patientId}`;
+  const chart = useApi<PatientChart>(path);
+  const c = chart.data;
+  return (
+    <div className="space-y-6">
+      <BackLink to="/clinic/patients" label="Patients" />
+      <QueryState error={chart.error} isPending={chart.isPending} label="patient" />
+      {c ? (
+        <>
+          <PageHeader icon={<UserRound />} title={`${c.patient.familyName}, ${c.patient.givenName}`}
+            description={`${c.patient.mrn} · born ${dateOnly(c.patient.dateOfBirth)} (age ${ageOf(c.patient.dateOfBirth)}) · ${c.patient.sex}${c.patient.phone ? ` · ${c.patient.phone}` : ""}`} />
+          <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
+            <div className="space-y-6">
+              <Card title="Appointments" icon={<CalendarDays />}><AppointmentTable rows={c.appointments} caps={caps} showPatient={false} /></Card>
+              <Card title="Encounters" icon={<Stethoscope />}>
+                <DataTable caption="Encounters" rows={c.encounters} rowKey={(e) => e.id} empty="No encounters yet."
+                  columns={[
+                    { header: "Date", cell: (e) => <Link className="font-medium text-brand-700 hover:underline" to={`/clinic/encounters/${e.id}`}>{formatDate(e.startedAt)}</Link> },
+                    { header: "Practitioner", cell: (e) => e.practitionerName },
+                    { header: "Status", cell: (e) => <Badge tone={e.status === "closed" ? "success" : "info"}>{e.status}</Badge> },
+                    { header: "Note", cell: (e) => (e.noteStatus === "signed" ? <Badge tone="success">signed</Badge> : e.noteStatus ? <Badge tone="warning">draft</Badge> : "—") },
+                  ]} />
+              </Card>
+              <FollowUpCard rows={c.followUps} invalidate={[path]} canManage={!!caps?.manageFollowUps} />
+              {caps?.manageBilling ? <InvoicesCard rows={c.invoices} /> : null}
+            </div>
+            <div className="space-y-6">
+              <ConsentCard patient={c.patient} path={path} canManage={!!caps?.manageConsent} />
+              {caps?.manageAppointments ? <BookAppointment patientId={c.patient.id} invalidate={[path]} /> : null}
+              {caps?.writeNotes ? <WalkIn patientId={c.patient.id} /> : null}
+              {caps?.manageBilling ? <NewInvoice patientId={c.patient.id} /> : null}
+            </div>
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function ConsentCard({ patient, path, canManage }: { patient: Patient; path: string; canManage: boolean }) {
+  const [kind, setKind] = useState("treatment");
+  const [note, setNote] = useState("");
+  const s = useSubmit([path], "Consent recorded");
+  const w = useSubmit([path], "Consent withdrawn");
+  const active = patient.consents.filter((c) => c.status === "granted");
+  return (
+    <Card title="Consent" icon={<BadgeCheck />}>
+      {!active.some((c) => c.kind === "treatment") ? <Alert tone="warning" title="No consent to treatment recorded">An encounter cannot be started until it is recorded.</Alert> : null}
+      <ul className="my-3 space-y-2 text-sm">
+        {patient.consents.map((c) => (
+          <li key={c.id} className="flex items-center justify-between gap-2">
+            <span><Badge tone={c.status === "granted" ? "success" : "neutral"}>{c.kind}</Badge> <span className="text-text-muted">{c.status} {day(c.withdrawnAt ?? c.grantedAt)}</span></span>
+            {canManage && c.status === "granted"
+              ? <Button variant="ghost" disabled={w.busy} onClick={() => void w.run(null, () => post(`${path}/consents/${c.id}/withdraw`, {}))}>Withdraw</Button> : null}
+          </li>
+        ))}
+      </ul>
+      <SubmitError error={w.error} />
+      {canManage ? (
+        <form className="space-y-2" onSubmit={(e) => void s.run(e, () => post(`${path}/consents`, { kind, note: note || null }))}>
+          <SelectField label="Record consent" value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="treatment">Treatment</option><option value="data-processing">Data processing</option><option value="communication">Communication</option>
+          </SelectField>
+          <TextField label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
+          <SubmitError error={s.error} />
+          <Button type="submit" variant="secondary" disabled={s.busy}>Record</Button>
+        </form>
+      ) : null}
+    </Card>
+  );
+}
+
+function BookAppointment({ patientId, invalidate }: { patientId: string; invalidate: string[] }) {
+  const practitioners = useApi<Practitioner[]>(`${API}/practitioners`);
+  const [practitioner, setPractitioner] = useState("");
+  const [start, setStart] = useState("");
+  const [minutes, setMinutes] = useState("");
+  const [reason, setReason] = useState("");
+  const s = useSubmit(invalidate, "Appointment booked");
+  const chosen = practitioner || practitioners.data?.[0]?.id || "";
+  if (practitioners.data?.length === 0) {
+    return <Card title="Book an appointment" icon={<CalendarDays />}><EmptyState icon={<Stethoscope />} title="No practitioners yet" description="Add practitioners under Clinic → Practitioners." /></Card>;
+  }
+  return (
+    <Card title="Book an appointment" icon={<CalendarDays />}>
+      <form className="space-y-3" onSubmit={(e) => void s.run(e, () => post(`${API}/appointments`, {
+        patientId, practitionerId: chosen, startsAt: new Date(start).toISOString(), minutes: minutes ? Number(minutes) : null, reason: reason || null,
+      }))}>
+        <SelectField label="Practitioner" value={chosen} onChange={(e) => setPractitioner(e.target.value)}>
+          {(practitioners.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.displayName} · {p.specialty}</option>)}
+        </SelectField>
+        <TextField label="Start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} required />
+        <TextField label="Length (minutes)" type="number" min={5} max={480} value={minutes} onChange={(e) => setMinutes(e.target.value)} hint="Empty = clinic default" />
+        <TextField label="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+        <SubmitError error={s.error} />
+        <Button type="submit" icon={<Plus />} disabled={s.busy || !chosen}>Book</Button>
+      </form>
+    </Card>
+  );
+}
+
+function WalkIn({ patientId }: { patientId: string }) {
+  const practitioners = useApi<Practitioner[]>(`${API}/practitioners`);
+  const [practitioner, setPractitioner] = useState("");
+  const navigate = useNavigate();
+  const s = useSubmit([]);
+  const chosen = practitioner || practitioners.data?.[0]?.id || "";
+  return (
+    <Card title="Walk-in encounter" icon={<Stethoscope />}>
+      <form className="space-y-3" onSubmit={(e) => void s.run(e, async () => {
+        const enc = await post<Encounter>(`${API}/encounters`, { patientId, practitionerId: chosen });
+        navigate(`/clinic/encounters/${enc.id}`);
+      })}>
+        <SelectField label="Practitioner" value={chosen} onChange={(e) => setPractitioner(e.target.value)}>
+          {(practitioners.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.displayName}</option>)}
+        </SelectField>
+        <SubmitError error={s.error} />
+        <Button type="submit" variant="secondary" disabled={s.busy || !chosen}>Start encounter</Button>
+      </form>
+    </Card>
+  );
+}
+
+// ---------- appointments ----------
+
+function AppointmentTable({ rows, caps, showPatient = true }: { rows: Appointment[]; caps: ClinicCapabilities | undefined; showPatient?: boolean }) {
+  return (
+    <DataTable caption="Appointments" rows={rows} rowKey={(a) => a.id}
+      empty={<EmptyState icon={<CalendarDays />} title="No appointments" />}
+      columns={[
+        { header: "Time", cell: (a) => <span>{showPatient ? time(a.startsAt) : formatDate(a.startsAt)}</span> },
+        ...(showPatient ? [{ header: "Patient", cell: (a: Appointment) => <Link className="font-medium text-brand-700 hover:underline" to={`/clinic/patients/${a.patientId}`}>{a.patientName}</Link> }] : []),
+        { header: "Practitioner", cell: (a) => a.practitionerName },
+        { header: "Status", cell: (a) => <Badge tone={apptTone(a.status)}>{a.status}</Badge> },
+        { header: "Actions", cell: (a) => <AppointmentActions a={a} caps={caps} /> },
+      ]} />
+  );
+}
+
+function AppointmentActions({ a, caps }: { a: Appointment; caps: ClinicCapabilities | undefined }) {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const s = useSubmit([]);
+  const [cancelling, setCancelling] = useState(false);
+  const [reason, setReason] = useState("");
+  const act = (action: string, body: unknown = {}) =>
+    void s.run(null, () => post(`${API}/appointments/${a.id}/${action}`, body)).then(async (ok) => { if (ok) await qc.invalidateQueries(); });
+  if (a.encounterId) return <Link className="text-sm font-medium text-brand-700 hover:underline" to={`/clinic/encounters/${a.encounterId}`}>Open encounter</Link>;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {caps?.manageAppointments && a.status === "booked" ? <Button variant="secondary" icon={<LogIn />} disabled={s.busy} onClick={() => act("check-in")}>Check in</Button> : null}
+      {caps?.writeNotes && a.status === "checked-in" ? (
+        <Button icon={<Stethoscope />} disabled={s.busy} onClick={() => void s.run(null, async () => {
+          const enc = await post<Encounter>(`${API}/encounters`, { appointmentId: a.id });
+          navigate(`/clinic/encounters/${enc.id}`);
+        })}>Start encounter</Button>
+      ) : null}
+      {caps?.manageAppointments && a.status === "booked" && new Date(a.startsAt) <= new Date()
+        ? <Button variant="ghost" disabled={s.busy} onClick={() => act("no-show")}>No-show</Button> : null}
+      {caps?.manageAppointments && (a.status === "booked" || a.status === "checked-in") ? (
+        cancelling ? (
+          <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); act("cancel", { reason }); }}>
+            <TextField label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} required maxLength={500} />
+            <Button type="submit" variant="danger" disabled={s.busy}>Cancel appointment</Button>
+          </form>
+        ) : <Button variant="ghost" onClick={() => setCancelling(true)}>Cancel…</Button>
+      ) : null}
+      <SubmitError error={s.error} />
+    </div>
+  );
+}
+
+export function AppointmentsPage() {
+  const caps = useCaps();
+  const [date, setDate] = useState(() => new Date().toLocaleDateString("sv"));
+  const [practitioner, setPractitioner] = useState("");
+  const practitioners = useApi<Practitioner[]>(`${API}/practitioners`);
+  const start = new Date(`${date}T00:00:00`);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  const list = useApi<Appointment[]>(`${API}/appointments?from=${encodeURIComponent(start.toISOString())}&to=${encodeURIComponent(end.toISOString())}${practitioner ? `&practitionerId=${practitioner}` : ""}`);
+  return (
+    <div className="space-y-6">
+      <BackLink to="/clinic" label="Clinic" />
+      <PageHeader icon={<CalendarDays />} title="Appointments" description="The day's schedule. A practitioner can never be double-booked: the database refuses overlapping appointments." />
+      <Card title="Schedule" icon={<CalendarDays />}>
+        <div className="mb-4 grid gap-3 sm:grid-cols-2">
+          <TextField label="Day" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <SelectField label="Practitioner" value={practitioner} onChange={(e) => setPractitioner(e.target.value)}>
+            <option value="">Everyone</option>
+            {(practitioners.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.displayName}</option>)}
+          </SelectField>
+        </div>
+        <QueryState error={list.error} isPending={list.isPending} label="appointments" />
+        {list.data ? <AppointmentTable rows={list.data} caps={caps} /> : null}
+      </Card>
+      <HelpPanel title="Booking">Book from the patient's record. Check patients in when they arrive; the practitioner then starts the encounter.</HelpPanel>
+    </div>
+  );
+}
+
+// ---------- encounter ----------
+
+export function EncounterPage() {
+  const { encounterId } = useParams();
+  const caps = useCaps();
+  const me = useApi<{ userId: string | null }>("/api/core/identity/me").data?.userId;
+  const path = `${API}/encounters/${encounterId}`;
+  const enc = useApi<Encounter>(path);
+  const e = enc.data;
+  const draft = e?.notes.find((n) => n.status === "draft");
+  const latestSigned = e?.notes.find((n) => n.status === "signed");
+  const invalidate = [path];
+  const close = useSubmit(invalidate, "Encounter closed");
+  const amend = useSubmit(invalidate, "Amendment started");
+  const [reason, setReason] = useState("");
+  return (
+    <div className="space-y-6">
+      {e ? <BackLink to={`/clinic/patients/${e.patientId}`} label={`${e.patientName} (${e.mrn})`} /> : null}
+      <QueryState error={enc.error} isPending={enc.isPending} label="encounter" />
+      {e ? (
+        <>
+          <PageHeader icon={<Stethoscope />} title={`Encounter · ${e.patientName}`}
+            description={<span className="flex flex-wrap items-center gap-2">{formatDate(e.startedAt)} · {e.practitionerName} · <Badge tone={e.status === "closed" ? "success" : "info"}>{e.status}</Badge></span>} />
+          <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
+            <div className="space-y-6">
+              {draft && caps?.writeNotes ? <NoteEditor note={draft} path={path} invalidate={invalidate} /> : null}
+              {!draft && !latestSigned && caps?.writeNotes && e.status === "open" ? <NoteEditor note={null} path={path} invalidate={invalidate} /> : null}
+              {draft && caps?.signNotes ? (
+                e.practitionerUserId === me
+                  ? <SignNote path={path} invalidate={invalidate} />
+                  : <Alert tone="info" title={`Waiting for ${e.practitionerName} to sign`}>Only the encounter's practitioner can sign its note.</Alert>
+              ) : null}
+              {e.notes.filter((n) => n.status === "signed").map((n) => (
+                <Card key={n.id} title={`Note · version ${n.version}`} icon={<FileText />}
+                  actions={n.superseded ? <Badge>Superseded by an amendment</Badge> : <Badge tone="success">Signed</Badge>}
+                  description={`Signed by ${n.signedByName ?? "—"} on ${formatDate(n.signedAt)} — “${n.signatureMeaning}”${n.amendmentReason ? ` · amendment: ${n.amendmentReason}` : ""}`}>
+                  <SoapView n={n} />
+                  <p className="mt-3 text-xs text-text-muted">Signature <code title={n.signatureSha256 ?? ""}>{n.signatureSha256?.slice(0, 16)}…</code></p>
+                </Card>
+              ))}
+            </div>
+            <div className="space-y-6">
+              {e.status === "open" && caps?.writeNotes ? (
+                <Card title="Finish" icon={<BadgeCheck />}>
+                  <p className="mb-3 text-sm text-text-muted">An encounter can be closed once its note is signed.</p>
+                  <SubmitError error={close.error} />
+                  <Button disabled={close.busy || !latestSigned || !!draft} onClick={() => void close.run(null, () => post(`${path}/close`, {}))}>Close encounter</Button>
+                </Card>
+              ) : null}
+              {latestSigned && !draft && caps?.writeNotes ? (
+                <Card title="Amend the note" icon={<RotateCcw />}>
+                  <form className="space-y-2" onSubmit={(ev) => void amend.run(ev, () => post(`${path}/note/amend`, { reason }))}>
+                    <TextField label="Reason for the amendment" value={reason} onChange={(ev) => setReason(ev.target.value)} required maxLength={1000} />
+                    <SubmitError error={amend.error} />
+                    <Button type="submit" variant="secondary" disabled={amend.busy}>Start amendment</Button>
+                  </form>
+                </Card>
+              ) : null}
+              <FollowUpCard rows={e.followUps} invalidate={invalidate} canManage={!!caps?.manageFollowUps} patientId={e.patientId} encounterId={e.id} />
+              {caps?.manageBilling ? <NewInvoice patientId={e.patientId} encounterId={e.id} /> : null}
+            </div>
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function SoapView({ n }: { n: { subjective: string; objective: string; assessment: string; plan: string } }) {
+  return (
+    <dl className="grid gap-4 text-sm sm:grid-cols-2">
+      {([["Subjective", n.subjective], ["Objective", n.objective], ["Assessment", n.assessment], ["Plan", n.plan]] as const).map(([label, text]) => (
+        <div key={label}>
+          <dt className="text-xs font-medium uppercase tracking-wide text-text-muted">{label}</dt>
+          <dd className="mt-1 whitespace-pre-wrap">{text || "—"}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function NoteEditor({ note, path, invalidate }: { note: Encounter["notes"][number] | null; path: string; invalidate: string[] }) {
+  const [f, setF] = useState({ subjective: note?.subjective ?? "", objective: note?.objective ?? "", assessment: note?.assessment ?? "", plan: note?.plan ?? "" });
+  const s = useSubmit(invalidate, "Note saved");
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  return (
+    <Card title={note ? `Note · version ${note.version} (draft)` : "Clinical note"} icon={<PenLine />} actions={<Badge tone="warning">Draft · not signed</Badge>}
+      description={note?.amendmentReason ? `Amendment: ${note.amendmentReason}` : "Written by the clinician. It becomes part of the record only when the practitioner signs it."}>
+      <form className="space-y-3" onSubmit={(e) => void s.run(e, () => put(`${path}/note`, f))}>
+        <TextAreaField label="Subjective" value={f.subjective} onChange={set("subjective")} rows={3} />
+        <TextAreaField label="Objective" value={f.objective} onChange={set("objective")} rows={3} />
+        <TextAreaField label="Assessment" value={f.assessment} onChange={set("assessment")} rows={3} />
+        <TextAreaField label="Plan" value={f.plan} onChange={set("plan")} rows={3} />
+        <SubmitError error={s.error} />
+        <Button type="submit" disabled={s.busy}>Save draft</Button>
+      </form>
+    </Card>
+  );
+}
+
+function SignNote({ path, invalidate }: { path: string; invalidate: string[] }) {
+  const [meaning, setMeaning] = useState("Reviewed and approved");
+  const s = useSubmit(invalidate, "Note signed");
+  const code = s.error?.body && typeof s.error.body === "object" ? (s.error.body as { code?: string }).code : undefined;
+  return (
+    <div className="rounded-lg border border-border bg-surface-sunken p-4" role="group" aria-label="Electronic signature">
+      <h3 className="flex items-center gap-2 font-semibold"><PenLine className="size-4" /> Sign the note</h3>
+      <p className="mt-1 text-sm text-text-muted">Save the draft first. Once signed, the note cannot be changed; corrections are signed amendments.</p>
+      {code === "REAUTH_REQUIRED" ? (
+        <div className="mt-3"><Alert tone="warning" title="Sign in again to sign">
+          Signing needs a multi-factor sign-in within the last 5 minutes.
+          <div className="mt-2"><a className="font-medium text-brand-700 underline" href={loginUrl(window.location.pathname, true)}>Sign in again</a></div>
+        </Alert></div>
+      ) : null}
+      <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={(e) => void s.run(e, () => post(`${path}/note/sign`, { signatureMeaning: meaning }))}>
+        <div className="min-w-64 flex-1"><TextField label="Meaning of signature" value={meaning} onChange={(e) => setMeaning(e.target.value)} required maxLength={200} /></div>
+        <Button type="submit" icon={<PenLine />} disabled={s.busy}>Sign</Button>
+        {code !== "REAUTH_REQUIRED" ? <div className="w-full"><SubmitError error={s.error} /></div> : null}
+      </form>
+    </div>
+  );
+}
+
+// ---------- follow-ups ----------
+
+function FollowUpCard({ rows, invalidate, canManage, patientId, encounterId }: { rows: FollowUp[]; invalidate: string[]; canManage: boolean; patientId?: string; encounterId?: string }) {
+  return (
+    <Card title="Follow-ups" icon={<ListTodo />}>
+      <FollowUpList rows={rows} invalidate={invalidate} canManage={canManage} />
+      {canManage && patientId ? <NewFollowUp patientId={patientId} encounterId={encounterId} invalidate={invalidate} /> : null}
+    </Card>
+  );
+}
+
+function FollowUpList({ rows, invalidate, canManage, showPatient = false }: { rows: FollowUp[]; invalidate: string[]; canManage: boolean; showPatient?: boolean }) {
+  if (rows.length === 0) return <p className="text-sm text-text-muted">No follow-ups.</p>;
+  return (
+    <ul className="space-y-3">
+      {rows.map((f) => <li key={f.id}><FollowUpRow f={f} invalidate={invalidate} canManage={canManage} showPatient={showPatient} /></li>)}
+    </ul>
+  );
+}
+
+function FollowUpRow({ f, invalidate, canManage, showPatient }: { f: FollowUp; invalidate: string[]; canManage: boolean; showPatient: boolean }) {
+  const [outcome, setOutcome] = useState("");
+  const s = useSubmit(invalidate, "Follow-up updated");
+  return (
+    <div className="rounded-lg border border-border p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-medium">{f.description}</span>
+        {f.status !== "open" ? <Badge tone="success">{f.status}</Badge> : f.overdue ? <Badge tone="danger">Overdue · {dateOnly(f.dueOn)}</Badge> : <Badge>Due {dateOnly(f.dueOn)}</Badge>}
+      </div>
+      <p className="mt-1 text-xs text-text-muted">
+        {showPatient ? <><Link className="text-brand-700 hover:underline" to={`/clinic/patients/${f.patientId}`}>{f.patientName}</Link> · </> : null}
+        {f.assignedToName ? `Assigned to ${f.assignedToName}` : "Unassigned"}{f.outcome ? ` · Outcome: ${f.outcome}` : ""}
+      </p>
+      {canManage && f.status === "open" ? (
+        <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(e) => void s.run(e, () => post(`${API}/follow-ups/${f.id}/complete`, { outcome, cancelled: false }))}>
+          <div className="min-w-56 flex-1"><TextField label="Outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)} required maxLength={1000} /></div>
+          <Button type="submit" variant="secondary" disabled={s.busy}>Mark done</Button>
+          <Button variant="ghost" disabled={s.busy || !outcome} onClick={() => void s.run(null, () => post(`${API}/follow-ups/${f.id}/complete`, { outcome, cancelled: true }))}>Cancel it</Button>
+          <div className="w-full"><SubmitError error={s.error} /></div>
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
+function NewFollowUp({ patientId, encounterId, invalidate }: { patientId: string; encounterId?: string; invalidate: string[] }) {
+  const [description, setDescription] = useState("");
+  const [dueOn, setDueOn] = useState("");
+  const s = useSubmit(invalidate, "Follow-up added");
+  return (
+    <form className="mt-4 space-y-2 rounded-lg border border-dashed border-border p-3" onSubmit={(e) => void s.run(e, () => post(`${API}/follow-ups`, { patientId, encounterId: encounterId ?? null, description, dueOn, assignedTo: null }))}>
+      <TextField label="New follow-up" value={description} onChange={(e) => setDescription(e.target.value)} required maxLength={1000} />
+      <TextField label="Due" type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} required />
+      <SubmitError error={s.error} />
+      <Button type="submit" variant="secondary" icon={<ClipboardPlus />} disabled={s.busy}>Add follow-up</Button>
+    </form>
+  );
+}
+
+export function FollowUpsPage() {
+  const caps = useCaps();
+  const [mine, setMine] = useState(false);
+  const path = `${API}/follow-ups?status=open${mine ? "&mine=true" : ""}`;
+  const list = useApi<FollowUp[]>(path);
+  return (
+    <div className="space-y-6">
+      <BackLink to="/clinic" label="Clinic" />
+      <PageHeader icon={<ListTodo />} title="Follow-ups" description="Open follow-up tasks, soonest first." />
+      <Card title="Open follow-ups" icon={<ListTodo />} actions={<Button variant="secondary" onClick={() => setMine(!mine)}>{mine ? "Show everyone's" : "Show mine only"}</Button>}>
+        <QueryState error={list.error} isPending={list.isPending} label="follow-ups" />
+        {list.data ? <FollowUpList rows={list.data} invalidate={[path]} canManage={!!caps?.manageFollowUps} showPatient /> : null}
+      </Card>
+    </div>
+  );
+}
+
+// ---------- billing ----------
+
+function InvoicesCard({ rows }: { rows: InvoiceSummary[] }) {
+  return (
+    <Card title="Invoices" icon={<Receipt />}>
+      <InvoiceTable rows={rows} showPatient={false} />
+    </Card>
+  );
+}
+
+function InvoiceTable({ rows, showPatient = true }: { rows: InvoiceSummary[]; showPatient?: boolean }) {
+  return (
+    <DataTable caption="Invoices" rows={rows} rowKey={(i) => i.id} empty="No invoices."
+      columns={[
+        { header: "Number", cell: (i) => <Link className="font-mono font-medium text-brand-700 hover:underline" to={`/clinic/billing/${i.id}`}>{i.number}</Link> },
+        ...(showPatient ? [{ header: "Patient", cell: (i: InvoiceSummary) => `${i.patientName} (${i.mrn})` }] : []),
+        { header: "Total", cell: (i) => money(i.totalMinor, i.currency) },
+        { header: "Balance", cell: (i) => (i.status === "issued" ? money(i.balanceMinor, i.currency) : "—") },
+        { header: "Status", cell: (i) => <Badge tone={i.status === "issued" ? (i.balanceMinor === 0 ? "success" : "info") : i.status === "void" ? "neutral" : "warning"}>{i.status === "issued" && i.balanceMinor === 0 ? "paid" : i.status}</Badge> },
+      ]} />
+  );
+}
+
+function NewInvoice({ patientId, encounterId }: { patientId: string; encounterId?: string }) {
+  const navigate = useNavigate();
+  const s = useSubmit([]);
+  return (
+    <Card title="Bill this patient" icon={<Receipt />}>
+      <SubmitError error={s.error} />
+      <Button variant="secondary" icon={<Plus />} disabled={s.busy} onClick={() => void s.run(null, async () => {
+        const inv = await post<Invoice>(`${API}/invoices`, { patientId, encounterId: encounterId ?? null, lines: [] });
+        navigate(`/clinic/billing/${inv.id}`);
+      })}>New invoice</Button>
+    </Card>
+  );
+}
+
+export function BillingPage() {
+  const [status, setStatus] = useState("");
+  const list = useApi<InvoiceSummary[]>(`${API}/invoices${status ? `?status=${status}` : ""}`);
+  return (
+    <div className="space-y-6">
+      <BackLink to="/clinic" label="Clinic" />
+      <PageHeader icon={<Wallet />} title="Billing" description="Invoices and payments. Issued invoices cannot be changed; payments are a permanent ledger with numbered receipts." />
+      <Card title="Invoices" icon={<Receipt />} actions={<SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+        <option value="">All</option><option value="draft">Draft</option><option value="issued">Issued</option><option value="void">Void</option>
+      </SelectField>}>
+        <QueryState error={list.error} isPending={list.isPending} label="invoices" />
+        {list.data ? <InvoiceTable rows={list.data} /> : null}
+      </Card>
+    </div>
+  );
+}
+
+export function InvoicePage() {
+  const { invoiceId } = useParams();
+  const path = `${API}/invoices/${invoiceId}`;
+  const inv = useApi<Invoice>(path);
+  const i = inv.data;
+  const issue = useSubmit([path], "Invoice issued");
+  const [voidReason, setVoidReason] = useState("");
+  const voiding = useSubmit([path], "Invoice voided");
+  return (
+    <div className="space-y-6">
+      {i ? <BackLink to={`/clinic/patients/${i.patientId}`} label={`${i.patientName} (${i.mrn})`} /> : null}
+      <QueryState error={inv.error} isPending={inv.isPending} label="invoice" />
+      {i ? (
+        <>
+          <PageHeader icon={<Receipt />} title={`Invoice ${i.number}`}
+            description={<span className="flex flex-wrap items-center gap-2">{i.patientName} · <Badge tone={i.status === "issued" ? "info" : i.status === "void" ? "neutral" : "warning"}>{i.status}</Badge>
+              {i.issuedAt ? <span>issued {formatDate(i.issuedAt)}</span> : null}</span>} />
+          {i.status === "void" ? <Alert tone="warning" title="Void">{i.voidReason}</Alert> : null}
+          <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
+            <div className="space-y-6">
+              <Card title="Lines" icon={<FileText />}>
+                <DataTable caption="Invoice lines" rows={i.lines} rowKey={(l) => l.id} empty="No lines yet."
+                  columns={[
+                    { header: "Description", cell: (l) => l.description },
+                    { header: "Qty", cell: (l) => l.quantity },
+                    { header: "Unit price", cell: (l) => money(l.unitPriceMinor, i.currency) },
+                    { header: "Amount", cell: (l) => money(l.amountMinor, i.currency) },
+                  ]} />
+                <p className="mt-3 text-right text-base font-semibold">Total {money(i.totalMinor, i.currency)}</p>
+                {i.status === "draft" ? <AddLine path={path} /> : null}
+              </Card>
+              <Card title="Payments" icon={<Banknote />}>
+                <DataTable caption="Payments" rows={i.payments} rowKey={(p) => p.id} empty="No payments recorded."
+                  columns={[
+                    { header: "Receipt", cell: (p) => <Link className="font-mono text-brand-700 hover:underline" to={`/clinic/billing/${i.id}/receipts/${p.id}`}>{p.receiptNumber}</Link> },
+                    { header: "Amount", cell: (p) => money(p.amountMinor, i.currency) },
+                    { header: "Method", cell: (p) => p.method },
+                    { header: "Received", cell: (p) => `${formatDate(p.receivedAt)} · ${p.receivedByName ?? "—"}` },
+                  ]} />
+              </Card>
+            </div>
+            <div className="space-y-6">
+              {i.status === "issued" ? (
+                <Card title="Balance" icon={<Wallet />}>
+                  <p className="text-2xl font-semibold">{money(i.balanceMinor, i.currency)}</p>
+                  <p className="text-sm text-text-muted">{money(i.paidMinor, i.currency)} paid of {money(i.totalMinor, i.currency)}</p>
+                  {i.balanceMinor > 0 ? <RecordPayment invoice={i} path={path} /> : <Alert tone="success" title="Paid in full" />}
+                </Card>
+              ) : null}
+              {i.status === "draft" ? (
+                <Card title="Issue" icon={<BadgeCheck />}>
+                  <p className="mb-3 text-sm text-text-muted">Issuing freezes the total; nothing can be added afterwards.</p>
+                  <SubmitError error={issue.error} />
+                  <Button disabled={issue.busy || i.lines.length === 0} onClick={() => void issue.run(null, () => post(`${path}/issue`, {}))}>Issue invoice</Button>
+                </Card>
+              ) : null}
+              {i.status !== "void" && i.payments.length === 0 ? (
+                <Card title="Void" icon={<Receipt />}>
+                  <form className="space-y-2" onSubmit={(e) => void voiding.run(e, () => post(`${path}/void`, { reason: voidReason }))}>
+                    <TextField label="Reason" value={voidReason} onChange={(e) => setVoidReason(e.target.value)} required maxLength={500} />
+                    <SubmitError error={voiding.error} />
+                    <Button type="submit" variant="danger" disabled={voiding.busy}>Void invoice</Button>
+                  </form>
+                </Card>
+              ) : null}
+            </div>
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** Parses an amount typed in major units ("120.50") into minor units, or null. */
+export function toMinor(text: string): number | null {
+  if (!/^\d{1,9}([.,]\d{1,2})?$/.test(text.trim())) return null;
+  const [whole, frac = ""] = text.trim().replace(",", ".").split(".");
+  return Number(whole) * 100 + Number(frac.padEnd(2, "0"));
+}
+
+function AddLine({ path }: { path: string }) {
+  const [description, setDescription] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [price, setPrice] = useState("");
+  const s = useSubmit([path], "Line added");
+  const minor = toMinor(price);
+  return (
+    <form className="mt-4 grid gap-2 sm:grid-cols-[1fr_80px_140px_auto] sm:items-end" onSubmit={(e) => void s.run(e, () => post(`${path}/lines`, { description, quantity: Number(quantity), unitPriceMinor: minor }))}>
+      <TextField label="Description" value={description} onChange={(e) => setDescription(e.target.value)} required maxLength={200} />
+      <TextField label="Qty" type="number" min={1} max={10000} value={quantity} onChange={(e) => setQuantity(e.target.value)} required />
+      <TextField label="Unit price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} required placeholder="0.00" />
+      <Button type="submit" variant="secondary" icon={<Plus />} disabled={s.busy || minor === null}>Add</Button>
+      <div className="sm:col-span-4"><SubmitError error={s.error} /></div>
+    </form>
+  );
+}
+
+function RecordPayment({ invoice, path }: { invoice: Invoice; path: string }) {
+  const navigate = useNavigate();
+  const [amount, setAmount] = useState(() => (invoice.balanceMinor / 100).toFixed(2));
+  const [method, setMethod] = useState("cash");
+  const [reference, setReference] = useState("");
+  const s = useSubmit([path], "Payment recorded");
+  const minor = toMinor(amount);
+  return (
+    <form className="mt-4 space-y-2" onSubmit={(e) => void s.run(e, async () => {
+      const receipt = await post<ReceiptData>(`${path}/payments`, { amountMinor: minor, method, reference: reference || null });
+      navigate(`/clinic/billing/${invoice.id}/receipts/${receipt.paymentId}`);
+    })}>
+      <TextField label="Amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+      <SelectField label="Method" value={method} onChange={(e) => setMethod(e.target.value)}>
+        {["cash", "card", "upi", "bank-transfer", "other"].map((m) => <option key={m} value={m}>{m}</option>)}
+      </SelectField>
+      <TextField label="Reference (optional)" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} />
+      <SubmitError error={s.error} />
+      <Button type="submit" icon={<Banknote />} disabled={s.busy || minor === null || minor <= 0}>Record payment</Button>
+    </form>
+  );
+}
+
+export function ReceiptPage() {
+  const { invoiceId, paymentId } = useParams();
+  const r = useApi<ReceiptData>(`${API}/invoices/${invoiceId}/payments/${paymentId}/receipt`);
+  const d = r.data;
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between print:hidden">
+        <BackLink to={`/clinic/billing/${invoiceId}`} label="Invoice" />
+        <Button variant="secondary" icon={<Printer />} onClick={() => window.print()}>Print</Button>
+      </div>
+      <QueryState error={r.error} isPending={r.isPending} label="receipt" />
+      {d ? (
+        <article className="mx-auto max-w-xl rounded-xl border border-border bg-surface-raised p-8 shadow-sm print:border-0 print:shadow-none" aria-label="Receipt">
+          <header className="flex items-start justify-between border-b border-border pb-4">
+            <div>
+              <h2 className="text-xl font-semibold">Receipt</h2>
+              <p className="font-mono text-sm">{d.receiptNumber}</p>
+            </div>
+            <div className="text-right text-sm text-text-muted">
+              <p>{formatDate(d.receivedAt)}</p>
+              <p>Invoice {d.invoiceNumber}</p>
+            </div>
+          </header>
+          <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
+            <Row label="Patient">{d.patientName} ({d.mrn})</Row>
+            <Row label="Method">{d.method}{d.reference ? ` · ${d.reference}` : ""}</Row>
+            <Row label="Received by">{d.receivedByName ?? "—"}</Row>
+          </dl>
+          <table className="mt-6 w-full text-sm">
+            <caption className="sr-only">Invoice lines</caption>
+            <thead><tr className="border-b border-border text-left text-text-muted"><th className="py-1 font-medium">Item</th><th className="py-1 text-right font-medium">Amount</th></tr></thead>
+            <tbody>
+              {d.lines.map((l) => <tr key={l.id} className="border-b border-border"><td className="py-1">{l.description} × {l.quantity}</td><td className="py-1 text-right">{money(l.amountMinor, d.currency)}</td></tr>)}
+            </tbody>
+          </table>
+          <dl className="mt-4 space-y-1 text-sm">
+            <Total label="Invoice total">{money(d.invoiceTotalMinor, d.currency)}</Total>
+            <Total label="Paid with this receipt" strong>{money(d.amountMinor, d.currency)}</Total>
+            <Total label="Balance remaining">{money(d.balanceAfterMinor, d.currency)}</Total>
+          </dl>
+          <p className="mt-6 text-xs text-text-muted">Synthetic data — not a valid receipt.</p>
+        </article>
+      ) : null}
+    </div>
+  );
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return <><dt className="text-text-muted">{label}</dt><dd>{children}</dd></>;
+}
+
+function Total({ label, strong, children }: { label: string; strong?: boolean; children: ReactNode }) {
+  return <div className={`flex justify-between ${strong ? "text-base font-semibold" : ""}`}><dt>{label}</dt><dd>{children}</dd></div>;
+}
+
+// ---------- practitioners ----------
+
+export function PractitionersPage() {
+  const caps = useCaps();
+  const list = useApi<Practitioner[]>(`${API}/practitioners?all=true`);
+  return (
+    <div className="space-y-6">
+      <BackLink to="/clinic" label="Clinic" />
+      <PageHeader icon={<Stethoscope />} title="Practitioners" description="Members who see patients. Only an encounter's practitioner can sign its note." />
+      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+        <Card title="Practitioners" icon={<Users />}>
+          <QueryState error={list.error} isPending={list.isPending} label="practitioners" />
+          {list.data ? (
+            <DataTable caption="Practitioners" rows={list.data} rowKey={(p) => p.id} empty="No practitioners yet."
+              columns={[
+                { header: "Name", cell: (p) => p.displayName },
+                { header: "Specialty", cell: (p) => p.specialty },
+                { header: "Registration", cell: (p) => p.registrationNumber ?? "—" },
+                { header: "Status", cell: (p) => <Badge tone={p.active ? "success" : "neutral"}>{p.active ? "active" : "inactive"}</Badge> },
+              ]} />
+          ) : null}
+        </Card>
+        {caps?.managePractitioners ? <AddPractitioner /> : null}
+      </div>
+    </div>
+  );
+}
+
+function AddPractitioner() {
+  const candidates = useApi<{ userId: string; displayName: string | null }[]>(`${API}/practitioners/candidates`);
+  const [user, setUser] = useState("");
+  const [specialty, setSpecialty] = useState("General practice");
+  const [registration, setRegistration] = useState("");
+  const s = useSubmit([`${API}/practitioners?all=true`, `${API}/practitioners`], "Practitioner added");
+  const chosen = user || candidates.data?.[0]?.userId || "";
+  return (
+    <Card title="Add a practitioner" icon={<UserPlus />} description="Choose a member allowed to write clinical notes.">
+      <form className="space-y-3" onSubmit={(e) => void s.run(e, () => post(`${API}/practitioners`, { userId: chosen, specialty, registrationNumber: registration || null }))}>
+        <SelectField label="Member" value={chosen} onChange={(e) => setUser(e.target.value)}>
+          {(candidates.data ?? []).map((m) => <option key={m.userId} value={m.userId}>{m.displayName ?? m.userId.slice(0, 8)}</option>)}
+        </SelectField>
+        <TextField label="Specialty" value={specialty} onChange={(e) => setSpecialty(e.target.value)} required maxLength={100} />
+        <TextField label="Registration number (optional)" value={registration} onChange={(e) => setRegistration(e.target.value)} maxLength={50} hint="Synthetic values only" />
+        <SubmitError error={s.error} />
+        <Button type="submit" icon={<Plus />} disabled={s.busy || !chosen}>Add</Button>
+      </form>
+    </Card>
+  );
+}

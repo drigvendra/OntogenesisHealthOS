@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "displayName": "Vision pack",
   "requiresCore": "^0.1.0",
-  "dependencies": [{ "id": "clinicos.core", "version": "^0.1.0" }],
+  "dependencies": [{ "id": "clinicos.core", "version": "^0.2.0" }],
   "license": { "productCode": "VISION", "feature": "pack" },
   "capabilities": [],
   "permissions": [

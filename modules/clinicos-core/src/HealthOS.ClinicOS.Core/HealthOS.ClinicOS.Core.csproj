@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>ClinicOS module (skeleton: manifest, licence, permissions; functional scope arrives in M6).</Description>
+    <Description>clinicos.core: patients, consent, appointments, encounters, signed clinical notes, follow-ups, billing and reports.</Description>
   </PropertyGroup>
 
   <ItemGroup>
@@ -9,11 +9,20 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="HealthOS.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="..\..\module.json" LogicalName="module.json" />
+    <EmbeddedResource Include="Migrations\*.sql" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\packages\module-sdk\src\HealthOS.Modules.Sdk\HealthOS.Modules.Sdk.csproj" />
+    <ProjectReference Include="..\..\..\..\packages\platform-data\src\HealthOS.Platform.Data\HealthOS.Platform.Data.csproj" />
+    <ProjectReference Include="..\HealthOS.ClinicOS.Core.Contracts\HealthOS.ClinicOS.Core.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\core-identity\src\HealthOS.Core.Identity.Contracts\HealthOS.Core.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\core-notifications\src\HealthOS.Core.Notifications.Contracts\HealthOS.Core.Notifications.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

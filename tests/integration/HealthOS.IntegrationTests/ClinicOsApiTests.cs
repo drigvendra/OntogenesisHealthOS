@@ -1,0 +1,351 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using HealthOS.ClinicOS.Core;
+using HealthOS.ClinicOS.Core.Contracts;
+using HealthOS.Core.Configuration;
+using HealthOS.Core.Identity;
+using HealthOS.Core.Identity.Contracts;
+using HealthOS.Core.Identity.Data;
+using HealthOS.Core.Tenancy;
+using HealthOS.Core.Tenancy.Contracts;
+using HealthOS.Modules.Sdk.Context;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+
+namespace HealthOS.IntegrationTests;
+
+/// <summary>
+/// M6 gate evidence: ClinicOS end to end on Core + ClinicOS only (general-clinic template, synthetic patients) —
+/// registration with duplicate detection and consent → appointment (no double booking) → encounter → note signed by the
+/// encounter's practitioner → follow-up → invoice, payments and receipt; reports; clinical audit; isolation; database rules.
+/// </summary>
+[Collection(nameof(DatabaseCollection))]
+public sealed class ClinicOsApiTests(PostgresFixture db) : IAsyncLifetime
+{
+    private ApiHost _api = null!;
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public ValueTask InitializeAsync()
+    {
+        _api = new ApiHost(db);
+        return ValueTask.CompletedTask;
+    }
+
+    public async ValueTask DisposeAsync() => await _api.DisposeAsync();
+
+    private sealed record Clinic(Guid Tenant, Guid DoctorA, Guid DoctorB, Guid FrontDesk, Guid PractitionerA, Guid PractitionerB, Guid Op);
+
+    private async Task<(Guid Id, string Email)> NewUserAsync(string label)
+    {
+        await using var sp = db.BuildServices();
+        await using var scope = sp.CreateAsyncScope();
+        var email = $"{label}-{Guid.NewGuid():N}@example.invalid";
+        var id = await scope.ServiceProvider.GetRequiredService<IUserDirectory>()
+            .EnsureUserAsync(new ExternalIdentity("https://idp.test", label + "-" + Guid.NewGuid(), "Synthetic " + label, email), Ct);
+        return (id, email);
+    }
+
+    /// <summary>A clinic from the general-clinic template: two doctors (administrators, both practitioners) and a front-desk member.</summary>
+    private async Task<Clinic> SetupAsync(bool template = true)
+    {
+        var (op, opEmail) = await NewUserAsync("operator");
+        await using (var sp = db.BuildServices())
+        await using (var scope = sp.CreateAsyncScope())
+        {
+            scope.ServiceProvider.GetRequiredService<RequestContext>().EnterPlatformScope();
+            await scope.ServiceProvider.GetRequiredService<IOperatorAdministration>().GrantOperatorByEmailAsync(opEmail, Ct);
+        }
+
+        var t = await (await _api.As(op).PostAsJsonAsync("/api/platform/tenants",
+            new CreateTenantRequest("c" + Guid.NewGuid().ToString("N")[..10], "Synthetic clinic"), Ct)).Read<TenantSummary>();
+        if (template)
+        {
+            var applied = await _api.As(op).PostAsJsonAsync($"/api/platform/tenants/{t.Id}/onboarding/apply", new OnboardingRequest("general-clinic", "IN", 30), Ct);
+            Assert.True(applied.IsSuccessStatusCode, await applied.Content.ReadAsStringAsync(Ct));
+        }
+
+        var (a, aEmail) = await NewUserAsync("doctor-a");
+        var (b, bEmail) = await NewUserAsync("doctor-b");
+        foreach (var email in new[] { aEmail, bEmail })
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await _api.As(op).PostAsJsonAsync($"/api/platform/tenants/{t.Id}/admins", new { email }, Ct)).StatusCode);
+        }
+
+        var (desk, deskEmail) = await NewUserAsync("front-desk");
+        if (!template)
+        {
+            return new Clinic(t.Id, a, b, desk, Guid.Empty, Guid.Empty, op);
+        }
+
+        var admin = _api.As(a, t.Id);
+        Assert.True((await admin.PostAsJsonAsync("/api/core/identity/members", new { email = deskEmail }, Ct)).IsSuccessStatusCode);
+        var roles = await (await admin.GetAsync("/api/core/identity/roles", Ct)).Read<List<RoleDto>>();
+        var assigned = await admin.PostAsJsonAsync($"/api/core/identity/members/{desk}/roles", new { roleId = roles.Single(r => r.Code == "front-desk").Id }, Ct);
+        Assert.True(assigned.IsSuccessStatusCode, await assigned.Content.ReadAsStringAsync(Ct));
+
+        var pa = await Ok<PractitionerDto>(await admin.PostAsJsonAsync("/api/clinicos/practitioners", new { userId = a, specialty = "General practice" }, Ct), HttpStatusCode.Created);
+        var pb = await Ok<PractitionerDto>(await admin.PostAsJsonAsync("/api/clinicos/practitioners", new { userId = b, specialty = "General practice" }, Ct), HttpStatusCode.Created);
+        return new Clinic(t.Id, a, b, desk, pa.Id, pb.Id, op);
+    }
+
+    private HttpClient Doctor(Clinic c, bool b = false, bool fresh = false) =>
+        _api.As(b ? c.DoctorB : c.DoctorA, c.Tenant, authenticatedAt: fresh ? DateTimeOffset.UtcNow : null);
+
+    private HttpClient Desk(Clinic c) => _api.As(c.FrontDesk, c.Tenant, mfa: false);
+
+    private static async Task<T> Ok<T>(HttpResponseMessage r, HttpStatusCode expected = HttpStatusCode.OK)
+    {
+        var body = await r.Content.ReadAsStringAsync(Ct);
+        Assert.True(r.StatusCode == expected, $"{(int)r.StatusCode}: {body}");
+        return JsonSerializer.Deserialize<T>(body, Json)!;
+    }
+
+    private static async Task<string?> Code(HttpResponseMessage r) =>
+        JsonDocument.Parse(await r.Content.ReadAsStringAsync(Ct)).RootElement.TryGetProperty("code", out var c) ? c.GetString() : null;
+
+    private static object NewPatient(string given = "Asha", string family = "Synthetic", string dob = "1985-04-12", string? reason = null) =>
+        new { givenName = given, familyName = family, dateOfBirth = dob, sex = "female", phone = "+91 90000 00001", email = (string?)null, duplicateOverrideReason = reason };
+
+    /// <summary>A registered patient with treatment consent, checked in for an appointment with doctor A, with an open encounter.</summary>
+    private async Task<(PatientDto Patient, AppointmentDto Appointment, EncounterDto Encounter)> ReadyEncounterAsync(Clinic c, string family = "Synthetic")
+    {
+        var patient = await Ok<PatientDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/patients", NewPatient(family: family, dob: "1990-01-0" + Random.Shared.Next(1, 9)), Ct), HttpStatusCode.Created);
+        await Ok<PatientDto>(await Desk(c).PostAsJsonAsync($"/api/clinicos/patients/{patient.Id}/consents", new { kind = "treatment" }, Ct));
+        var appt = await Ok<AppointmentDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/appointments",
+            new { patientId = patient.Id, practitionerId = c.PractitionerA, startsAt = DateTimeOffset.UtcNow.AddMinutes(Random.Shared.Next(60, 60000)), minutes = 15 }, Ct), HttpStatusCode.Created);
+        await Ok<AppointmentDto>(await Desk(c).PostAsync($"/api/clinicos/appointments/{appt.Id}/check-in", null, Ct));
+        var enc = await Ok<EncounterDto>(await Doctor(c).PostAsJsonAsync("/api/clinicos/encounters", new { appointmentId = appt.Id }, Ct), HttpStatusCode.Created);
+        return (patient, appt, enc);
+    }
+
+    private static object Soap(string plan = "Rest and fluids; review in one week.") =>
+        new { subjective = "Synthetic: sore throat for 2 days.", objective = "Synthetic: temperature 37.8 C.", assessment = "Synthetic: viral pharyngitis.", plan };
+
+    [Fact]
+    public async Task Registration_to_receipt_with_signed_note_follow_up_and_reports()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var c = await SetupAsync();
+
+        // Registration: the second, similar record is flagged as a possible duplicate until a reason is given.
+        var patient = await Ok<PatientDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/patients", NewPatient(), Ct), HttpStatusCode.Created);
+        Assert.Equal("P-000001", patient.Mrn);
+        var dup = await Desk(c).PostAsJsonAsync("/api/clinicos/patients", NewPatient(given: "ASHA", family: "Synthetic"), Ct);
+        Assert.Equal(HttpStatusCode.Conflict, dup.StatusCode);
+        Assert.Equal(ClinicProblems.PossibleDuplicate, await Code(dup));
+        var candidates = JsonDocument.Parse(await dup.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("candidates");
+        Assert.Equal(patient.Id, candidates[0].GetProperty("id").GetGuid());
+        var check = await Ok<List<DuplicateCandidate>>(await Desk(c).PostAsJsonAsync("/api/clinicos/patients/duplicates", NewPatient(given: "Ashaa"), Ct));
+        Assert.Contains("similar name and same date of birth", Assert.Single(check).Reasons);
+        var twin = await Ok<PatientDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/patients", NewPatient(given: "Asha", reason: "Synthetic twin sister, verified by ID"), Ct), HttpStatusCode.Created);
+        Assert.Equal("P-000002", twin.Mrn);
+
+        // Search finds by name, MRN or date of birth.
+        Assert.Equal(2, (await Desk(c).GetFromJsonAsync<List<PatientSummary>>("/api/clinicos/patients?q=synth", Json, Ct))!.Count);
+        Assert.Single((await Desk(c).GetFromJsonAsync<List<PatientSummary>>("/api/clinicos/patients?q=P-000002", Json, Ct))!);
+
+        // Consent, appointment (no double booking), check-in.
+        await Ok<PatientDto>(await Desk(c).PostAsJsonAsync($"/api/clinicos/patients/{patient.Id}/consents", new { kind = "treatment" }, Ct));
+        var start = DateTimeOffset.UtcNow.AddHours(2);
+        var appt = await Ok<AppointmentDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/appointments",
+            new { patientId = patient.Id, practitionerId = c.PractitionerA, startsAt = start, minutes = 20, reason = "Synthetic sore throat" }, Ct), HttpStatusCode.Created);
+        var clash = await Desk(c).PostAsJsonAsync("/api/clinicos/appointments", new { patientId = twin.Id, practitionerId = c.PractitionerA, startsAt = start.AddMinutes(10), minutes = 15 }, Ct);
+        Assert.Equal(ClinicProblems.DoubleBooked, await Code(clash));
+        await Ok<AppointmentDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/appointments", new { patientId = twin.Id, practitionerId = c.PractitionerB, startsAt = start.AddMinutes(10), minutes = 15 }, Ct), HttpStatusCode.Created);
+        await Ok<AppointmentDto>(await Desk(c).PostAsync($"/api/clinicos/appointments/{appt.Id}/check-in", null, Ct));
+
+        // Encounter and note: front desk cannot start or sign; only the encounter's practitioner signs, with a fresh MFA sign-in.
+        Assert.Equal(HttpStatusCode.Forbidden, (await Desk(c).PostAsJsonAsync("/api/clinicos/encounters", new { appointmentId = appt.Id }, Ct)).StatusCode);
+        var enc = await Ok<EncounterDto>(await Doctor(c).PostAsJsonAsync("/api/clinicos/encounters", new { appointmentId = appt.Id }, Ct), HttpStatusCode.Created);
+        await Ok<EncounterDto>(await Doctor(c).PutAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/note", Soap(), Ct));
+        Assert.Equal(HttpStatusCode.Conflict, (await Doctor(c).PostAsync($"/api/clinicos/encounters/{enc.Id}/close", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Desk(c).PostAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/note/sign", new { signatureMeaning = "x" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Doctor(c, b: true, fresh: true).PostAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/note/sign", new { signatureMeaning = "Reviewed" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Doctor(c).PostAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/note/sign", new { signatureMeaning = "Reviewed" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Doctor(c, fresh: true).PostAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/note/sign", new { signatureMeaning = "" }, Ct)).StatusCode);
+        var signed = await Ok<EncounterDto>(await Doctor(c, fresh: true).PostAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/note/sign", new { signatureMeaning = "Reviewed and approved" }, Ct));
+        var note = Assert.Single(signed.Notes);
+        Assert.Equal("signed", note.Status);
+        Assert.Equal(c.DoctorA, note.SignedBy);
+        Assert.Matches("^[0-9a-f]{64}$", note.SignatureSha256!);
+        var closed = await Ok<EncounterDto>(await Doctor(c).PostAsync($"/api/clinicos/encounters/{enc.Id}/close", null, Ct));
+        Assert.Equal("closed", closed.Status);
+
+        // Follow-up assigned to the front desk (notified without patient details).
+        var followUp = await Ok<FollowUpDto>(await Doctor(c).PostAsJsonAsync("/api/clinicos/follow-ups", new
+        {
+            patientId = patient.Id, encounterId = enc.Id, description = "Synthetic: call to check recovery", dueOn = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7)), assignedTo = c.FrontDesk,
+        }, Ct), HttpStatusCode.Created);
+        var inbox = await Desk(c).GetStringAsync("/api/core/notifications/", Ct);
+        Assert.Contains("A patient follow-up task is assigned to you", inbox);
+        Assert.DoesNotContain("Asha", inbox);
+        await Ok<FollowUpDto>(await Desk(c).PostAsJsonAsync($"/api/clinicos/follow-ups/{followUp.Id}/complete", new { outcome = "Synthetic: recovering well", cancelled = false }, Ct));
+
+        // Billing: draft → issue (frozen total) → part payment → overpayment refused → final payment and receipt.
+        var invoice = await Ok<InvoiceDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/invoices", new
+        {
+            patientId = patient.Id, encounterId = enc.Id,
+            lines = new[] { new { description = "Consultation", quantity = 1, unitPriceMinor = 50000L }, new { description = "Throat swab", quantity = 2, unitPriceMinor = 12500L } },
+        }, Ct), HttpStatusCode.Created);
+        Assert.Equal("INV-000001", invoice.Number);
+        Assert.Equal("INR", invoice.Currency);
+        Assert.Equal(75000, invoice.TotalMinor);
+        Assert.Equal(HttpStatusCode.Conflict, (await Desk(c).PostAsJsonAsync($"/api/clinicos/invoices/{invoice.Id}/payments", new { amountMinor = 1000, method = "cash" }, Ct)).StatusCode);
+        var issued = await Ok<InvoiceDto>(await Desk(c).PostAsync($"/api/clinicos/invoices/{invoice.Id}/issue", null, Ct));
+        Assert.Equal("issued", issued.Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await Desk(c).PostAsJsonAsync($"/api/clinicos/invoices/{invoice.Id}/lines", new { description = "Late add", quantity = 1, unitPriceMinor = 100 }, Ct)).StatusCode);
+        var r1 = await Ok<ReceiptDto>(await Desk(c).PostAsJsonAsync($"/api/clinicos/invoices/{invoice.Id}/payments", new { amountMinor = 50000, method = "upi", reference = "SYN-UPI-1" }, Ct), HttpStatusCode.Created);
+        Assert.Equal("RCT-000001", r1.ReceiptNumber);
+        Assert.Equal(25000, r1.BalanceAfterMinor);
+        Assert.Equal(HttpStatusCode.Conflict, (await Desk(c).PostAsJsonAsync($"/api/clinicos/invoices/{invoice.Id}/payments", new { amountMinor = 30000, method = "cash" }, Ct)).StatusCode);
+        var r2 = await Ok<ReceiptDto>(await Desk(c).PostAsJsonAsync($"/api/clinicos/invoices/{invoice.Id}/payments", new { amountMinor = 25000, method = "cash" }, Ct), HttpStatusCode.Created);
+        Assert.Equal(0, r2.BalanceAfterMinor);
+        Assert.Equal(2, r2.Lines.Count);
+        Assert.Equal(HttpStatusCode.Conflict, (await Desk(c).PostAsJsonAsync($"/api/clinicos/invoices/{invoice.Id}/void", new { reason = "Synthetic" }, Ct)).StatusCode);
+
+        // Patient chart brings it together; opening it is audited (identifiers only).
+        var chart = await Ok<PatientChartDto>(await Doctor(c).GetAsync($"/api/clinicos/patients/{patient.Id}", Ct));
+        Assert.Equal("completed", Assert.Single(chart.Appointments).Status);
+        Assert.Equal("signed", Assert.Single(chart.Encounters).NoteStatus);
+        Assert.Equal(0, Assert.Single(chart.Invoices).BalanceMinor);
+
+        var report = await Ok<ClinicSummaryDto>(await Doctor(c).GetAsync($"/api/clinicos/reports/summary?to={DateTime.UtcNow.AddDays(1):yyyy-MM-dd}", Ct));
+        Assert.Equal(2, report.NewPatients);
+        Assert.Equal(1, report.Completed);
+        Assert.Equal(1, report.Encounters);
+        Assert.Equal(75000, report.InvoicedMinor);
+        Assert.Equal(75000, report.CollectedMinor);
+        Assert.Equal(0, report.OutstandingMinor);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Desk(c).GetAsync("/api/clinicos/reports/summary", Ct)).StatusCode);
+
+        var audit = await AuditAsync(c.Tenant);
+        foreach (var action in new[] { "clinicos.patient.registered", "clinicos.patient.viewed", "clinicos.patients.searched", "clinicos.consent.granted",
+                     "clinicos.appointment.booked", "clinicos.encounter.started", "clinicos.note.signed", "clinicos.invoice.issued", "clinicos.payment.received" })
+        {
+            Assert.Contains(audit, a => a.Action == action);
+        }
+
+        // The audit trail never holds names or clinical text.
+        Assert.DoesNotContain(audit, a => a.Details.Contains("Asha", StringComparison.Ordinal) || a.Details.Contains("pharyngitis", StringComparison.Ordinal) || a.Details.Contains("synth", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Consent_is_required_and_withdrawal_stops_new_encounters()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var c = await SetupAsync();
+        var patient = await Ok<PatientDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/patients", NewPatient(family: "Consentless"), Ct), HttpStatusCode.Created);
+        var noConsent = await Doctor(c).PostAsJsonAsync("/api/clinicos/encounters", new { patientId = patient.Id, practitionerId = c.PractitionerA }, Ct);
+        Assert.Equal(ClinicProblems.ConsentRequired, await Code(noConsent));
+
+        var granted = await Ok<PatientDto>(await Desk(c).PostAsJsonAsync($"/api/clinicos/patients/{patient.Id}/consents", new { kind = "treatment", note = "Synthetic verbal consent" }, Ct));
+        Assert.Equal(HttpStatusCode.Conflict, (await Desk(c).PostAsJsonAsync($"/api/clinicos/patients/{patient.Id}/consents", new { kind = "treatment" }, Ct)).StatusCode);
+        await Ok<EncounterDto>(await Doctor(c).PostAsJsonAsync("/api/clinicos/encounters", new { patientId = patient.Id, practitionerId = c.PractitionerA }, Ct), HttpStatusCode.Created);
+
+        var consentId = granted.Consents.Single(x => x.Kind == "treatment").Id;
+        var withdrawn = await Ok<PatientDto>(await Desk(c).PostAsync($"/api/clinicos/patients/{patient.Id}/consents/{consentId}/withdraw", null, Ct));
+        Assert.Equal("withdrawn", withdrawn.Consents.Single().Status);
+        Assert.Equal(ClinicProblems.ConsentRequired, await Code(await Doctor(c).PostAsJsonAsync("/api/clinicos/encounters", new { patientId = patient.Id, practitionerId = c.PractitionerA }, Ct)));
+    }
+
+    [Fact]
+    public async Task Signed_notes_are_final_and_corrections_are_signed_amendments()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var c = await SetupAsync();
+        var (_, _, enc) = await ReadyEncounterAsync(c);
+        await Ok<EncounterDto>(await Doctor(c).PutAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/note", Soap(), Ct));
+        Assert.Equal(HttpStatusCode.NotFound, (await Doctor(c, fresh: true).PostAsJsonAsync($"/api/clinicos/encounters/{Guid.NewGuid()}/note/sign", new { signatureMeaning = "x" }, Ct)).StatusCode);
+        await Ok<EncounterDto>(await Doctor(c, fresh: true).PostAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/note/sign", new { signatureMeaning = "Reviewed" }, Ct));
+
+        Assert.Equal(HttpStatusCode.Conflict, (await Doctor(c).PutAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/note", Soap("Changed after signing"), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Doctor(c).PostAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/note/amend", new { reason = "" }, Ct)).StatusCode);
+        var amending = await Ok<EncounterDto>(await Doctor(c).PostAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/note/amend", new { reason = "Synthetic: corrected review interval" }, Ct));
+        Assert.Equal(2, amending.Notes[0].Version);
+        Assert.Equal("draft", amending.Notes[0].Status);
+        await Ok<EncounterDto>(await Doctor(c).PutAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/note", Soap("Rest and fluids; review in three days."), Ct));
+        var amended = await Ok<EncounterDto>(await Doctor(c, fresh: true).PostAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/note/sign", new { signatureMeaning = "Amendment approved" }, Ct));
+        Assert.Equal(2, amended.Notes.Count);
+        Assert.True(amended.Notes.Single(n => n.Version == 1).Superseded);
+        Assert.False(amended.Notes.Single(n => n.Version == 2).Superseded);
+        Assert.Equal(amended.Notes.Single(n => n.Version == 1).Id, amended.Notes.Single(n => n.Version == 2).AmendsNoteId);
+        Assert.Equal("Rest and fluids; review in one week.", amended.Notes.Single(n => n.Version == 1).Plan);
+    }
+
+    [Fact]
+    public async Task Database_enforces_clinical_and_billing_integrity()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var c = await SetupAsync();
+        var (patient, appt, enc) = await ReadyEncounterAsync(c);
+        await Ok<EncounterDto>(await Doctor(c).PutAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/note", Soap(), Ct));
+        var signed = await Ok<EncounterDto>(await Doctor(c, fresh: true).PostAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/note/sign", new { signatureMeaning = "Reviewed" }, Ct));
+        var invoice = await Ok<InvoiceDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/invoices",
+            new { patientId = patient.Id, lines = new[] { new { description = "Consultation", quantity = 1, unitPriceMinor = 1000L } } }, Ct), HttpStatusCode.Created);
+        await Ok<InvoiceDto>(await Desk(c).PostAsync($"/api/clinicos/invoices/{invoice.Id}/issue", null, Ct));
+        var receipt = await Ok<ReceiptDto>(await Desk(c).PostAsJsonAsync($"/api/clinicos/invoices/{invoice.Id}/payments", new { amountMinor = 400, method = "cash" }, Ct), HttpStatusCode.Created);
+
+        await using var conn = new NpgsqlConnection(db.AppConnectionString);
+        await conn.OpenAsync(Ct);
+        await PostgresFixture.Exec(conn, $"SET ROLE \"{db.Roles.ForModuleSchema(ClinicDbContext.SchemaName)}\"");
+        await PostgresFixture.Exec(conn, $"SET app.tenant_id = '{c.Tenant}'");
+        async Task<string> Fails(string sql) => (await Assert.ThrowsAsync<PostgresException>(() => PostgresFixture.Exec(conn, sql))).SqlState;
+
+        var noteId = signed.Notes.Single().Id;
+        Assert.Equal("23514", await Fails($"UPDATE clinicos.clinical_note SET plan = 'tampered' WHERE id = '{noteId}'"));
+        Assert.Equal("23P01", await Fails($"""
+            INSERT INTO clinicos.appointment (id, tenant_id, patient_id, practitioner_id, starts_at, ends_at, status, created_at, created_by, updated_at)
+            VALUES ('{Guid.NewGuid()}', '{c.Tenant}', '{patient.Id}', '{c.PractitionerA}', '{appt.StartsAt:O}', '{appt.EndsAt:O}', 'booked', now(), '{c.DoctorA}', now())
+            """));
+        Assert.Equal("23514", await Fails($"INSERT INTO clinicos.invoice_line (id, tenant_id, invoice_id, description, quantity, unit_price_minor, amount_minor) VALUES ('{Guid.NewGuid()}', '{c.Tenant}', '{invoice.Id}', 'late', 1, 5, 5)"));
+        Assert.Equal("23514", await Fails($"UPDATE clinicos.invoice SET total_minor = 1 WHERE id = '{invoice.Id}'"));
+        Assert.Equal("23514", await Fails($"INSERT INTO clinicos.payment (id, tenant_id, invoice_id, receipt_number, amount_minor, method, received_at, received_by) VALUES ('{Guid.NewGuid()}', '{c.Tenant}', '{invoice.Id}', 'RCT-X', 601, 'cash', now(), '{c.DoctorA}')"));
+        Assert.Equal("42501", await Fails($"UPDATE clinicos.payment SET amount_minor = 1 WHERE receipt_number = '{receipt.ReceiptNumber}'"));
+        Assert.Equal("42501", await Fails("DELETE FROM clinicos.patient"));
+        Assert.Equal("42501", await Fails("DELETE FROM clinicos.clinical_note"));
+
+        // Row-level security: another tenant's context sees none of these rows.
+        await PostgresFixture.Exec(conn, $"SET app.tenant_id = '{Guid.NewGuid()}'");
+        Assert.Equal(0L, await PostgresFixture.Scalar(conn, $"SELECT count(*) FROM clinicos.patient WHERE id = '{patient.Id}'"));
+    }
+
+    [Fact]
+    public async Task Other_clinics_and_unlicensed_tenants_have_no_access()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var c = await SetupAsync();
+        var other = await SetupAsync();
+        var (patient, _, enc) = await ReadyEncounterAsync(c);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await Doctor(other).GetAsync($"/api/clinicos/patients/{patient.Id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Doctor(other).GetAsync($"/api/clinicos/encounters/{enc.Id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Doctor(other).PutAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/note", Soap(), Ct)).StatusCode);
+        Assert.Empty((await Doctor(other).GetFromJsonAsync<List<PatientSummary>>("/api/clinicos/patients?q=Synthetic", Json, Ct))!);
+        // Practitioners of another clinic cannot be booked.
+        Assert.Equal(HttpStatusCode.BadRequest, (await Desk(c).PostAsJsonAsync("/api/clinicos/appointments",
+            new { patientId = patient.Id, practitionerId = other.PractitionerA, startsAt = DateTimeOffset.UtcNow.AddDays(3) }, Ct)).StatusCode);
+
+        var bare = await SetupAsync(template: false);
+        Assert.Equal(HttpStatusCode.NotFound, (await _api.As(bare.DoctorA, bare.Tenant).GetAsync("/api/clinicos/patients?q=ab", Ct)).StatusCode);
+    }
+
+    private sealed record AuditRow(string Action, string Details);
+
+    private async Task<List<AuditRow>> AuditAsync(Guid tenantId)
+    {
+        await using var conn = new NpgsqlConnection(db.AdminDatabaseConnectionString);
+        await conn.OpenAsync(Ct);
+        await using var cmd = new NpgsqlCommand("SELECT action, details::text FROM core_audit.audit_event WHERE tenant_id = @t", conn);
+        cmd.Parameters.AddWithValue("t", tenantId);
+        var rows = new List<AuditRow>();
+        await using var reader = await cmd.ExecuteReaderAsync(Ct);
+        while (await reader.ReadAsync(Ct))
+        {
+            rows.Add(new AuditRow(reader.GetString(0), reader.GetString(1)));
+        }
+
+        return rows;
+    }
+}

@@ -60,4 +60,20 @@ public static class HealthOsClaims
         ArgumentNullException.ThrowIfNull(user);
         return user.FindAll("amr").Any(c => MultiFactorMethods.Contains(c.Value));
     }
+
+    /// <summary>How recent a sign-in must be for an electronic signature.</summary>
+    public static readonly TimeSpan SignatureFreshness = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// True when the user may sign electronically now: multi-factor sign-in whose OIDC "auth_time" is within
+    /// <see cref="SignatureFreshness"/> of <paramref name="now"/>.
+    /// </summary>
+    public static bool CanSignElectronically(ClaimsPrincipal user, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return HasMultiFactor(user) &&
+               long.TryParse(user.FindFirst("auth_time")?.Value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var epoch) &&
+               now - DateTimeOffset.FromUnixTimeSeconds(epoch) <= SignatureFreshness &&
+               DateTimeOffset.FromUnixTimeSeconds(epoch) <= now.AddMinutes(1);
+    }
 }

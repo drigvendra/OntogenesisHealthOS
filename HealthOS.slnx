@@ -7,6 +7,7 @@
   </Folder>
   <Folder Name="/modules/clinicos-core/" />
   <Folder Name="/modules/clinicos-core/src/">
+    <Project Path="modules/clinicos-core/src/HealthOS.ClinicOS.Core.Contracts/HealthOS.ClinicOS.Core.Contracts.csproj" />
     <Project Path="modules/clinicos-core/src/HealthOS.ClinicOS.Core/HealthOS.ClinicOS.Core.csproj" />
   </Folder>
   <Folder Name="/modules/ai-assistant/" />

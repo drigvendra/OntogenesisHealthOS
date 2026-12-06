@@ -80,6 +80,7 @@ public sealed class DatabaseIsolationTests(PostgresFixture db)
                      scope.ServiceProvider.GetRequiredService<HealthOS.Core.Notifications.NotificationsDbContext>(),
                      scope.ServiceProvider.GetRequiredService<HealthOS.Ai.Assistant.AiDbContext>(),
                      scope.ServiceProvider.GetRequiredService<HealthOS.CareOps.Quality.QualityDbContext>(),
+                     scope.ServiceProvider.GetRequiredService<HealthOS.ClinicOS.Core.ClinicDbContext>(),
                  })
         {
             foreach (var entity in ctx.Model.GetEntityTypes())

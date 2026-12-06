@@ -2,21 +2,41 @@
   "$schema": "../../packages/module-sdk/schema/module-manifest.v1.schema.json",
   "id": "clinicos.core",
   "kind": "product",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "ClinicOS",
   "requiresCore": "^0.1.0",
-  "dependencies": [{ "id": "core.configuration", "version": "^0.1.0" }],
-  "license": { "productCode": "CLINICOS", "feature": "core" },
-  "capabilities": [],
-  "permissions": [
-    { "code": "clinicos.patients.read", "description": "View patient records" },
-    { "code": "clinicos.patients.register", "description": "Register patients" },
-    { "code": "clinicos.appointments.manage", "description": "Book and manage appointments" },
-    { "code": "clinicos.notes.write", "description": "Write clinical note drafts" },
-    { "code": "clinicos.notes.sign", "description": "Sign clinical notes", "requiresMfa": true },
-    { "code": "clinicos.billing.manage", "description": "Create bills and receipts" }
+  "dependencies": [
+    { "id": "core.audit", "version": "^0.1.0" },
+    { "id": "core.configuration", "version": "^0.1.0" },
+    { "id": "core.identity", "version": "^0.2.0" },
+    { "id": "core.notifications", "version": "^0.1.0" }
   ],
-  "ui": { "routes": [{ "path": "/clinic/patients", "app": "clinic-web", "permission": "clinicos.patients.read" }] },
+  "license": { "productCode": "CLINICOS", "feature": "core" },
+  "capabilities": ["patient-registry", "appointments", "encounters", "clinical-notes", "follow-ups", "billing", "clinic-reporting"],
+  "permissions": [
+    { "code": "clinicos.patients.read", "description": "Find patients and open their records (every opening is logged)" },
+    { "code": "clinicos.patients.register", "description": "Register patients and correct their details" },
+    { "code": "clinicos.consent.manage", "description": "Record and withdraw patient consent" },
+    { "code": "clinicos.practitioners.manage", "description": "Maintain the list of practitioners" },
+    { "code": "clinicos.appointments.manage", "description": "Book, check in, cancel and complete appointments" },
+    { "code": "clinicos.notes.write", "description": "Start encounters and write clinical note drafts" },
+    { "code": "clinicos.notes.sign", "description": "Sign clinical notes (electronic signature)", "requiresESignature": true, "requiresMfa": true },
+    { "code": "clinicos.followups.manage", "description": "Create and complete follow-up tasks" },
+    { "code": "clinicos.billing.manage", "description": "Create invoices, record payments and issue receipts" },
+    { "code": "clinicos.reports.read", "description": "View clinic activity and billing reports" }
+  ],
+  "settings": [
+    { "key": "clinicos.billing.currency", "type": "Enum", "description": "Currency used for invoices and receipts.", "default": "INR", "options": ["INR", "EUR"], "allowedScopes": ["Global", "Country", "Organization"] },
+    { "key": "clinicos.appointments.defaultMinutes", "type": "Integer", "description": "Default appointment length.", "default": 15, "min": 5, "max": 240, "unit": "minutes", "allowedScopes": ["Global", "Industry", "Organization", "Site"] }
+  ],
+  "ui": { "routes": [{ "path": "/clinic", "app": "admin-web", "permission": "clinicos.patients.read" }] },
+  "contracts": {
+    "provides": {
+      "api": [{ "name": "clinicos-core-api", "version": "0.2.0" }],
+      "events": []
+    }
+  },
+  "database": { "schema": "clinicos" },
   "dataRetention": { "defaultPolicy": "regulated-record", "destructiveUninstall": false },
   "healthChecks": []
 }

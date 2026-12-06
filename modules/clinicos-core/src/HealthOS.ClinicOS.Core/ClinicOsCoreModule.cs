@@ -1,27 +1,210 @@
+using System.Security.Claims;
+using HealthOS.ClinicOS.Core.Contracts;
 using HealthOS.Modules.Sdk.Composition;
 using HealthOS.Modules.Sdk.Security;
+using HealthOS.Platform.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HealthOS.ClinicOS.Core;
 
 /// <summary>
-/// ClinicOS: manifest, licence feature, permissions and navigation are real and enforced by the
-/// platform. Functional scope is delivered in milestone M6; until then the module only reports
-/// its own status (no placeholder features).
+/// ClinicOS (outpatient): registration with duplicate detection and consent → appointments → encounter → clinician-signed
+/// note (amendments, never edits) → follow-up → invoice, payment and receipt; clinic reports. Runs on Core alone (no
+/// CareOps). Synthetic data only until production use is authorised. No AI writes or signs anything here.
 /// </summary>
 public sealed class ClinicOsCoreModule : HealthOsModule
 {
+    public override void ConfigureServices(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddModuleDatabase<ClinicDbContext>(Manifest.Id, ClinicDbContext.SchemaName);
+        services.AddScoped<ClinicNames>();
+        services.AddScoped<PatientService>();
+        services.AddScoped<SchedulingService>();
+        services.AddScoped<ClinicalService>();
+        services.AddScoped<BillingService>();
+        services.AddScoped<ClinicReports>();
+    }
+
     public override void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/clinicos/status", () => TypedResults.Ok(new
+        var g = endpoints.MapGroup("/api/clinicos").WithTags("clinicos.core");
+
+        g.MapGet("/me", async (ClaimsPrincipal user, IPermissionEvaluator permissions, CancellationToken ct) =>
             {
-                module = Manifest.Id,
-                version = Manifest.Version,
-                status = "skeleton",
-                functionalScopeMilestone = "M6",
-            }))
-            .RequirePermission("clinicos.patients.read");
+                async Task<bool> Has(string p) => (await permissions.EvaluateAsync(user, p, ct)).Granted;
+                return TypedResults.Ok(new ClinicCapabilities(
+                    await Has(PatientService.ReadPermission), await Has(PatientService.RegisterPermission), await Has(PatientService.ConsentPermission),
+                    await Has(SchedulingService.PractitionersPermission), await Has(SchedulingService.AppointmentsPermission),
+                    await Has(ClinicalService.WritePermission), await Has(ClinicalService.SignPermission), await Has(ClinicalService.FollowUpPermission),
+                    await Has(BillingService.Permission), await Has(ClinicReports.Permission)));
+            })
+            .RequireAuthenticatedUser("Tells the signed-in member which ClinicOS actions they may take; every action is still checked on its own endpoint.");
+
+        // Patients
+        g.MapGet("/patients", async (string? q, PatientService patients, CancellationToken ct) => TypedResults.Ok(await patients.SearchAsync(q, ct)))
+            .RequirePermission(PatientService.ReadPermission);
+
+        g.MapPost("/patients/duplicates", async (RegisterPatientRequest req, PatientService patients, CancellationToken ct) =>
+                req.DateOfBirth is { } dob && !string.IsNullOrWhiteSpace(req.FamilyName)
+                    ? Results.Ok(await patients.FindDuplicatesAsync(req.GivenName ?? "", req.FamilyName, dob, req.Phone, req.Email, null, ct))
+                    : Results.Ok(Array.Empty<DuplicateCandidate>()))
+            .RequirePermission(PatientService.RegisterPermission);
+
+        g.MapPost("/patients", async (RegisterPatientRequest req, PatientService patients, CancellationToken ct) =>
+                ToResult(await patients.RegisterAsync(req, ct), p => $"/api/clinicos/patients/{p.Id}"))
+            .RequirePermission(PatientService.RegisterPermission);
+
+        g.MapGet("/patients/{id:guid}", async (Guid id, PatientService patients, SchedulingService scheduling, ClinicalService clinical, BillingService billing, CancellationToken ct) =>
+            {
+                if (await patients.OpenAsync(id, "chart", ct) is not { } p)
+                {
+                    return Results.NotFound();
+                }
+
+                return Results.Ok(new PatientChartDto(await patients.ToDtoAsync(p, ct), await scheduling.ListAsync(null, null, null, id, ct),
+                    await clinical.PatientEncountersAsync(id, ct), await clinical.ListFollowUpsAsync(null, false, id, ct), await billing.ListAsync(null, id, ct)));
+            })
+            .RequirePermission(PatientService.ReadPermission);
+
+        g.MapPut("/patients/{id:guid}", async (Guid id, UpdatePatientRequest req, PatientService patients, CancellationToken ct) =>
+                ToResult(await patients.UpdateAsync(id, req, ct)))
+            .RequirePermission(PatientService.RegisterPermission);
+
+        g.MapPost("/patients/{id:guid}/consents", async (Guid id, GrantConsentRequest req, PatientService patients, CancellationToken ct) =>
+                ToResult(await patients.GrantConsentAsync(id, req, ct)))
+            .RequirePermission(PatientService.ConsentPermission);
+
+        g.MapPost("/patients/{id:guid}/consents/{consentId:guid}/withdraw", async (Guid id, Guid consentId, PatientService patients, CancellationToken ct) =>
+                ToResult(await patients.WithdrawConsentAsync(id, consentId, ct)))
+            .RequirePermission(PatientService.ConsentPermission);
+
+        // Practitioners and appointments
+        g.MapGet("/practitioners", async (bool? all, SchedulingService s, CancellationToken ct) => TypedResults.Ok(await s.PractitionersAsync(all != true, ct)))
+            .RequirePermission(PatientService.ReadPermission);
+
+        g.MapGet("/practitioners/candidates", async (SchedulingService s, CancellationToken ct) => TypedResults.Ok(await s.CandidatesAsync(ct)))
+            .RequirePermission(SchedulingService.PractitionersPermission);
+
+        g.MapPost("/practitioners", async (AddPractitionerRequest req, SchedulingService s, CancellationToken ct) =>
+                ToResult(await s.AddPractitionerAsync(req, ct), p => $"/api/clinicos/practitioners/{p.Id}"))
+            .RequirePermission(SchedulingService.PractitionersPermission);
+
+        g.MapPut("/practitioners/{id:guid}", async (Guid id, UpdatePractitionerRequest req, SchedulingService s, CancellationToken ct) =>
+                ToResult(await s.UpdatePractitionerAsync(id, req, ct)))
+            .RequirePermission(SchedulingService.PractitionersPermission);
+
+        g.MapGet("/appointments", async (DateTimeOffset? from, DateTimeOffset? to, Guid? practitionerId, Guid? patientId, SchedulingService s, CancellationToken ct) =>
+                TypedResults.Ok(await s.ListAsync(from, to, practitionerId, patientId, ct)))
+            .RequirePermission(PatientService.ReadPermission);
+
+        g.MapPost("/appointments", async (BookAppointmentRequest req, SchedulingService s, CancellationToken ct) =>
+                ToResult(await s.BookAsync(req, ct), a => $"/api/clinicos/appointments/{a.Id}"))
+            .RequirePermission(SchedulingService.AppointmentsPermission);
+
+        foreach (var action in new[] { "check-in", "cancel", "no-show" })
+        {
+            g.MapPost($"/appointments/{{id:guid}}/{action}", async (Guid id, StatusReasonRequest? req, SchedulingService s, CancellationToken ct) =>
+                    ToResult(await s.ChangeStatusAsync(id, action, req?.Reason, ct)))
+                .RequirePermission(SchedulingService.AppointmentsPermission);
+        }
+
+        // Encounters and notes
+        g.MapPost("/encounters", async (StartEncounterRequest req, ClaimsPrincipal user, ClinicalService c, CancellationToken ct) =>
+                ToResult(await c.StartAsync(req, user, ct), e => $"/api/clinicos/encounters/{e.Id}"))
+            .RequirePermission(ClinicalService.WritePermission);
+
+        g.MapGet("/encounters/{id:guid}", async (Guid id, ClaimsPrincipal user, ClinicalService c, CancellationToken ct) =>
+                await c.GetAsync(id, user, ct) is { } e ? Results.Ok(e) : Results.NotFound())
+            .RequirePermission(PatientService.ReadPermission);
+
+        g.MapPut("/encounters/{id:guid}/note", async (Guid id, NoteRequest req, ClaimsPrincipal user, ClinicalService c, CancellationToken ct) =>
+                ToResult(await c.SaveNoteAsync(id, req, user, ct)))
+            .RequirePermission(ClinicalService.WritePermission);
+
+        g.MapPost("/encounters/{id:guid}/note/sign", async (Guid id, SignNoteRequest req, ClaimsPrincipal user, ClinicalService c, CancellationToken ct) =>
+                ToResult(await c.SignAsync(id, req, user, ct)))
+            .RequirePermission(ClinicalService.SignPermission);
+
+        g.MapPost("/encounters/{id:guid}/note/amend", async (Guid id, AmendNoteRequest req, ClaimsPrincipal user, ClinicalService c, CancellationToken ct) =>
+                ToResult(await c.AmendAsync(id, req, user, ct)))
+            .RequirePermission(ClinicalService.WritePermission);
+
+        g.MapPost("/encounters/{id:guid}/close", async (Guid id, ClaimsPrincipal user, ClinicalService c, CancellationToken ct) =>
+                ToResult(await c.CloseAsync(id, user, ct)))
+            .RequirePermission(ClinicalService.WritePermission);
+
+        // Follow-ups
+        g.MapGet("/follow-ups", async (string? status, bool? mine, ClinicalService c, CancellationToken ct) =>
+                TypedResults.Ok(await c.ListFollowUpsAsync(status, mine == true, null, ct)))
+            .RequirePermission(PatientService.ReadPermission);
+
+        g.MapPost("/follow-ups", async (CreateFollowUpRequest req, ClinicalService c, CancellationToken ct) =>
+                ToResult(await c.CreateFollowUpAsync(req, ct), f => $"/api/clinicos/follow-ups/{f.Id}"))
+            .RequirePermission(ClinicalService.FollowUpPermission);
+
+        g.MapPost("/follow-ups/{id:guid}/complete", async (Guid id, CompleteFollowUpRequest req, ClinicalService c, CancellationToken ct) =>
+                ToResult(await c.CompleteFollowUpAsync(id, req, ct)))
+            .RequirePermission(ClinicalService.FollowUpPermission);
+
+        // Billing
+        g.MapGet("/invoices", async (string? status, Guid? patientId, BillingService b, CancellationToken ct) => TypedResults.Ok(await b.ListAsync(status, patientId, ct)))
+            .RequirePermission(BillingService.Permission);
+
+        g.MapPost("/invoices", async (CreateInvoiceRequest req, BillingService b, CancellationToken ct) =>
+                ToResult(await b.CreateAsync(req, ct), i => $"/api/clinicos/invoices/{i.Id}"))
+            .RequirePermission(BillingService.Permission);
+
+        g.MapGet("/invoices/{id:guid}", async (Guid id, BillingService b, CancellationToken ct) =>
+                await b.GetAsync(id, ct) is { } i ? Results.Ok(i) : Results.NotFound())
+            .RequirePermission(BillingService.Permission);
+
+        g.MapPost("/invoices/{id:guid}/lines", async (Guid id, InvoiceLineRequest req, BillingService b, CancellationToken ct) => ToResult(await b.AddLineAsync(id, req, ct)))
+            .RequirePermission(BillingService.Permission);
+
+        g.MapPost("/invoices/{id:guid}/issue", async (Guid id, BillingService b, CancellationToken ct) => ToResult(await b.IssueAsync(id, ct)))
+            .RequirePermission(BillingService.Permission);
+
+        g.MapPost("/invoices/{id:guid}/void", async (Guid id, VoidInvoiceRequest req, BillingService b, CancellationToken ct) => ToResult(await b.VoidAsync(id, req, ct)))
+            .RequirePermission(BillingService.Permission);
+
+        g.MapPost("/invoices/{id:guid}/payments", async (Guid id, PaymentRequest req, BillingService b, CancellationToken ct) =>
+                ToResult(await b.PayAsync(id, req, ct), r => $"/api/clinicos/invoices/{id}"))
+            .RequirePermission(BillingService.Permission);
+
+        g.MapGet("/invoices/{id:guid}/payments/{paymentId:guid}/receipt", async (Guid id, Guid paymentId, BillingService b, CancellationToken ct) =>
+                await b.ReceiptAsync(id, paymentId, ct) is { } r ? Results.Ok(r) : Results.NotFound())
+            .RequirePermission(BillingService.Permission);
+
+        // Reports
+        g.MapGet("/reports/summary", async (DateOnly? from, DateOnly? to, ClinicReports reports, CancellationToken ct) => ToResult(await reports.SummaryAsync(from, to, ct)))
+            .RequirePermission(ClinicReports.Permission);
+    }
+
+    private static IResult ToResult<T>(ClinicResult<T> r, Func<T, string>? createdAt = null)
+    {
+        if (r.Value is { } value)
+        {
+            return createdAt is null ? Results.Ok(value) : Results.Created(createdAt(value), value);
+        }
+
+        var status = r.Code switch
+        {
+            ClinicProblems.NotFound => StatusCodes.Status404NotFound,
+            ClinicProblems.Forbidden => StatusCodes.Status403Forbidden,
+            ClinicProblems.ReauthenticationRequired => StatusCodes.Status401Unauthorized,
+            ClinicProblems.Validation or ClinicProblems.SignatureMeaningRequired => StatusCodes.Status400BadRequest,
+            _ => StatusCodes.Status409Conflict,
+        };
+        var extensions = new Dictionary<string, object?> { ["code"] = r.Code };
+        if (r.Extra is not null)
+        {
+            extensions["candidates"] = r.Extra;
+        }
+
+        return Results.Problem(title: r.Problem, statusCode: status, extensions: extensions);
     }
 }

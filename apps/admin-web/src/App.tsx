@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
 import {
   AlertTriangle, Blocks, Bot, Building2, FileCog, FileText, Gauge, GraduationCap, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users,
-  Building, History, ClipboardCheck, FileCheck,
+  Building, History, ClipboardCheck, FileCheck, HeartPulse, CalendarDays, Stethoscope, ListTodo, Wallet,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
@@ -24,6 +24,9 @@ import { AssistantPage } from "./pages/Assistant";
 import {
   DeviationPage, DeviationsPage, QualityDocumentPage, QualityDocumentsPage, QualityOverviewPage, TrainingPage,
 } from "./pages/Quality";
+import {
+  AppointmentsPage, BillingPage, ClinicHomePage, EncounterPage, FollowUpsPage, InvoicePage, PatientPage, PatientsPage, PractitionersPage, ReceiptPage,
+} from "./pages/Clinic";
 
 export function App() {
   const session = useQuery({ queryKey: ["session"], queryFn: fetchSession, retry: false });
@@ -67,6 +70,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
   const navigation = useApi<NavigationItem[]>(inTenant ? "/api/core/navigation?appName=admin-web" : null);
   const hasAi = (navigation.data ?? []).some((n) => n.moduleId === "ai.assistant");
   const hasQuality = (navigation.data ?? []).some((n) => n.moduleId === "careops.quality");
+  const hasClinic = (navigation.data ?? []).some((n) => n.moduleId === "clinicos.core");
 
   const sections: NavSection[] = [
     { items: [{ label: "Home", href: "/", icon: <Gauge /> }] },
@@ -76,6 +80,19 @@ function SignedIn({ user }: { user: CurrentUser }) {
         ? [
             { label: "Organization", href: "/structure", icon: <Building2 /> },
             { label: "Members & roles", href: "/members", icon: <Users /> },
+          ]
+        : [],
+    },
+    {
+      title: "Clinic",
+      items: inTenant && hasClinic
+        ? [
+            { label: "Clinic overview", href: "/clinic", icon: <HeartPulse /> },
+            { label: "Patients", href: "/clinic/patients", icon: <Users /> },
+            { label: "Appointments", href: "/clinic/appointments", icon: <CalendarDays /> },
+            { label: "Follow-ups", href: "/clinic/follow-ups", icon: <ListTodo /> },
+            { label: "Billing", href: "/clinic/billing", icon: <Wallet /> },
+            { label: "Practitioners", href: "/clinic/practitioners", icon: <Stethoscope /> },
           ]
         : [],
     },
@@ -122,7 +139,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
     },
   ];
   for (const item of sections.flatMap((s) => s.items)) {
-    item.current = item.href === "/" || item.href === "/quality" ? location.pathname === item.href : location.pathname.startsWith(item.href);
+    item.current = item.href === "/" || item.href === "/quality" || item.href === "/clinic" ? location.pathname === item.href : location.pathname.startsWith(item.href);
   }
 
   const name = user.displayName ?? user.subjectId;
@@ -167,6 +184,16 @@ function SignedIn({ user }: { user: CurrentUser }) {
             <Route path="/workflows/:instanceId" element={<WorkflowPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/ai" element={<AssistantPage />} />
+            <Route path="/clinic" element={<ClinicHomePage />} />
+            <Route path="/clinic/patients" element={<PatientsPage />} />
+            <Route path="/clinic/patients/:patientId" element={<PatientPage />} />
+            <Route path="/clinic/appointments" element={<AppointmentsPage />} />
+            <Route path="/clinic/encounters/:encounterId" element={<EncounterPage />} />
+            <Route path="/clinic/follow-ups" element={<FollowUpsPage />} />
+            <Route path="/clinic/billing" element={<BillingPage />} />
+            <Route path="/clinic/billing/:invoiceId" element={<InvoicePage />} />
+            <Route path="/clinic/billing/:invoiceId/receipts/:paymentId" element={<ReceiptPage />} />
+            <Route path="/clinic/practitioners" element={<PractitionersPage />} />
             <Route path="/quality" element={<QualityOverviewPage />} />
             <Route path="/quality/documents" element={<QualityDocumentsPage />} />
             <Route path="/quality/documents/:documentId" element={<QualityDocumentPage />} />

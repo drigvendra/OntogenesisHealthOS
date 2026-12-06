@@ -415,3 +415,103 @@ describe("CareOps Quality", () => {
     await waitFor(() => expect(acknowledged).toEqual({ statement: "I have read and understood this document" }));
   });
 });
+
+describe("ClinicOS", () => {
+  const caps = (over: Record<string, boolean> = {}) => ({
+    readPatients: true, register: false, manageConsent: false, managePractitioners: false, manageAppointments: false,
+    writeNotes: false, signNotes: false, manageFollowUps: false, manageBilling: false, reports: false, ...over,
+  });
+  const base = (capabilities: ReturnType<typeof caps>, userId = "u-1") => ({
+    "/api/core/identity/me": () => ({ status: 200, body: user({ userId, activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+    "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+    "/api/core/navigation": () => ({ status: 200, body: [{ moduleId: "clinicos.core", moduleName: "ClinicOS", kind: "product", app: "admin-web", path: "/clinic", readOnly: false }] }),
+    "/api/clinicos/me": () => ({ status: 200, body: capabilities }),
+  });
+
+  it("shows possible duplicates and asks for a reason before registering again", async () => {
+    window.history.pushState({}, "", "/clinic/patients");
+    const bodies: unknown[] = [];
+    mockApi({
+      ...base(caps({ register: true })),
+      "/api/clinicos/patients": (init) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return { status: 409, body: { title: "This patient may already be registered.", code: "POSSIBLE_DUPLICATE",
+          candidates: [{ id: "p-1", mrn: "P-000001", givenName: "Asha", familyName: "Synthetic", dateOfBirth: "1985-04-12", reasons: ["same name and date of birth"] }] } };
+      },
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByText("Synthetic data only")).toBeInTheDocument();
+    fireEvent.change(await screen.findByLabelText("Given name"), { target: { value: "Asha" } });
+    fireEvent.change(screen.getByLabelText("Family name"), { target: { value: "Synthetic" } });
+    fireEvent.change(screen.getByLabelText("Date of birth"), { target: { value: "1985-04-12" } });
+    fireEvent.click(screen.getByRole("button", { name: "Register" }));
+
+    expect(await screen.findByText("This patient may already be registered")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Synthetic, Asha (P-000001)" })).toHaveAttribute("href", "/clinic/patients/p-1");
+    expect(screen.getByRole("button", { name: "Register anyway" })).toBeInTheDocument();
+    expect(bodies[0]).toMatchObject({ duplicateOverrideReason: null });
+    await expectNoAxeViolations(container);
+  });
+
+  const encounter = (status: "draft" | "signed") => ({
+    id: "e-1", patientId: "p-1", patientName: "Asha Synthetic", mrn: "P-000001", appointmentId: null, practitionerId: "pr-1", practitionerName: "Dr Synthetic",
+    practitionerUserId: "u-doc", startedAt: "2026-01-01T09:00:00Z", status: "open", closedAt: null, followUps: [],
+    notes: [{ id: "n-1", version: 1, amendsNoteId: null, amendmentReason: null, subjective: "Sore throat", objective: "Afebrile", assessment: "Viral", plan: "Fluids",
+      status, authorUserId: "u-doc", authorName: "Dr Synthetic", updatedAt: "2026-01-01T09:10:00Z", signedAt: status === "signed" ? "2026-01-01T09:15:00Z" : null,
+      signedBy: status === "signed" ? "u-doc" : null, signedByName: status === "signed" ? "Dr Synthetic" : null, signatureMeaning: status === "signed" ? "Reviewed" : null,
+      contentSha256: null, signatureSha256: status === "signed" ? "c".repeat(64) : null, superseded: false }],
+  });
+
+  it("lets only the encounter's practitioner sign the note", async () => {
+    window.history.pushState({}, "", "/clinic/encounters/e-1");
+    mockApi({ ...base(caps({ writeNotes: true, signNotes: true }), "u-other"), "/api/clinicos/encounters/e-1": () => ({ status: 200, body: encounter("draft") }) });
+    renderApp();
+    expect(await screen.findByText("Waiting for Dr Synthetic to sign")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Electronic signature" })).not.toBeInTheDocument();
+  });
+
+  it("shows the sign panel to the practitioner and signed notes as final", async () => {
+    window.history.pushState({}, "", "/clinic/encounters/e-1");
+    mockApi({ ...base(caps({ writeNotes: true, signNotes: true }), "u-doc"), "/api/clinicos/encounters/e-1": () => ({ status: 200, body: encounter("draft") }) });
+    const { container, unmount } = renderApp();
+    expect(await screen.findByRole("group", { name: "Electronic signature" })).toBeInTheDocument();
+    expect(screen.getByText("Draft · not signed")).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+    unmount();
+
+    mockApi({ ...base(caps({ writeNotes: true, signNotes: true }), "u-doc"), "/api/clinicos/encounters/e-1": () => ({ status: 200, body: encounter("signed") }) });
+    renderApp();
+    expect(await screen.findByText("Signed")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Subjective")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start amendment" })).toBeInTheDocument();
+  });
+
+  it("prints a receipt with amounts in the clinic's currency", async () => {
+    window.history.pushState({}, "", "/clinic/billing/i-1/receipts/pay-1");
+    mockApi({
+      ...base(caps({ manageBilling: true })),
+      "/api/clinicos/invoices/i-1/payments/pay-1/receipt": () => ({ status: 200, body: {
+        paymentId: "pay-1", receiptNumber: "RCT-000001", invoiceNumber: "INV-000001", patientName: "Asha Synthetic", mrn: "P-000001", currency: "INR",
+        amountMinor: 50000, method: "upi", reference: null, receivedAt: "2026-01-01T10:00:00Z", receivedByName: "Front Desk", invoiceTotalMinor: 75000,
+        balanceAfterMinor: 25000, lines: [{ id: "l-1", description: "Consultation", quantity: 1, unitPriceMinor: 75000, amountMinor: 75000 }],
+      } }),
+    });
+    const { container } = renderApp();
+    expect(await screen.findByText("RCT-000001")).toBeInTheDocument();
+    expect(screen.getByText(new Intl.NumberFormat(undefined, { style: "currency", currency: "INR" }).format(500))).toBeInTheDocument();
+    expect(screen.getByText("Synthetic data — not a valid receipt.")).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+  });
+});
+
+describe("money input", () => {
+  it("converts typed amounts to minor units and rejects anything else", async () => {
+    const { toMinor } = await import("./pages/Clinic");
+    expect(toMinor("120.5")).toBe(12050);
+    expect(toMinor("120,05")).toBe(12005);
+    expect(toMinor("7")).toBe(700);
+    expect(toMinor("-1")).toBeNull();
+    expect(toMinor("1.234")).toBeNull();
+  });
+});
