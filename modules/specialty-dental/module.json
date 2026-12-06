@@ -2,17 +2,28 @@
   "$schema": "../../packages/module-sdk/schema/module-manifest.v1.schema.json",
   "id": "specialty.dental",
   "kind": "pack",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "Dental pack",
   "requiresCore": "^0.1.0",
-  "dependencies": [{ "id": "clinicos.core", "version": "^0.2.0" }],
-  "license": { "productCode": "DENTAL", "feature": "pack" },
-  "capabilities": [],
-  "permissions": [
-    { "code": "specialty.dental.chart.read", "description": "View dental charts" },
-    { "code": "specialty.dental.chart.write", "description": "Record tooth-level findings and treatments" }
+  "dependencies": [
+    { "id": "clinicos.core", "version": "^0.2.0" },
+    { "id": "core.audit", "version": "^0.1.0" },
+    { "id": "core.configuration", "version": "^0.1.0" },
+    { "id": "core.identity", "version": "^0.2.0" },
+    { "id": "core.workflows", "version": "^0.3.0" }
   ],
-  "ui": { "routes": [{ "path": "/clinic/dental", "app": "clinic-web", "permission": "specialty.dental.chart.read" }] },
+  "license": { "productCode": "DENTAL", "feature": "pack" },
+  "capabilities": ["odontogram", "dental-treatment-plans", "dental-recalls"],
+  "permissions": [
+    { "code": "specialty.dental.chart.read", "description": "View dental charts, treatment plans and recalls" },
+    { "code": "specialty.dental.chart.write", "description": "Record tooth-level findings, plan treatments and manage recalls" }
+  ],
+  "settings": [
+    { "key": "specialty.dental.recall.defaultMonths", "type": "Integer", "description": "Default interval for a dental recall.", "default": 6, "min": 1, "max": 36, "unit": "months", "allowedScopes": ["Global", "Specialty", "Organization", "Site"] }
+  ],
+  "ui": { "routes": [{ "path": "/clinic/dental", "app": "admin-web", "permission": "specialty.dental.chart.read" }] },
+  "contracts": { "provides": { "api": [{ "name": "specialty-dental-api", "version": "0.2.0" }], "events": [] } },
+  "database": { "schema": "specialty_dental" },
   "dataRetention": { "defaultPolicy": "regulated-record", "destructiveUninstall": false },
   "healthChecks": []
 }

@@ -1,0 +1,25 @@
+using HealthOS.ClinicOS.Core.Contracts;
+using Microsoft.EntityFrameworkCore;
+
+namespace HealthOS.ClinicOS.Core;
+
+internal sealed class ClinicRecords(ClinicDbContext db, PatientService patients) : IClinicRecords
+{
+    public async Task<PatientRef?> OpenPatientAsync(Guid patientId, string purpose, CancellationToken cancellationToken) =>
+        await patients.OpenAsync(patientId, purpose, cancellationToken).ConfigureAwait(false) is { } p ? Ref(p) : null;
+
+    public async Task<EncounterRef?> GetEncounterAsync(Guid encounterId, CancellationToken cancellationToken) =>
+        await (from e in db.Encounters.AsNoTracking()
+               join pr in db.Practitioners on e.PractitionerId equals pr.Id
+               where e.Id == encounterId
+               select new EncounterRef(e.Id, e.PatientId, e.Status, pr.UserId)).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+
+    public Task<bool> HasTreatmentConsentAsync(Guid patientId, CancellationToken cancellationToken) =>
+        patients.HasConsentAsync(patientId, ConsentKinds.Treatment, cancellationToken);
+
+    public async Task<IReadOnlyDictionary<Guid, PatientRef>> DescribePatientsAsync(IReadOnlyCollection<Guid> patientIds, CancellationToken cancellationToken) =>
+        (await db.Patients.AsNoTracking().Where(p => patientIds.Contains(p.Id)).ToListAsync(cancellationToken).ConfigureAwait(false))
+        .ToDictionary(p => p.Id, Ref);
+
+    private static PatientRef Ref(Patient p) => new(p.Id, p.Mrn, p.GivenName + " " + p.FamilyName, p.DateOfBirth, p.Sex);
+}

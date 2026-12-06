@@ -63,10 +63,12 @@
   </Folder>
   <Folder Name="/modules/specialty-dental/" />
   <Folder Name="/modules/specialty-dental/src/">
+    <Project Path="modules/specialty-dental/src/HealthOS.Specialty.Dental.Contracts/HealthOS.Specialty.Dental.Contracts.csproj" />
     <Project Path="modules/specialty-dental/src/HealthOS.Specialty.Dental/HealthOS.Specialty.Dental.csproj" />
   </Folder>
   <Folder Name="/modules/specialty-vision/" />
   <Folder Name="/modules/specialty-vision/src/">
+    <Project Path="modules/specialty-vision/src/HealthOS.Specialty.Vision.Contracts/HealthOS.Specialty.Vision.Contracts.csproj" />
     <Project Path="modules/specialty-vision/src/HealthOS.Specialty.Vision/HealthOS.Specialty.Vision.csproj" />
   </Folder>
   <Folder Name="/packages/" />

@@ -82,3 +82,25 @@ public sealed record ClinicSummaryDto(
 public sealed record ClinicCapabilities(
     bool ReadPatients, bool Register, bool ManageConsent, bool ManagePractitioners, bool ManageAppointments, bool WriteNotes, bool SignNotes,
     bool ManageFollowUps, bool ManageBilling, bool Reports);
+
+public sealed record PatientRef(Guid Id, string Mrn, string DisplayName, DateOnly DateOfBirth, string Sex);
+
+public sealed record EncounterRef(Guid Id, Guid PatientId, string Status, Guid PractitionerUserId);
+
+/// <summary>
+/// ClinicOS records for specialty packs (active tenant). Packs keep their own data in their own schema and reach
+/// patients and encounters only through this interface.
+/// </summary>
+public interface IClinicRecords
+{
+    /// <summary>Opens a patient for the given purpose; the access is written to the audit trail. Null if not found.</summary>
+    Task<PatientRef?> OpenPatientAsync(Guid patientId, string purpose, CancellationToken cancellationToken);
+
+    Task<EncounterRef?> GetEncounterAsync(Guid encounterId, CancellationToken cancellationToken);
+
+    /// <summary>True when the patient's consent to treatment is currently recorded.</summary>
+    Task<bool> HasTreatmentConsentAsync(Guid patientId, CancellationToken cancellationToken);
+
+    /// <summary>Display names of patients (for lists such as recalls due); identifiers the caller already holds.</summary>
+    Task<IReadOnlyDictionary<Guid, PatientRef>> DescribePatientsAsync(IReadOnlyCollection<Guid> patientIds, CancellationToken cancellationToken);
+}

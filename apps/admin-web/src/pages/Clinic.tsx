@@ -13,6 +13,7 @@ import {
   type Invoice, type InvoiceSummary, type Patient, type PatientChart, type PatientSummary, type Practitioner, type Receipt as ReceiptData,
 } from "../api";
 import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
+import { SpecialtyLinks } from "./Specialty";
 
 const API = "/api/clinicos";
 const useCaps = () => useApi<ClinicCapabilities>(`${API}/me`).data;
@@ -184,6 +185,7 @@ export function PatientPage() {
   const caps = useCaps();
   const path = `${API}/patients/${patientId}`;
   const chart = useApi<PatientChart>(path);
+  const nav = useApi<{ moduleId: string }[]>("/api/core/navigation?appName=admin-web").data ?? [];
   const c = chart.data;
   return (
     <div className="space-y-6">
@@ -209,6 +211,7 @@ export function PatientPage() {
               {caps?.manageBilling ? <InvoicesCard rows={c.invoices} /> : null}
             </div>
             <div className="space-y-6">
+              <SpecialtyLinks patientId={c.patient.id} dental={nav.some((n) => n.moduleId === "specialty.dental")} vision={nav.some((n) => n.moduleId === "specialty.vision")} />
               <ConsentCard patient={c.patient} path={path} canManage={!!caps?.manageConsent} />
               {caps?.manageAppointments ? <BookAppointment patientId={c.patient.id} invalidate={[path]} /> : null}
               {caps?.writeNotes ? <WalkIn patientId={c.patient.id} /> : null}

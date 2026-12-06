@@ -27,6 +27,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         services.AddScoped<ClinicalService>();
         services.AddScoped<BillingService>();
         services.AddScoped<ClinicReports>();
+        services.AddScoped<IClinicRecords, ClinicRecords>();
     }
 
     public override void MapEndpoints(IEndpointRouteBuilder endpoints)

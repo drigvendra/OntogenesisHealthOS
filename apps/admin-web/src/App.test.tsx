@@ -515,3 +515,60 @@ describe("money input", () => {
     expect(toMinor("1.234")).toBeNull();
   });
 });
+
+describe("Specialty packs", () => {
+  const base = (moduleId: string) => ({
+    "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+    "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+    "/api/core/navigation": () => ({ status: 200, body: [
+      { moduleId: "clinicos.core", moduleName: "ClinicOS", kind: "product", app: "admin-web", path: "/clinic", readOnly: false },
+      { moduleId, moduleName: moduleId, kind: "pack", app: "admin-web", path: "/clinic/x", readOnly: false },
+    ] }),
+    "/api/clinicos/me": () => ({ status: 200, body: {} }),
+  });
+
+  it("shows the odontogram with recorded conditions and records a finding for the selected tooth", async () => {
+    window.history.pushState({}, "", "/clinic/dental/patients/p-1");
+    let sent: unknown = null;
+    const chart = {
+      patientId: "p-1", patientName: "Ravi Synthetic", mrn: "P-000001", teeth: [{ tooth: 36, condition: "caries", surfaces: "O", recordedAt: "2026-01-01T00:00:00Z" }],
+      findings: [], plan: [], recalls: [], form: { source: "published", version: 1, conditions: ["caries", "fracture", "other"], surfaces: ["mesial", "occlusal"], hasRecall: true },
+    };
+    mockApi({
+      ...base("specialty.dental"),
+      "/api/specialty/dental/patients/p-1/chart": () => ({ status: 200, body: chart }),
+      "/api/specialty/dental/patients/p-1/findings": (init) => { sent = JSON.parse(String(init?.body)); return { status: 200, body: chart }; },
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByRole("button", { name: "Tooth 36: caries (O)" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Dental recalls" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Record" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Tooth 46" }));
+    fireEvent.click(screen.getByLabelText("occlusal"));
+    fireEvent.click(screen.getByRole("button", { name: "Record" }));
+    await waitFor(() => expect(sent).toEqual({ values: { tooth: 46, finding: "caries", surface: ["occlusal"] } }));
+    await expectNoAxeViolations(container);
+  });
+
+  it("shows each eye separately and flags IOP above the reference", async () => {
+    window.history.pushState({}, "", "/clinic/vision/patients/p-1");
+    mockApi({
+      ...base("specialty.vision"),
+      "/api/specialty/vision/patients/p-1/record": () => ({ status: 200, body: {
+        patientId: "p-1", patientName: "Ravi Synthetic", mrn: "P-000001", iopUpperReference: 21, formSource: "published v1", procedures: [],
+        exams: [{ id: "x-1", examinedAt: "2026-01-01T00:00:00Z", examinedByName: "Dr Synthetic", correctsExamId: null, correctionReason: null, superseded: false,
+          right: { eye: "right", visualAcuity: "6/9", iopMmHg: 24, iopAboveReference: true, sphere: -1.25, cylinder: -0.5, axis: 90, add: null, details: {} },
+          left: { eye: "left", visualAcuity: "6/6", iopMmHg: 16, iopAboveReference: false, sphere: -1, cylinder: null, axis: null, add: null, details: {} } }],
+      } }),
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByRole("columnheader", { name: "Right eye (OD)" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Left eye (OS)" })).toBeInTheDocument();
+    expect(screen.getAllByText("above 21")).toHaveLength(1);
+    expect(screen.getByText((_, el) => el?.tagName === "DIV" && el.textContent === "Rx -1.25 / -0.50 × 90°")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Right eye (OD)" })).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+  });
+});

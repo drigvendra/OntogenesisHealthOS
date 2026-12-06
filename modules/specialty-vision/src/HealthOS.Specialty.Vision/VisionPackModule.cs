@@ -1,27 +1,74 @@
+using System.Security.Claims;
+using HealthOS.Core.Workflows.Contracts;
 using HealthOS.Modules.Sdk.Composition;
 using HealthOS.Modules.Sdk.Security;
+using HealthOS.Platform.Data;
+using HealthOS.Specialty.Vision.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HealthOS.Specialty.Vision;
 
 /// <summary>
-/// Vision pack: manifest, licence feature, permissions and navigation are real and enforced by the
-/// platform. Functional scope is delivered in milestone M7; until then the module only reports
-/// its own status (no placeholder features).
+/// Vision pack for ClinicOS: laterality-aware eye examinations and refraction, procedures and their follow-up visits.
+/// Activated per clinic by licence and module activation; when disabled its endpoints disappear (404) and its records are kept.
 /// </summary>
 public sealed class VisionPackModule : HealthOsModule
 {
+    public override void ConfigureServices(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddModuleDatabase<VisionDbContext>(Manifest.Id, VisionDbContext.SchemaName);
+        services.AddScoped<VisionService>();
+    }
+
     public override void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/specialty/vision/status", () => TypedResults.Ok(new
-            {
-                module = Manifest.Id,
-                version = Manifest.Version,
-                status = "skeleton",
-                functionalScopeMilestone = "M7",
-            }))
-            .RequirePermission("specialty.vision.exams.read");
+        var g = endpoints.MapGroup("/api/specialty/vision").WithTags("specialty.vision");
+
+        g.MapGet("/follow-ups/due", async (int? days, ClaimsPrincipal user, VisionService s, CancellationToken ct) => TypedResults.Ok(await s.DueFollowUpsAsync(days ?? 14, user, ct)))
+            .RequirePermission(VisionService.ReadPermission);
+
+        g.MapGet("/patients/{patientId:guid}/record", async (Guid patientId, ClaimsPrincipal user, VisionService s, CancellationToken ct) =>
+                ToResult(await s.RecordAsync(patientId, user, ct)))
+            .RequirePermission(VisionService.ReadPermission);
+
+        g.MapPost("/patients/{patientId:guid}/exams", async (Guid patientId, ExamRequest req, ClaimsPrincipal user, VisionService s, CancellationToken ct) =>
+                ToResult(await s.RecordExamAsync(patientId, req, user, ct)))
+            .RequirePermission(VisionService.WritePermission);
+
+        g.MapPost("/patients/{patientId:guid}/procedures", async (Guid patientId, ProcedureRequest req, ClaimsPrincipal user, VisionService s, CancellationToken ct) =>
+                ToResult(await s.RecordProcedureAsync(patientId, req, user, ct)))
+            .RequirePermission(VisionService.WritePermission);
+
+        // Each follow-up step carries its own permission in the workflow (closing needs clinicos.notes.sign); the engine checks it.
+        g.MapPost("/patients/{patientId:guid}/follow-ups/{followUpId:guid}/actions/{transitionId}", async (Guid patientId, Guid followUpId, string transitionId, FollowUpStepRequest? req, ClaimsPrincipal user, VisionService s, CancellationToken ct) =>
+                ToResult(await s.FollowUpStepAsync(patientId, followUpId, transitionId, req ?? new FollowUpStepRequest(null, null), user, ct)))
+            .RequirePermission(VisionService.ReadPermission);
+    }
+
+    private static IResult ToResult<T>(VisionResult<T> r)
+    {
+        if (r.Value is { } v)
+        {
+            return Results.Ok(v);
+        }
+
+        if (r.Errors is { Count: > 0 } errors)
+        {
+            return Results.ValidationProblem(errors.ToDictionary(e => e.Key, e => new[] { e.Value }), title: r.Problem);
+        }
+
+        var status = r.Code switch
+        {
+            VisionProblems.NotFound or WorkflowProblems.NotFound => StatusCodes.Status404NotFound,
+            WorkflowProblems.Forbidden => StatusCodes.Status403Forbidden,
+            WorkflowProblems.ReauthenticationRequired => StatusCodes.Status401Unauthorized,
+            VisionProblems.Validation or WorkflowProblems.SignatureMeaningRequired => StatusCodes.Status400BadRequest,
+            _ => StatusCodes.Status409Conflict,
+        };
+        return Results.Problem(title: r.Problem, statusCode: status, extensions: new Dictionary<string, object?> { ["code"] = r.Code });
     }
 }

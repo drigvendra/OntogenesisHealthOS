@@ -1,27 +1,86 @@
+using System.Security.Claims;
+using HealthOS.Core.Workflows.Contracts;
 using HealthOS.Modules.Sdk.Composition;
 using HealthOS.Modules.Sdk.Security;
+using HealthOS.Platform.Data;
+using HealthOS.Specialty.Dental.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HealthOS.Specialty.Dental;
 
 /// <summary>
-/// Dental pack: manifest, licence feature, permissions and navigation are real and enforced by the
-/// platform. Functional scope is delivered in milestone M7; until then the module only reports
-/// its own status (no placeholder features).
+/// Dental pack for ClinicOS: odontogram (FDI tooth findings), treatment plan with stages, recalls. Activated per clinic by
+/// licence and module activation; when disabled its endpoints disappear (404) and its records are kept.
 /// </summary>
 public sealed class DentalPackModule : HealthOsModule
 {
+    public override void ConfigureServices(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddModuleDatabase<DentalDbContext>(Manifest.Id, DentalDbContext.SchemaName);
+        services.AddScoped<DentalService>();
+    }
+
     public override void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/specialty/dental/status", () => TypedResults.Ok(new
-            {
-                module = Manifest.Id,
-                version = Manifest.Version,
-                status = "skeleton",
-                functionalScopeMilestone = "M7",
-            }))
-            .RequirePermission("specialty.dental.chart.read");
+        var g = endpoints.MapGroup("/api/specialty/dental").WithTags("specialty.dental");
+
+        g.MapGet("/recalls/due", async (int? days, DentalService s, CancellationToken ct) => TypedResults.Ok(await s.DueRecallsAsync(days ?? 30, ct)))
+            .RequirePermission(DentalService.ReadPermission);
+
+        g.MapGet("/patients/{patientId:guid}/chart", async (Guid patientId, ClaimsPrincipal user, DentalService s, CancellationToken ct) =>
+                ToResult(await s.ChartAsync(patientId, user, ct)))
+            .RequirePermission(DentalService.ReadPermission);
+
+        g.MapPost("/patients/{patientId:guid}/findings", async (Guid patientId, RecordFindingRequest req, ClaimsPrincipal user, DentalService s, CancellationToken ct) =>
+                ToResult(await s.RecordFindingAsync(patientId, req, user, ct)))
+            .RequirePermission(DentalService.WritePermission);
+
+        g.MapPost("/patients/{patientId:guid}/findings/{findingId:guid}/entered-in-error", async (Guid patientId, Guid findingId, EnteredInErrorRequest req, ClaimsPrincipal user, DentalService s, CancellationToken ct) =>
+                ToResult(await s.MarkInErrorAsync(patientId, findingId, req, user, ct)))
+            .RequirePermission(DentalService.WritePermission);
+
+        g.MapPost("/patients/{patientId:guid}/plan", async (Guid patientId, PlanItemRequest req, ClaimsPrincipal user, DentalService s, CancellationToken ct) =>
+                ToResult(await s.PlanAsync(patientId, req, user, ct)))
+            .RequirePermission(DentalService.WritePermission);
+
+        // Each stage step carries its own permission in the workflow (e.g. completion needs clinicos.notes.sign); the engine checks it.
+        g.MapPost("/patients/{patientId:guid}/plan/{itemId:guid}/actions/{transitionId}", async (Guid patientId, Guid itemId, string transitionId, StageRequest? req, ClaimsPrincipal user, DentalService s, CancellationToken ct) =>
+                ToResult(await s.StageAsync(patientId, itemId, transitionId, req ?? new StageRequest(null, null), user, ct)))
+            .RequirePermission(DentalService.ReadPermission);
+
+        g.MapPost("/patients/{patientId:guid}/recalls", async (Guid patientId, RecallRequest req, ClaimsPrincipal user, DentalService s, CancellationToken ct) =>
+                ToResult(await s.AddRecallAsync(patientId, req, user, ct)))
+            .RequirePermission(DentalService.WritePermission);
+
+        g.MapPost("/patients/{patientId:guid}/recalls/{recallId:guid}/close", async (Guid patientId, Guid recallId, CloseRecallRequest req, ClaimsPrincipal user, DentalService s, CancellationToken ct) =>
+                ToResult(await s.CloseRecallAsync(patientId, recallId, req, user, ct)))
+            .RequirePermission(DentalService.WritePermission);
+    }
+
+    private static IResult ToResult<T>(DentalResult<T> r)
+    {
+        if (r.Value is { } v)
+        {
+            return Results.Ok(v);
+        }
+
+        if (r.Errors is { Count: > 0 } errors)
+        {
+            return Results.ValidationProblem(errors.ToDictionary(e => e.Key, e => new[] { e.Value }), title: r.Problem);
+        }
+
+        var status = r.Code switch
+        {
+            DentalProblems.NotFound or WorkflowProblems.NotFound => StatusCodes.Status404NotFound,
+            WorkflowProblems.Forbidden => StatusCodes.Status403Forbidden,
+            WorkflowProblems.ReauthenticationRequired => StatusCodes.Status401Unauthorized,
+            DentalProblems.Validation or WorkflowProblems.SignatureMeaningRequired => StatusCodes.Status400BadRequest,
+            _ => StatusCodes.Status409Conflict,
+        };
+        return Results.Problem(title: r.Problem, statusCode: status, extensions: new Dictionary<string, object?> { ["code"] = r.Code });
     }
 }

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Dental pack module (skeleton: manifest, licence, permissions; functional scope arrives in M7).</Description>
+    <Description>specialty.dental: ClinicOS specialty pack.</Description>
   </PropertyGroup>
 
   <ItemGroup>
@@ -9,11 +9,21 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="HealthOS.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="..\..\module.json" LogicalName="module.json" />
+    <EmbeddedResource Include="Migrations\*.sql" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\packages\module-sdk\src\HealthOS.Modules.Sdk\HealthOS.Modules.Sdk.csproj" />
+    <ProjectReference Include="..\..\..\..\packages\platform-data\src\HealthOS.Platform.Data\HealthOS.Platform.Data.csproj" />
+    <ProjectReference Include="..\HealthOS.Specialty.Dental.Contracts\HealthOS.Specialty.Dental.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\clinicos-core\src\HealthOS.ClinicOS.Core.Contracts\HealthOS.ClinicOS.Core.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\core-workflows\src\HealthOS.Core.Workflows.Contracts\HealthOS.Core.Workflows.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\core-identity\src\HealthOS.Core.Identity.Contracts\HealthOS.Core.Identity.Contracts.csproj" />
   </ItemGroup>
 
 </Project>
