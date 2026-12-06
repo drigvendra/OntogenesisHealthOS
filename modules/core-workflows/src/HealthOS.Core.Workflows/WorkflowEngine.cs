@@ -107,7 +107,7 @@ public sealed class WorkflowEngine(
     public static readonly TimeSpan SignatureFreshness = TimeSpan.FromMinutes(5);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public async Task<WorkflowResult> StartAsync(string definitionCode, string subjectType, string subjectId, IReadOnlyDictionary<string, JsonElement>? data, CancellationToken cancellationToken)
+    public async Task<WorkflowResult> StartAsync(string definitionCode, string subjectType, string subjectId, IReadOnlyDictionary<string, JsonElement>? data, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         if (await LoadAsync(definitionCode, null, cancellationToken).ConfigureAwait(false) is not { } def)
         {
@@ -139,7 +139,7 @@ public sealed class WorkflowEngine(
         await db.SaveChangesWithAuditAsync(new AuditRecord("core.workflows.instance.started", "workflow", instance.Id.ToString(),
             Details: new Dictionary<string, object?> { ["definition"] = definitionCode, ["version"] = def.Version, ["subjectType"] = subjectType, ["subjectId"] = subjectId }),
             cancellationToken).ConfigureAwait(false);
-        return new WorkflowResult(await ToDtoAsync(instance, def.Definition, null, cancellationToken).ConfigureAwait(false), null, null);
+        return new WorkflowResult(await ToDtoAsync(instance, def.Definition, user, cancellationToken).ConfigureAwait(false), null, null);
     }
 
     public async Task<WorkflowInstanceDto?> GetAsync(Guid instanceId, ClaimsPrincipal user, CancellationToken cancellationToken)

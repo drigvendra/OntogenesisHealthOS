@@ -31,7 +31,7 @@ public sealed record WorkflowResult(WorkflowInstanceDto? Instance, string? Probl
 /// <summary>Workflow engine for other modules (active tenant). Transitions are checked and audited by the engine.</summary>
 public interface IWorkflowEngine
 {
-    Task<WorkflowResult> StartAsync(string definitionCode, string subjectType, string subjectId, IReadOnlyDictionary<string, JsonElement>? data, CancellationToken cancellationToken);
+    Task<WorkflowResult> StartAsync(string definitionCode, string subjectType, string subjectId, IReadOnlyDictionary<string, JsonElement>? data, ClaimsPrincipal user, CancellationToken cancellationToken);
 
     Task<WorkflowInstanceDto?> GetAsync(Guid instanceId, ClaimsPrincipal user, CancellationToken cancellationToken);
 

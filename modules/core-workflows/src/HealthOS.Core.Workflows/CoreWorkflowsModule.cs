@@ -57,8 +57,8 @@ public sealed class CoreWorkflowsModule : HealthOsModule
                 await engine.GetAsync(id, user, ct) is { } dto ? Results.Ok(dto) : Results.NotFound())
             .RequirePermission("core.workflows.instances.read");
 
-        g.MapPost("/instances", async (StartWorkflowRequest req, IWorkflowEngine engine, CancellationToken ct) =>
-                ToResult(await engine.StartAsync(req.DefinitionCode, req.SubjectType, req.SubjectId, req.Data, ct), created: true))
+        g.MapPost("/instances", async (StartWorkflowRequest req, ClaimsPrincipal user, IWorkflowEngine engine, CancellationToken ct) =>
+                ToResult(await engine.StartAsync(req.DefinitionCode, req.SubjectType, req.SubjectId, req.Data, user, ct), created: true))
             .RequirePermission("core.workflows.instances.start");
 
         // Each transition carries its own permission in the definition; the engine checks it.
