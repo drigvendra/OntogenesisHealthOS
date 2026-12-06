@@ -11,7 +11,10 @@ public sealed record AvailableTransition(string Id, string Label, string To, boo
 public sealed record WorkflowInstanceDto(
     Guid Id, string DefinitionCode, int DefinitionVersion, string SubjectType, string SubjectId, string State, string StateLabel, bool Completed,
     DateTimeOffset StateEnteredAt, DateTimeOffset? DueAt, bool Overdue, DateTimeOffset CreatedAt, Guid CreatedBy,
-    IReadOnlyList<WorkflowStepDto> History, IReadOnlyList<AvailableTransition> Available);
+    IReadOnlyList<WorkflowStepDto> History, IReadOnlyList<AvailableTransition> Available, string? ManagedBy = null, string? SubjectLink = null);
+
+/// <summary>The module that owns a workflow item; only that module moves it (it enforces its own rules first).</summary>
+public sealed record WorkflowOwnership(string ModuleId, string SubjectLink);
 
 public static class WorkflowProblems
 {
@@ -24,6 +27,7 @@ public static class WorkflowProblems
     public const string SignatureMeaningRequired = "SIGNATURE_MEANING_REQUIRED";
     public const string Conflict = "CONFLICT";
     public const string UnknownDefinition = "UNKNOWN_DEFINITION";
+    public const string ManagedByModule = "MANAGED_BY_MODULE";
 }
 
 public sealed record WorkflowResult(WorkflowInstanceDto? Instance, string? ProblemCode, string? Problem);
@@ -32,6 +36,9 @@ public sealed record WorkflowResult(WorkflowInstanceDto? Instance, string? Probl
 public interface IWorkflowEngine
 {
     Task<WorkflowResult> StartAsync(string definitionCode, string subjectType, string subjectId, IReadOnlyDictionary<string, JsonElement>? data, ClaimsPrincipal user, CancellationToken cancellationToken);
+
+    /// <summary>Starts an item owned by a module: the generic workflow API shows it but will not move it.</summary>
+    Task<WorkflowResult> StartManagedAsync(string definitionCode, string subjectType, string subjectId, IReadOnlyDictionary<string, JsonElement>? data, WorkflowOwnership owner, ClaimsPrincipal user, CancellationToken cancellationToken);
 
     Task<WorkflowInstanceDto?> GetAsync(Guid instanceId, ClaimsPrincipal user, CancellationToken cancellationToken);
 

@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
 const control =
   "mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-text shadow-sm " +
@@ -19,6 +19,29 @@ export function TextField({ label, error, hint, ...props }: FieldProps & InputHT
         {label}
       </label>
       <input id={id} className={control} aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...props} />
+      {hint ? (
+        <p id={`${id}-hint`} className="mt-1 text-xs text-text-muted">
+          {hint}
+        </p>
+      ) : null}
+      {error ? (
+        <p id={`${id}-err`} className="mt-1 text-xs text-danger-600">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function TextAreaField({ label, error, hint, ...props }: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const id = useId();
+  const describedBy = [error ? `${id}-err` : null, hint ? `${id}-hint` : null].filter(Boolean).join(" ") || undefined;
+  return (
+    <div>
+      <label htmlFor={id} className="block text-sm font-medium">
+        {label}
+      </label>
+      <textarea id={id} className={control + " min-h-24 font-[inherit] leading-relaxed"} aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...props} />
       {hint ? (
         <p id={`${id}-hint`} className="mt-1 text-xs text-text-muted">
           {hint}

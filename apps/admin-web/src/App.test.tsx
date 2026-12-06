@@ -313,3 +313,105 @@ describe("AI assistant", () => {
     expect(screen.getByText("The analyser must dry for five minutes.")).toBeInTheDocument();
   });
 });
+
+describe("CareOps Quality", () => {
+  const caps = (over: Record<string, boolean> = {}) => ({
+    readDocuments: true, author: false, approve: false, publish: false, training: true, manageTraining: false,
+    reportDeviations: true, manageDeviations: false, reports: false, ...over,
+  });
+  const base = (capabilities: ReturnType<typeof caps>) => ({
+    "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+    "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+    "/api/core/navigation": () => ({ status: 200, body: [{ moduleId: "careops.quality", moduleName: "CareOps Quality", kind: "product", app: "admin-web", path: "/quality", readOnly: false }] }),
+    "/api/careops/me": () => ({ status: 200, body: capabilities }),
+  });
+  const doc = {
+    id: "d-1", number: "SOP-0001", type: "sop", title: "Synthetic analyser cleaning", ownerUserId: "u-1", ownerName: "Synthetic Author", status: "active",
+    reviewIntervalMonths: 24, effectiveRevision: null, effectiveFrom: null, nextReviewDue: null, reviewOverdue: false, latestRevision: 1, latestStatus: "in-review",
+    coreDocumentId: null, createdAt: "2026-01-01T00:00:00Z", obsoletedAt: null, obsoleteReason: null,
+  };
+  const revSummary = {
+    id: "r-1", revision: 1, title: "Synthetic analyser cleaning", status: "in-review", effectiveness: null, changeSummary: "First issue", createdAt: "2026-01-01T00:00:00Z",
+    createdBy: "u-2", createdByName: "Synthetic Author", approvedAt: null, approvedBy: null, approvedByName: null, publishedAt: null, effectiveFrom: null,
+  };
+
+  it("shows quality figures counted by the server and the quality navigation", async () => {
+    window.history.pushState({}, "", "/quality");
+    mockApi({
+      ...base(caps({ reports: true })),
+      "/api/careops/reports/summary": () => ({ status: 200, body: {
+        generatedAt: "2026-01-01T00:00:00Z",
+        documents: { effective: 4, drafting: 1, inReview: 2, awaitingPublication: 0, obsolete: 1, reviewOverdue: 1 },
+        training: { assigned: 10, completed: 7, open: 2, overdue: 1, completionRate: 70 },
+        deviations: { open: 3, minor: 1, major: 1, critical: 1, openActions: 4, overdueActions: 2, closedLast90Days: 5 },
+      } }),
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByText("70%")).toBeInTheDocument();
+    expect(screen.getByText("7 of 10 acknowledged · 1 overdue")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Controlled documents" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Training matrix (CSV)" })).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+  });
+
+  it("offers no authoring controls to people who cannot author", async () => {
+    window.history.pushState({}, "", "/quality/documents");
+    mockApi({ ...base(caps()), "/api/careops/documents": () => ({ status: 200, body: [] }) });
+    renderApp();
+
+    expect(await screen.findByText("Nothing has been published for you yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create draft" })).not.toBeInTheDocument();
+  });
+
+  it("lets an approver sign a document in review, showing its structured content", async () => {
+    window.history.pushState({}, "", "/quality/documents/d-1");
+    mockApi({
+      ...base(caps({ approve: true })),
+      "/api/careops/documents/d-1": () => ({ status: 200, body: { document: doc, revisions: [revSummary] } }),
+      "/api/careops/documents/d-1/revisions/1": () => ({ status: 200, body: {
+        summary: revSummary, content: "# Purpose\nKeep the analyser clean.\n\n- Wipe with alcohol\n- Let it dry", contentSha256: "a".repeat(64),
+        approvalSignatureSha256: null, coreDocumentVersion: null, canEdit: false,
+        workflow: { instanceId: "w-1", state: "review", stateLabel: "In review", dueAt: null, overdue: false,
+          history: [{ seq: 1, action: "submit", from: "draft", to: "review", actorUserId: "u-2", actorName: "Synthetic Author", occurredAt: "2026-01-01T00:00:00Z", comment: null, signatureMeaning: null, signatureSha256: null }],
+          available: [{ id: "approve", label: "Approve", to: "approved", requiresESignature: true }, { id: "send-back", label: "Send back", to: "draft", requiresESignature: false }] },
+      } }),
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByRole("heading", { name: "Purpose" })).toBeInTheDocument();
+    expect(screen.getByText("Wipe with alcohol").tagName).toBe("LI");
+    fireEvent.click(await screen.findByRole("button", { name: "Approve…" }));
+    expect(screen.getByRole("group", { name: "Electronic signature" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Meaning of signature")).toHaveValue("Approve");
+    await expectNoAxeViolations(container);
+  });
+
+  it("requires the reader to confirm before acknowledging training", async () => {
+    window.history.pushState({}, "", "/quality/training");
+    let acknowledged: unknown = null;
+    mockApi({
+      ...base(caps()),
+      "/api/careops/training/mine": () => ({ status: 200, body: [{
+        id: "a-1", documentId: "d-1", documentNumber: "SOP-0001", documentTitle: "Synthetic analyser cleaning", revisionId: "r-1", revision: 1, userId: "u-1",
+        userName: "Synthetic Admin", assignedAt: "2026-01-01T00:00:00Z", dueAt: "2026-01-15T00:00:00Z", acknowledgedAt: null, acknowledgementSha256: null, status: "open",
+      }] }),
+      "/api/careops/documents/d-1/revisions/1": () => ({ status: 200, body: {
+        summary: { ...revSummary, status: "published", effectiveness: "effective" }, content: "Keep the analyser clean.", contentSha256: "a".repeat(64),
+        approvalSignatureSha256: "b".repeat(64), coreDocumentVersion: 1, canEdit: false, workflow: null,
+      } }),
+      "/api/careops/training/a-1/acknowledge": (init) => { acknowledged = JSON.parse(String(init?.body)); return { status: 200, body: {} }; },
+    });
+    const { container } = renderApp();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Read & acknowledge" }));
+    expect(await screen.findByText("Keep the analyser clean.")).toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "Acknowledge" });
+    expect(button).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(button).toBeEnabled();
+    await expectNoAxeViolations(container);
+    fireEvent.click(button);
+    await waitFor(() => expect(acknowledged).toEqual({ statement: "I have read and understood this document" }));
+  });
+});

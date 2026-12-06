@@ -38,7 +38,7 @@ export function WorkflowsPage() {
             <DataTable caption="Workflow items" rows={instances.data} rowKey={(w) => w.id}
               empty={<EmptyState icon={<Workflow />} title="Nothing in progress" description="Start a workflow with the form on this page." />}
               columns={[
-                { header: "Subject", cell: (w) => <Link className="font-medium text-brand-700 hover:underline" to={`/workflows/${w.id}`}>{w.subjectType} · {w.subjectId}</Link> },
+                { header: "Subject", cell: (w) => <Link className="font-medium text-brand-700 hover:underline" to={w.subjectLink ?? `/workflows/${w.id}`}>{w.subjectType} · {w.subjectId}</Link> },
                 { header: "Workflow", cell: (w) => `${w.definitionCode} v${w.definitionVersion}` },
                 { header: "State", cell: (w) => <StateBadge w={w} /> },
                 { header: "Due", cell: (w) => (w.completed ? "—" : formatDate(w.dueAt)) },
@@ -116,7 +116,12 @@ export function WorkflowPage() {
               {wf.data.dueAt && !wf.data.completed ? <>· due {formatDate(wf.data.dueAt)}</> : null}</>} />
 
           <Card title="Next steps" icon={<CheckCircle2 />}>
-            {wf.data.completed ? (
+            {wf.data.managedBy && !wf.data.completed ? (
+              <Alert tone="info" title={`Managed by ${wf.data.managedBy}`}>
+                This item follows the rules of the module that owns it, so its steps are taken there.
+                {wf.data.subjectLink ? <div className="mt-3"><Link className="font-medium text-brand-700 underline" to={wf.data.subjectLink}>Open it</Link></div> : null}
+              </Alert>
+            ) : wf.data.completed ? (
               <Alert tone="success" title={`Completed: ${wf.data.stateLabel}`} />
             ) : wf.data.available.length === 0 ? (
               <p className="text-sm text-text-muted">

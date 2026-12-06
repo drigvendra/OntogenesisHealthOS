@@ -2,20 +2,46 @@
   "$schema": "../../packages/module-sdk/schema/module-manifest.v1.schema.json",
   "id": "careops.quality",
   "kind": "product",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "CareOps Quality",
   "requiresCore": "^0.1.0",
-  "dependencies": [{ "id": "core.configuration", "version": "^0.1.0" }],
-  "license": { "productCode": "CAREOPS", "feature": "quality" },
-  "capabilities": [],
-  "permissions": [
-    { "code": "careops.documents.read", "description": "Read controlled documents" },
-    { "code": "careops.documents.author", "description": "Draft and revise controlled documents" },
-    { "code": "careops.documents.approve", "description": "Approve controlled documents", "requiresESignature": true, "requiresMfa": true },
-    { "code": "careops.deviations.manage", "description": "Record deviations and CAPA" },
-    { "code": "careops.training.read", "description": "View training assignments" }
+  "dependencies": [
+    { "id": "core.audit", "version": "^0.1.0" },
+    { "id": "core.configuration", "version": "^0.1.0" },
+    { "id": "core.identity", "version": "^0.2.0" },
+    { "id": "core.documents", "version": "^0.1.0" },
+    { "id": "core.workflows", "version": "^0.3.0" },
+    { "id": "core.notifications", "version": "^0.1.0" }
   ],
-  "ui": { "routes": [{ "path": "/quality/documents", "app": "quality-web", "permission": "careops.documents.read" }] },
+  "license": { "productCode": "CAREOPS", "feature": "quality" },
+  "capabilities": ["controlled-documents", "training-records", "deviations-capa", "quality-reporting"],
+  "permissions": [
+    { "code": "careops.documents.read", "description": "Read controlled documents (effective versions and history)" },
+    { "code": "careops.documents.author", "description": "Draft, revise and submit controlled documents" },
+    { "code": "careops.documents.approve", "description": "Review and approve controlled documents (electronic signature)", "requiresESignature": true, "requiresMfa": true },
+    { "code": "careops.documents.publish", "description": "Publish approved documents, set effective dates and make documents obsolete", "requiresMfa": true },
+    { "code": "careops.training.read", "description": "See and acknowledge your own training" },
+    { "code": "careops.training.manage", "description": "Assign training and see everyone's training status" },
+    { "code": "careops.deviations.report", "description": "Report deviations and follow their progress" },
+    { "code": "careops.deviations.manage", "description": "Investigate deviations and manage CAPA actions" },
+    { "code": "careops.reports.read", "description": "View quality reports and export the training matrix" }
+  ],
+  "settings": [
+    { "key": "careops.quality.training.defaultDueDays", "type": "Integer", "description": "Days staff have to read and acknowledge a newly published document.", "default": 14, "min": 1, "max": 365, "unit": "days", "allowedScopes": ["Global", "Industry", "Organization"] },
+    { "key": "careops.quality.review.defaultIntervalMonths", "type": "Integer", "description": "How often a controlled document must be periodically reviewed, unless set on the document.", "default": 24, "min": 1, "max": 120, "unit": "months", "allowedScopes": ["Global", "Industry", "Organization"] }
+  ],
+  "ui": {
+    "routes": [
+      { "path": "/quality", "app": "admin-web", "permission": "careops.documents.read" }
+    ]
+  },
+  "contracts": {
+    "provides": {
+      "api": [{ "name": "careops-quality-api", "version": "0.2.0" }],
+      "events": []
+    }
+  },
+  "database": { "schema": "careops_quality" },
   "dataRetention": { "defaultPolicy": "regulated-record", "destructiveUninstall": false },
   "healthChecks": []
 }

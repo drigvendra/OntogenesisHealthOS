@@ -40,7 +40,7 @@ export interface OnboardingResult { template: string; succeeded: boolean; steps:
 export interface DocumentSummary { id: string; title: string; classification: string; currentVersion: number; createdAt: string }
 export interface DocumentVersion { version: number; fileName: string; contentType: string; sizeBytes: number; sha256: string; scanStatus: string; createdAt: string; createdBy: string }
 export interface DocumentInfo { id: string; title: string; classification: string; currentVersion: number; createdAt: string; createdBy: string; versions: DocumentVersion[] }
-export interface WorkflowSummary { id: string; definitionCode: string; definitionVersion: number; subjectType: string; subjectId: string; state: string; completed: boolean; stateEnteredAt: string; dueAt: string | null; overdue: boolean; createdAt: string }
+export interface WorkflowSummary { id: string; definitionCode: string; definitionVersion: number; subjectType: string; subjectId: string; state: string; completed: boolean; stateEnteredAt: string; dueAt: string | null; overdue: boolean; createdAt: string; managedBy: string | null; subjectLink: string | null }
 export interface WorkflowStep { seq: number; transitionId: string; fromState: string; toState: string; actorUserId: string; occurredAt: string; comment: string | null; signatureMeaning: string | null; signatureSha256: string | null }
 export interface AvailableTransition { id: string; label: string; to: string; requiresESignature: boolean; requiresDifferentActor: boolean }
 export interface WorkflowInstance extends WorkflowSummary { stateLabel: string; createdBy: string; history: WorkflowStep[]; available: AvailableTransition[] }
@@ -55,6 +55,39 @@ export interface AiDraft {
 export interface AskResult { mode: "draft" | "sources-only"; reason: string | null; draft: AiDraft | null; sources: AiCitation[] }
 export interface IndexedDocument { documentId: string; documentVersion: number; title: string; chunks: number; flagged: number; indexedAt: string }
 export interface AiUsage { monthStart: string; tokensUsed: number; monthlyBudget: number; requests: Record<string, number>; serviceConfigured: boolean }
+// CareOps Quality
+export interface PersonRef { userId: string; displayName: string | null }
+export interface QWorkflowStep { seq: number; action: string; from: string; to: string; actorUserId: string; actorName: string | null; occurredAt: string; comment: string | null; signatureMeaning: string | null; signatureSha256: string | null }
+export interface QWorkflowAction { id: string; label: string; to: string; requiresESignature: boolean }
+export interface QWorkflow { instanceId: string; state: string; stateLabel: string; dueAt: string | null; overdue: boolean; history: QWorkflowStep[]; available: QWorkflowAction[] }
+export interface ControlledDocument {
+  id: string; number: string; type: string; title: string; ownerUserId: string; ownerName: string | null; status: "active" | "obsolete"; reviewIntervalMonths: number;
+  effectiveRevision: number | null; effectiveFrom: string | null; nextReviewDue: string | null; reviewOverdue: boolean;
+  latestRevision: number; latestStatus: string; coreDocumentId: string | null; createdAt: string; obsoletedAt: string | null; obsoleteReason: string | null;
+}
+export interface RevisionSummary {
+  id: string; revision: number; title: string; status: string; effectiveness: string | null; changeSummary: string | null; createdAt: string; createdBy: string; createdByName: string | null;
+  approvedAt: string | null; approvedBy: string | null; approvedByName: string | null; publishedAt: string | null; effectiveFrom: string | null;
+}
+export interface Revision { summary: RevisionSummary; content: string; contentSha256: string | null; approvalSignatureSha256: string | null; coreDocumentVersion: number | null; canEdit: boolean; workflow: QWorkflow | null }
+export interface ControlledDocumentDetail { document: ControlledDocument; revisions: RevisionSummary[] }
+export interface TrainingAssignment {
+  id: string; documentId: string; documentNumber: string; documentTitle: string; revisionId: string; revision: number; userId: string; userName: string | null;
+  assignedAt: string; dueAt: string; acknowledgedAt: string | null; acknowledgementSha256: string | null; status: "open" | "overdue" | "completed" | "superseded";
+}
+export interface CapaAction { id: string; kind: string; description: string; ownerUserId: string; ownerName: string | null; dueAt: string; completedAt: string | null; completedBy: string | null; completionNote: string | null; overdue: boolean }
+export interface DeviationSummary { id: string; number: string; title: string; category: string; impact: string; state: string; stateLabel: string; closed: boolean; reportedAt: string; openActions: number; overdueActions: number }
+export interface Deviation {
+  id: string; number: string; title: string; category: string; impact: string; description: string; immediateAction: string | null; occurredAt: string; reportedAt: string;
+  reportedBy: string; reportedByName: string | null; relatedDocumentId: string | null; relatedDocumentNumber: string | null; rootCause: string | null;
+  state: string; stateLabel: string; closed: boolean; closedAt: string | null; actions: CapaAction[]; workflow: QWorkflow | null;
+}
+export interface QualitySummary {
+  generatedAt: string;
+  documents: { effective: number; drafting: number; inReview: number; awaitingPublication: number; obsolete: number; reviewOverdue: number };
+  training: { assigned: number; completed: number; open: number; overdue: number; completionRate: number | null };
+  deviations: { open: number; minor: number; major: number; critical: number; openActions: number; overdueActions: number; closedLast90Days: number };
+}
 export interface ConfigProfile { scope: string; key: string; displayName: string; note: string }
 
 export class ApiError extends Error {

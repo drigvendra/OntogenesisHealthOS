@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
 import {
-  Blocks, Bot, Building2, FileCog, FileText, Gauge, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users, Building, History,
+  AlertTriangle, Blocks, Bot, Building2, FileCog, FileText, Gauge, GraduationCap, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users,
+  Building, History, ClipboardCheck, FileCheck,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
@@ -20,6 +21,9 @@ import { DocumentPage, DocumentsPage } from "./pages/Documents";
 import { WorkflowPage, WorkflowsPage } from "./pages/Workflows";
 import { NotificationBell, NotificationsPage } from "./pages/Notifications";
 import { AssistantPage } from "./pages/Assistant";
+import {
+  DeviationPage, DeviationsPage, QualityDocumentPage, QualityDocumentsPage, QualityOverviewPage, TrainingPage,
+} from "./pages/Quality";
 
 export function App() {
   const session = useQuery({ queryKey: ["session"], queryFn: fetchSession, retry: false });
@@ -62,6 +66,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
   const inTenant = user.activeTenantId !== null;
   const navigation = useApi<NavigationItem[]>(inTenant ? "/api/core/navigation?appName=admin-web" : null);
   const hasAi = (navigation.data ?? []).some((n) => n.moduleId === "ai.assistant");
+  const hasQuality = (navigation.data ?? []).some((n) => n.moduleId === "careops.quality");
 
   const sections: NavSection[] = [
     { items: [{ label: "Home", href: "/", icon: <Gauge /> }] },
@@ -71,6 +76,17 @@ function SignedIn({ user }: { user: CurrentUser }) {
         ? [
             { label: "Organization", href: "/structure", icon: <Building2 /> },
             { label: "Members & roles", href: "/members", icon: <Users /> },
+          ]
+        : [],
+    },
+    {
+      title: "Quality",
+      items: inTenant && hasQuality
+        ? [
+            { label: "Quality overview", href: "/quality", icon: <ClipboardCheck /> },
+            { label: "Controlled documents", href: "/quality/documents", icon: <FileCheck /> },
+            { label: "Training", href: "/quality/training", icon: <GraduationCap /> },
+            { label: "Deviations & CAPA", href: "/quality/deviations", icon: <AlertTriangle /> },
           ]
         : [],
     },
@@ -106,7 +122,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
     },
   ];
   for (const item of sections.flatMap((s) => s.items)) {
-    item.current = item.href === "/" ? location.pathname === "/" : location.pathname.startsWith(item.href);
+    item.current = item.href === "/" || item.href === "/quality" ? location.pathname === item.href : location.pathname.startsWith(item.href);
   }
 
   const name = user.displayName ?? user.subjectId;
@@ -151,6 +167,12 @@ function SignedIn({ user }: { user: CurrentUser }) {
             <Route path="/workflows/:instanceId" element={<WorkflowPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/ai" element={<AssistantPage />} />
+            <Route path="/quality" element={<QualityOverviewPage />} />
+            <Route path="/quality/documents" element={<QualityDocumentsPage />} />
+            <Route path="/quality/documents/:documentId" element={<QualityDocumentPage />} />
+            <Route path="/quality/training" element={<TrainingPage />} />
+            <Route path="/quality/deviations" element={<DeviationsPage />} />
+            <Route path="/quality/deviations/:deviationId" element={<DeviationPage />} />
             <Route path="/modules" element={<ModulesPage />} />
             <Route path="/configuration" element={<ConfigurationPage />} />
             <Route path="/licenses" element={<LicensesPage />} />

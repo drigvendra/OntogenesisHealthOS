@@ -1,13 +1,13 @@
 {
   "code": "pharma-qa",
   "displayName": "Pharma quality team",
-  "description": "CareOps Quality with GxP-oriented defaults: four-eyes configuration approval, e-signed SOP approval, deviations and CAPA.",
+  "description": "CareOps Quality with GxP-oriented defaults: four-eyes configuration approval, e-signed SOP approval, training, deviations and CAPA.",
   "industry": "pharma-qa",
   "specialty": null,
   "modules": ["careops.quality"],
   "roles": [
-    { "code": "qa-manager", "name": "QA manager", "permissions": ["careops.documents.read", "careops.documents.approve", "careops.deviations.manage", "careops.training.read", "core.audit.events.read"] },
-    { "code": "document-author", "name": "Document author", "permissions": ["careops.documents.read", "careops.documents.author", "careops.training.read"] }
+    { "code": "qa-manager", "name": "QA manager", "permissions": ["careops.documents.read", "careops.documents.approve", "careops.documents.publish", "careops.deviations.report", "careops.deviations.manage", "careops.training.read", "careops.training.manage", "careops.reports.read", "core.audit.events.read"] },
+    { "code": "document-author", "name": "Document author", "permissions": ["careops.documents.read", "careops.documents.author", "careops.training.read", "careops.deviations.report"] }
   ],
   "forms": [
     {

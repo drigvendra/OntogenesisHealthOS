@@ -2,7 +2,7 @@
   "$schema": "../../packages/module-sdk/schema/module-manifest.v1.schema.json",
   "id": "core.workflows",
   "kind": "platform",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "displayName": "Workflow engine",
   "requiresCore": "^0.1.0",
   "dependencies": [
@@ -56,7 +56,7 @@
       "api": [
         {
           "name": "core-workflows-api",
-          "version": "0.2.0"
+          "version": "0.3.0"
         }
       ],
       "events": []

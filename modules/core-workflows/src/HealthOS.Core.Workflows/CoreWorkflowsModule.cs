@@ -18,7 +18,7 @@ public sealed record StartWorkflowRequest(string DefinitionCode, string SubjectT
 public sealed record TakeTransitionRequest(string? Comment, string? SignatureMeaning);
 
 public sealed record WorkflowSummary(Guid Id, string DefinitionCode, int DefinitionVersion, string SubjectType, string SubjectId, string State,
-    bool Completed, DateTimeOffset StateEnteredAt, DateTimeOffset? DueAt, bool Overdue, DateTimeOffset CreatedAt);
+    bool Completed, DateTimeOffset StateEnteredAt, DateTimeOffset? DueAt, bool Overdue, DateTimeOffset CreatedAt, string? ManagedBy, string? SubjectLink);
 
 public sealed class CoreWorkflowsModule : HealthOsModule
 {
@@ -64,14 +64,17 @@ public sealed class CoreWorkflowsModule : HealthOsModule
             .RequirePermission("core.workflows.instances.start");
 
         // Each transition carries its own permission in the definition; the engine checks it.
+        // Items owned by a module are moved only through that module (it enforces its own rules first).
         g.MapPost("/instances/{id:guid}/transitions/{transitionId}", async (Guid id, string transitionId, TakeTransitionRequest? req, ClaimsPrincipal user, IWorkflowEngine engine, CancellationToken ct) =>
-                ToResult(await engine.TakeAsync(id, transitionId, user, req?.Comment, req?.SignatureMeaning, ct), created: false))
+                await engine.GetAsync(id, user, ct) is { ManagedBy: not null } managed
+                    ? ToResult(new WorkflowResult(null, WorkflowProblems.ManagedByModule, $"This item is managed by {managed.ManagedBy}; open it there ({managed.SubjectLink})."), created: false)
+                    : ToResult(await engine.TakeAsync(id, transitionId, user, req?.Comment, req?.SignatureMeaning, ct), created: false))
             .RequirePermission("core.workflows.instances.read");
     }
 
     private static WorkflowSummary Summary(WorkflowInstance i, DateTimeOffset now) =>
         new(i.Id, i.DefinitionCode, i.DefinitionVersion, i.SubjectType, i.SubjectId, i.State, i.Completed, i.StateEnteredAt, i.DueAt,
-            !i.Completed && i.DueAt is { } due && due < now, i.CreatedAt);
+            !i.Completed && i.DueAt is { } due && due < now, i.CreatedAt, i.ManagedBy, i.SubjectLink);
 
     private static IResult ToResult(WorkflowResult r, bool created)
     {
@@ -86,7 +89,7 @@ public sealed class CoreWorkflowsModule : HealthOsModule
             WorkflowProblems.Forbidden => StatusCodes.Status403Forbidden,
             WorkflowProblems.ReauthenticationRequired => StatusCodes.Status401Unauthorized,
             WorkflowProblems.Conflict => StatusCodes.Status409Conflict,
-            WorkflowProblems.DifferentActorRequired or WorkflowProblems.GuardFailed or WorkflowProblems.InvalidTransition => StatusCodes.Status409Conflict,
+            WorkflowProblems.DifferentActorRequired or WorkflowProblems.GuardFailed or WorkflowProblems.InvalidTransition or WorkflowProblems.ManagedByModule => StatusCodes.Status409Conflict,
             _ => StatusCodes.Status400BadRequest,
         };
         return Results.Problem(title: r.Problem, statusCode: status, extensions: new Dictionary<string, object?> { ["code"] = r.ProblemCode });

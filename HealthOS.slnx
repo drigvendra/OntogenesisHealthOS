@@ -2,6 +2,7 @@
   <Folder Name="/modules/" />
   <Folder Name="/modules/careops-quality/" />
   <Folder Name="/modules/careops-quality/src/">
+    <Project Path="modules/careops-quality/src/HealthOS.CareOps.Quality.Contracts/HealthOS.CareOps.Quality.Contracts.csproj" />
     <Project Path="modules/careops-quality/src/HealthOS.CareOps.Quality/HealthOS.CareOps.Quality.csproj" />
   </Folder>
   <Folder Name="/modules/clinicos-core/" />

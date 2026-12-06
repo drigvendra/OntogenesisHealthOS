@@ -29,6 +29,8 @@ public sealed class WorkflowInstance
     public DateTimeOffset StateEnteredAt { get; set; }
     public DateTimeOffset? DueAt { get; set; }
     public DateTimeOffset? OverdueNotifiedAt { get; set; }
+    public string? ManagedBy { get; set; }
+    public string? SubjectLink { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public Guid CreatedBy { get; set; }
 }
@@ -76,6 +78,8 @@ public sealed class WorkflowsDbContext(DbContextOptions<WorkflowsDbContext> opti
             e.Property(x => x.StateEnteredAt).HasColumnName("state_entered_at");
             e.Property(x => x.DueAt).HasColumnName("due_at");
             e.Property(x => x.OverdueNotifiedAt).HasColumnName("overdue_notified_at");
+            e.Property(x => x.ManagedBy).HasColumnName("managed_by");
+            e.Property(x => x.SubjectLink).HasColumnName("subject_link");
             e.Property(x => x.CreatedAt).HasColumnName("created_at");
             e.Property(x => x.CreatedBy).HasColumnName("created_by");
         });
@@ -112,8 +116,22 @@ public sealed class WorkflowEngine(
     public static readonly TimeSpan SignatureFreshness = TimeSpan.FromMinutes(5);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public async Task<WorkflowResult> StartAsync(string definitionCode, string subjectType, string subjectId, IReadOnlyDictionary<string, JsonElement>? data, ClaimsPrincipal user, CancellationToken cancellationToken)
+    public Task<WorkflowResult> StartAsync(string definitionCode, string subjectType, string subjectId, IReadOnlyDictionary<string, JsonElement>? data, ClaimsPrincipal user, CancellationToken cancellationToken) =>
+        StartCoreAsync(definitionCode, subjectType, subjectId, data, null, user, cancellationToken);
+
+    public Task<WorkflowResult> StartManagedAsync(string definitionCode, string subjectType, string subjectId, IReadOnlyDictionary<string, JsonElement>? data, WorkflowOwnership owner, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(owner);
+        return StartCoreAsync(definitionCode, subjectType, subjectId, data, owner, user, cancellationToken);
+    }
+
+    private async Task<WorkflowResult> StartCoreAsync(string definitionCode, string subjectType, string subjectId, IReadOnlyDictionary<string, JsonElement>? data, WorkflowOwnership? owner, ClaimsPrincipal user, CancellationToken cancellationToken)
+    {
+        if (owner is not null && (string.IsNullOrWhiteSpace(owner.ModuleId) || owner.ModuleId.Length > 64 || !owner.SubjectLink.StartsWith('/') || owner.SubjectLink.Length > 300))
+        {
+            return new WorkflowResult(null, WorkflowProblems.InvalidTransition, "A managed item needs the owning module id and a relative link.");
+        }
+
         if (await LoadAsync(definitionCode, null, cancellationToken).ConfigureAwait(false) is not { } def)
         {
             return new WorkflowResult(null, WorkflowProblems.UnknownDefinition, $"No published workflow '{definitionCode}'.");
@@ -137,12 +155,14 @@ public sealed class WorkflowEngine(
             Data = JsonSerializer.Serialize(data ?? new Dictionary<string, JsonElement>(), Json),
             StateEnteredAt = now,
             DueAt = Due(def.Definition, def.Definition.InitialState, now),
+            ManagedBy = owner?.ModuleId,
+            SubjectLink = owner?.SubjectLink,
             CreatedAt = now,
             CreatedBy = ctx.UserId!.Value,
         };
         db.Instances.Add(instance);
         await db.SaveChangesWithAuditAsync(new AuditRecord("core.workflows.instance.started", "workflow", instance.Id.ToString(),
-            Details: new Dictionary<string, object?> { ["definition"] = definitionCode, ["version"] = def.Version, ["subjectType"] = subjectType, ["subjectId"] = subjectId }),
+            Details: new Dictionary<string, object?> { ["definition"] = definitionCode, ["version"] = def.Version, ["subjectType"] = subjectType, ["subjectId"] = subjectId, ["managedBy"] = owner?.ModuleId }),
             cancellationToken).ConfigureAwait(false);
 
         // No notification on start: the new item is with the person who started it.
@@ -240,7 +260,7 @@ public sealed class WorkflowEngine(
     /// </summary>
     private async Task NotifyNextAsync(WorkflowInstance instance, WorkflowDefinition def, Guid actor, CancellationToken ct)
     {
-        var link = $"/workflows/{instance.Id}";
+        var link = LinkFor(instance);
         var stateLabel = def.States.FirstOrDefault(s => s.Id == instance.State)?.Label ?? instance.State;
         if (instance.Completed)
         {
@@ -291,7 +311,7 @@ public sealed class WorkflowEngine(
                 recipients.UnionWith((await members.GetMembersWithPermissionAsync(permission, ct).ConfigureAwait(false)).Select(m => m.UserId));
             }
 
-            await notifier.NotifyAsync(new NotificationRequest(recipients, "workflow.overdue", $"{def.Definition.Title}: an item has been {stateLabel} past its target time", $"/workflows/{instance.Id}"), ct)
+            await notifier.NotifyAsync(new NotificationRequest(recipients, "workflow.overdue", $"{def.Definition.Title}: an item has been {stateLabel} past its target time", LinkFor(instance)), ct)
                 .ConfigureAwait(false);
         }
 
@@ -322,6 +342,8 @@ public sealed class WorkflowEngine(
 
         return (true, null, null);
     }
+
+    private static string LinkFor(WorkflowInstance i) => i.SubjectLink ?? $"/workflows/{i.Id}";
 
     private bool RecentlyAuthenticated(ClaimsPrincipal user) =>
         long.TryParse(user.FindFirstValue("auth_time"), out var epoch) &&
@@ -355,6 +377,6 @@ public sealed class WorkflowEngine(
             def.States.FirstOrDefault(s => s.Id == i.State)?.Label ?? i.State, i.Completed, i.StateEnteredAt, i.DueAt,
             !i.Completed && i.DueAt is { } due && due < now, i.CreatedAt, i.CreatedBy,
             steps.Select(s => new WorkflowStepDto(s.Seq, s.TransitionId, s.FromState, s.ToState, s.ActorUserId, s.OccurredAt, s.Comment, s.SignatureMeaning, s.SignatureSha256)).ToList(),
-            available);
+            available, i.ManagedBy, i.SubjectLink);
     }
 }
