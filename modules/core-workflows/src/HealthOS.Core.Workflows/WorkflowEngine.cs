@@ -144,7 +144,8 @@ public sealed class WorkflowEngine(
         await db.SaveChangesWithAuditAsync(new AuditRecord("core.workflows.instance.started", "workflow", instance.Id.ToString(),
             Details: new Dictionary<string, object?> { ["definition"] = definitionCode, ["version"] = def.Version, ["subjectType"] = subjectType, ["subjectId"] = subjectId }),
             cancellationToken).ConfigureAwait(false);
-        await NotifyNextAsync(instance, def.Definition, instance.CreatedBy, cancellationToken).ConfigureAwait(false);
+
+        // No notification on start: the new item is with the person who started it.
         return new WorkflowResult(await ToDtoAsync(instance, def.Definition, user, cancellationToken).ConfigureAwait(false), null, null);
     }
 

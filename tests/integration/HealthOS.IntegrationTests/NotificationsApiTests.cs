@@ -200,7 +200,8 @@ public sealed class NotificationsApiTests(PostgresFixture db) : IAsyncLifetime
 
         _email.Fail = false;
         Assert.True(await dispatcher.DispatchOnceAsync(Ct) >= 1);
-        var mail = Assert.Single(_email.Sent, m => m.To == reviewerEmail);
+        var mail = Assert.Single(_email.Sent, m => m.To == reviewerEmail); // nothing on start; one email for "In review"
+        Assert.Contains("In review", mail.Subject, StringComparison.Ordinal);
         Assert.Contains($"https://healthos.example.invalid/workflows/{id}", mail.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("SYN-CHG-SECRET", mail.Subject + mail.Body, StringComparison.Ordinal);
     }
