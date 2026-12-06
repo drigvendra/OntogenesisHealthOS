@@ -1,4 +1,5 @@
-import { Badge, Button, Card, DataTable, SelectField, TextField } from "@healthos/ui-kit";
+import { Badge, Button, Card, DataTable, EmptyState, PageHeader, SelectField, TextField } from "@healthos/ui-kit";
+import { Building, KeyRound, ShieldCheck, UserCog } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { post, put, type Entitlement, type LicensableFeature, type TenantSummary } from "../api";
@@ -11,15 +12,16 @@ const TENANTS = "/api/platform/tenants";
 export function PlatformTenantsPage() {
   const tenants = useApi<TenantSummary[]>(TENANTS);
   const [form, setForm] = useState({ code: "", name: "" });
-  const s = useSubmit([TENANTS]);
+  const s = useSubmit([TENANTS], "Tenant created");
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Tenants</h1>
-      <Card title="Tenants in this cell">
+      <PageHeader icon={<Building />} title="Tenants"
+        description="Customer organizations hosted in this deployment region. Each tenant's data is isolated in the database; operators cannot see inside a tenant without approved break-glass access." />
+      <Card title="Tenants in this region" icon={<Building />}>
         <QueryState error={tenants.error} isPending={tenants.isPending} label="tenants" />
         {tenants.data ? (
-          <DataTable caption="Tenants" rows={tenants.data} rowKey={(t) => t.id} empty="No tenants yet."
+          <DataTable caption="Tenants" rows={tenants.data} rowKey={(t) => t.id} empty={<EmptyState icon={<Building />} title="No tenants yet" description="Create the first customer organization below, then onboard it with a ready-made profile." />}
             columns={[
               { header: "Name", cell: (t) => <Link className="underline" to={`/platform/tenants/${t.id}`}>{t.name}</Link> },
               { header: "Code", cell: (t) => t.code },
@@ -56,8 +58,8 @@ export function PlatformTenantPage() {
   const suspended = tenant.status !== "active";
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{tenant.name}</h1>
-      <Card title="Status"
+      <PageHeader icon={<Building />} title={tenant.name} description={`Tenant code ${tenant.code} · data region ${tenant.regionCell}`} />
+      <Card title="Status" icon={<ShieldCheck />}
         actions={
           <Button variant="secondary" disabled={status.busy}
             onClick={() => void status.run(null, () => post(`${TENANTS}/${tenant.id}/${suspended ? "activate" : "suspend"}`, {}))}>
@@ -72,7 +74,7 @@ export function PlatformTenantPage() {
       </Card>
       <OnboardingWizard tenantId={tenant.id} />
       <AppointAdmin tenantId={tenant.id} />
-      <Card title="Entitlements">
+      <Card title="Entitlements" icon={<KeyRound />} description="Licences for products and packs. Expired licences make data read-only; nothing is deleted.">
         <QueryState error={ents.error} isPending={ents.isPending} label="entitlements" />
         {ents.data ? <EntitlementTable rows={ents.data} /> : null}
         <GrantEntitlement path={entPath} />
@@ -86,7 +88,7 @@ function AppointAdmin({ tenantId }: { tenantId: string }) {
   const [done, setDone] = useState(false);
   const s = useSubmit([]);
   return (
-    <Card title="Tenant administrator">
+    <Card title="Tenant administrator" icon={<UserCog />} description="Appoints a person to administer this tenant. They must have signed in once.">
       <form className="flex flex-wrap items-end gap-3"
         onSubmit={(e) => void s.run(e, () => post(`${TENANTS}/${tenantId}/admins`, { email })).then((ok) => { setDone(ok); if (ok) setEmail(""); })}>
         <TextField label="Appoint administrator (email)" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={s.field("email")}

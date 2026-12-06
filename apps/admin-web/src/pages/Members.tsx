@@ -1,4 +1,5 @@
-import { Badge, Button, Card, DataTable, SelectField, TextField } from "@healthos/ui-kit";
+import { Badge, Button, Card, DataTable, EmptyState, PageHeader, SelectField, TextField } from "@healthos/ui-kit";
+import { ShieldCheck, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
 import { post, type Member, type Permission, type Role } from "../api";
 import { QueryState, SubmitError, useApi, useSubmit } from "../common";
@@ -13,12 +14,13 @@ export function MembersPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Members & roles</h1>
+      <PageHeader icon={<Users />} title="Members & roles"
+        description="Who can access this organization and what they may do. Permissions come only from roles; sensitive permissions also require multi-factor sign-in." />
 
-      <Card title="Members">
+      <Card title="Members" icon={<Users />}>
         <QueryState error={members.error} isPending={members.isPending} label="members" />
         {members.data ? (
-          <DataTable caption="Members" rows={members.data} rowKey={(m) => m.userId} empty="No members yet."
+          <DataTable caption="Members" rows={members.data} rowKey={(m) => m.userId} empty={<EmptyState icon={<UserPlus />} title="No members yet" description="Add colleagues by email once they have signed in." />}
             columns={[
               { header: "Name", cell: (m) => m.displayName ?? "—" },
               { header: "Email", cell: (m) => m.email ?? "—" },
@@ -30,7 +32,7 @@ export function MembersPage() {
         <AddMember />
       </Card>
 
-      <Card title="Roles">
+      <Card title="Roles" icon={<ShieldCheck />} description="Roles bundle permissions. The tenant-admin role is managed by the platform.">
         <QueryState error={roles.error} isPending={roles.isPending} label="roles" />
         {roles.data ? (
           <DataTable caption="Roles" rows={roles.data} rowKey={(r) => r.id} empty="No roles yet."
@@ -48,7 +50,7 @@ export function MembersPage() {
 
 function AddMember() {
   const [email, setEmail] = useState("");
-  const s = useSubmit([MEMBERS]);
+  const s = useSubmit([MEMBERS], "Member added");
   return (
     <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(e) => void s.run(e, () => post(MEMBERS, { email })).then((ok) => ok && setEmail(""))}>
       <TextField label="Add member by email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={s.field("email")}
@@ -80,7 +82,7 @@ function NewRole() {
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
-  const s = useSubmit([ROLES]);
+  const s = useSubmit([ROLES], "Role created");
 
   const toggle = (p: string) => setSelected((cur) => (cur.includes(p) ? cur.filter((x) => x !== p) : [...cur, p]));
 

@@ -1,4 +1,5 @@
-import { Button, Card, DataTable, SelectField, TextField } from "@healthos/ui-kit";
+import { Button, Card, DataTable, EmptyState, HelpPanel, PageHeader, SelectField, TextField } from "@healthos/ui-kit";
+import { Building2, GitBranch, MapPin } from "lucide-react";
 import { useState } from "react";
 import { post, type Department, type Organization, type Site } from "../api";
 import { QueryState, SubmitError, useApi, useSubmit } from "../common";
@@ -12,21 +13,25 @@ export function StructurePage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Organization structure</h1>
+      <PageHeader icon={<Building2 />} title="Organization structure"
+        description="Organizations, sites and departments. Sites carry their own time zone; roles and data can later be limited to a site." />
+      <HelpPanel title="How the structure is used">
+        <p>An <strong>organization</strong> is a legal entity or group. A <strong>site</strong> is a physical location such as a clinic, lab or office. <strong>Departments</strong> sit within a site.</p>
+      </HelpPanel>
 
-      <Card title="Organizations">
+      <Card title="Organizations" icon={<Building2 />}>
         <QueryState error={orgs.error} isPending={orgs.isPending} label="organizations" />
         {orgs.data ? (
-          <DataTable caption="Organizations" rows={orgs.data} rowKey={(o) => o.id} empty="No organizations yet."
+          <DataTable caption="Organizations" rows={orgs.data} rowKey={(o) => o.id} empty={<EmptyState icon={<Building2 />} title="No organizations yet" description="Add the legal entity or group your sites belong to." />}
             columns={[{ header: "Name", cell: (o) => o.name }]} />
         ) : null}
         <NewOrganization />
       </Card>
 
-      <Card title="Sites">
+      <Card title="Sites" icon={<MapPin />}>
         <QueryState error={sites.error} isPending={sites.isPending} label="sites" />
         {sites.data ? (
-          <DataTable caption="Sites" rows={sites.data} rowKey={(s) => s.id} empty="No sites yet."
+          <DataTable caption="Sites" rows={sites.data} rowKey={(s) => s.id} empty={<EmptyState icon={<MapPin />} title="No sites yet" description="Add a clinic, lab or office. Create an organization first." />}
             columns={[
               { header: "Code", cell: (s) => s.code },
               { header: "Name", cell: (s) => s.name },
@@ -44,7 +49,7 @@ export function StructurePage() {
 
 function NewOrganization() {
   const [name, setName] = useState("");
-  const s = useSubmit([ORGS]);
+  const s = useSubmit([ORGS], "Organization added");
   return (
     <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(e) => void s.run(e, () => post(ORGS, { name })).then((ok) => ok && setName(""))}>
       <TextField label="New organization name" value={name} onChange={(e) => setName(e.target.value)} error={s.field("name")} required />
@@ -56,7 +61,7 @@ function NewOrganization() {
 
 function NewSite({ organizations }: { organizations: Organization[] }) {
   const [form, setForm] = useState({ organizationId: organizations[0]!.id, code: "", name: "", timeZone: "Asia/Kolkata" });
-  const s = useSubmit([SITES]);
+  const s = useSubmit([SITES], "Site added");
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
   return (
     <form className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-end"
@@ -77,9 +82,9 @@ function SiteDepartments({ site }: { site: Site }) {
   const path = `${SITES}/${site.id}/departments`;
   const depts = useApi<Department[]>(path);
   const [name, setName] = useState("");
-  const s = useSubmit([path]);
+  const s = useSubmit([path], "Department added");
   return (
-    <Card title={`Departments — ${site.name}`}>
+    <Card title={`Departments — ${site.name}`} icon={<GitBranch />}>
       <QueryState error={depts.error} isPending={depts.isPending} label="departments" />
       {depts.data ? (
         <DataTable caption={`Departments of ${site.name}`} rows={depts.data} rowKey={(d) => d.id} empty="No departments yet."

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "@healthos/ui-kit";
 import { App } from "./App";
 
 type Handler = (init?: RequestInit) => { status: number; body?: unknown };
@@ -36,7 +37,9 @@ function renderApp() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <App />
+      <ToastProvider>
+        <App />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -91,7 +94,7 @@ describe("App", () => {
     renderApp();
 
     expect(await screen.findByRole("link", { name: "Organization" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Platform: tenants" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Tenants" })).not.toBeInTheDocument();
   });
 
   it("shows server validation errors next to the field", async () => {

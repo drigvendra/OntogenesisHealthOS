@@ -1,4 +1,5 @@
-import { Alert, Badge, Button, Card, DataTable } from "@healthos/ui-kit";
+import { Alert, Badge, Button, Card, DataTable, EmptyState, PageHeader } from "@healthos/ui-kit";
+import { Fingerprint, ScrollText } from "lucide-react";
 import { useState } from "react";
 import { api, type AuditEvent, type AuditVerification } from "../api";
 import { formatDate, QueryState, useApi } from "../common";
@@ -20,8 +21,9 @@ export function AuditPage({ scope }: { scope: "tenant" | "platform" }) {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{scope === "tenant" ? "Audit log" : "Platform audit log"}</h1>
-      <Card title="Integrity" actions={<Button variant="secondary" onClick={() => void verify()} disabled={checking}>Verify chain</Button>}>
+      <PageHeader icon={<ScrollText />} title={scope === "tenant" ? "Audit log" : "Platform audit log"}
+        description="Every administrative action and every refused request, in order. Entries cannot be edited or deleted, and each is linked to the previous one by a cryptographic hash." />
+      <Card title="Integrity" icon={<Fingerprint />} actions={<Button variant="secondary" onClick={() => void verify()} disabled={checking}>Verify chain</Button>}>
         {verification === null ? (
           <p className="text-sm text-text-muted">Every entry is hash-chained to the previous one. Verification recomputes the whole chain.</p>
         ) : verification.intact ? (
@@ -32,10 +34,10 @@ export function AuditPage({ scope }: { scope: "tenant" | "platform" }) {
           </Alert>
         )}
       </Card>
-      <Card title="Recent events">
+      <Card title="Recent events" icon={<ScrollText />}>
         <QueryState error={events.error} isPending={events.isPending} label="audit events" />
         {events.data ? (
-          <DataTable caption="Audit events" rows={events.data} rowKey={(e) => String(e.seq)} empty="No events yet."
+          <DataTable caption="Audit events" rows={events.data} rowKey={(e) => String(e.seq)} empty={<EmptyState icon={<ScrollText />} title="No events yet" description="Actions in this organization will appear here." />}
             columns={[
               { header: "#", cell: (e) => e.seq },
               { header: "When", cell: (e) => formatDate(e.occurredAt) },

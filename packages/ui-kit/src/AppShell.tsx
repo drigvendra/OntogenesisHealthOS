@@ -1,60 +1,107 @@
-import type { ReactNode } from "react";
+import { Menu, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Logo } from "./Logo";
 
 export interface NavItem {
   label: string;
   href: string;
+  icon?: ReactNode;
   current?: boolean;
 }
 
+export interface NavSection {
+  title?: string;
+  items: NavItem[];
+}
+
 /**
- * Page frame. `renderLink` lets the app plug in its router's Link so navigation stays client-side;
- * plain anchors are used when it is not supplied.
+ * Application frame: brand sidebar with grouped navigation (collapsible on small screens), top bar,
+ * and main content. `renderLink` plugs in the app's router Link so navigation stays client-side.
  */
 export function AppShell({
   productName,
-  nav,
-  userSlot,
+  sections,
+  topBar,
   children,
   renderLink,
+  footer,
 }: {
   productName: string;
-  nav: NavItem[];
-  userSlot?: ReactNode;
+  sections: NavSection[];
+  topBar?: ReactNode;
   children: ReactNode;
-  renderLink?: (item: NavItem, className: string) => ReactNode;
+  renderLink?: (item: NavItem, className: string, content: ReactNode) => ReactNode;
+  footer?: ReactNode;
 }) {
-  const linkClass = "inline-block border-b-2 border-transparent py-2 text-sm aria-[current=page]:border-brand-600";
-  return (
-    <div className="min-h-screen bg-surface text-text font-sans">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:p-2">
-        Skip to main content
-      </a>
-      <header className="border-b border-border bg-surface-raised">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <span className="text-lg font-semibold">{productName}</span>
-          {userSlot}
-        </div>
-        {nav.length > 0 ? (
-          <nav aria-label="Main" className="mx-auto max-w-6xl px-4">
-            <ul className="flex flex-wrap gap-4">
-              {nav.map((item) => (
-                <li key={item.href}>
+  const [open, setOpen] = useState(false);
+  const linkClass =
+    "flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-sidebar-text transition-colors hover:bg-sidebar-active hover:text-white " +
+    "aria-[current=page]:bg-sidebar-active aria-[current=page]:font-medium aria-[current=page]:text-white " +
+    "focus-visible:outline-2 focus-visible:outline-brand-500";
+
+  const nav = (
+    <nav aria-label="Main" className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
+      {sections.filter((s) => s.items.length > 0).map((section, i) => (
+        <div key={section.title ?? i}>
+          {section.title ? <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">{section.title}</p> : null}
+          <ul className="space-y-1">
+            {section.items.map((item) => {
+              const content = (
+                <>
+                  <span className="h-4 w-4 shrink-0 [&>svg]:h-4 [&>svg]:w-4" aria-hidden="true">{item.icon}</span>
+                  <span>{item.label}</span>
+                </>
+              );
+              return (
+                <li key={item.href} onClick={() => setOpen(false)}>
                   {renderLink ? (
-                    renderLink(item, linkClass)
+                    renderLink(item, linkClass, content)
                   ) : (
-                    <a href={item.href} aria-current={item.current ? "page" : undefined} className={linkClass}>
-                      {item.label}
-                    </a>
+                    <a href={item.href} aria-current={item.current ? "page" : undefined} className={linkClass}>{content}</a>
                   )}
                 </li>
-              ))}
-            </ul>
-          </nav>
-        ) : null}
-      </header>
-      <main id="main" className="mx-auto max-w-6xl px-4 py-8">
-        {children}
-      </main>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-surface font-sans text-text">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-surface-raised focus:p-2">
+        Skip to main content
+      </a>
+
+      <aside aria-label="Sidebar" className="hidden w-64 shrink-0 flex-col bg-sidebar md:flex">
+        <div className="px-5 py-5"><Logo product={productName} /></div>
+        {nav}
+        {footer ? <div className="border-t border-white/10 px-5 py-4 text-xs text-sidebar-muted">{footer}</div> : null}
+      </aside>
+
+      {open ? (
+        <div className="fixed inset-0 z-40 md:hidden">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
+          <aside aria-label="Mobile sidebar" className="absolute inset-y-0 left-0 flex w-72 flex-col bg-sidebar">
+            <div className="flex items-center justify-between px-5 py-5">
+              <Logo product={productName} />
+              <button type="button" className="rounded p-1 text-sidebar-text" aria-label="Close menu" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button>
+            </div>
+            {nav}
+          </aside>
+        </div>
+      ) : null}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-surface-raised/90 px-4 backdrop-blur md:px-8">
+          <button type="button" className="rounded p-1.5 md:hidden" aria-label="Open menu" onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></button>
+          <div className="flex flex-1 items-center justify-end gap-3">{topBar}</div>
+        </header>
+        <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 md:px-8">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

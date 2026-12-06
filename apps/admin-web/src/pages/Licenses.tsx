@@ -1,10 +1,11 @@
-import { Badge, Card, DataTable } from "@healthos/ui-kit";
+import { Badge, Card, DataTable, EmptyState, PageHeader } from "@healthos/ui-kit";
+import { KeyRound } from "lucide-react";
 import type { Entitlement } from "../api";
 import { formatDate, QueryState, useApi } from "../common";
 
 export function EntitlementTable({ rows }: { rows: Entitlement[] }) {
   return (
-    <DataTable caption="Entitlements" rows={rows} rowKey={(e) => e.feature} empty="No licensed features."
+    <DataTable caption="Entitlements" rows={rows} rowKey={(e) => e.feature} empty={<EmptyState icon={<KeyRound />} title="No licensed features" description="Licences are granted by Ontogenesis when a product is purchased or a trial starts." />}
       columns={[
         { header: "Feature", cell: (e) => e.feature },
         { header: "Status", cell: (e) => <Badge tone={e.state === "Active" ? "success" : "warning"}>{e.state === "ReadOnly" ? "Expired — read-only" : e.state}</Badge> },
@@ -20,8 +21,8 @@ export function LicensesPage() {
   const ents = useApi<Entitlement[]>("/api/core/licensing/entitlements");
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Licenses</h1>
-      <Card title="Licensed features">
+      <PageHeader icon={<KeyRound />} title="Licenses" description="Products and packs your organization may use, and until when." />
+      <Card title="Licensed features" icon={<KeyRound />}>
         <QueryState error={ents.error} isPending={ents.isPending} label="licenses" />
         {ents.data ? <EntitlementTable rows={ents.data} /> : null}
         <p className="mt-4 text-sm text-text-muted">

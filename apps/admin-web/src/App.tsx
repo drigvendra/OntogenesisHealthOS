@@ -1,5 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, AppShell, Button, type NavItem } from "@healthos/ui-kit";
+import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
+import {
+  Blocks, Building2, FileCog, Gauge, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users, Building, History,
+} from "lucide-react";
+import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { fetchSession, loginUrl, logout, put, type CurrentUser, type TenantSummary } from "./api";
 import { useApi } from "./common";
@@ -11,41 +15,34 @@ import { AuditPage } from "./pages/Audit";
 import { PlatformTenantsPage, PlatformTenantPage } from "./pages/PlatformTenants";
 import { ModulesPage } from "./pages/Modules";
 import { ConfigurationPage } from "./pages/Configuration";
+import { SignInPage } from "./pages/SignIn";
 
 export function App() {
   const session = useQuery({ queryKey: ["session"], queryFn: fetchSession, retry: false });
 
   if (session.isPending) {
     return (
-      <AppShell productName="HealthOS Admin" nav={[]}>
-        <p role="status">Loading…</p>
-      </AppShell>
+      <div className="flex min-h-screen items-center justify-center bg-surface font-sans text-text">
+        <p role="status" className="flex items-center gap-3 text-text-muted"><Logo tone="dark" /> Loading…</p>
+      </div>
     );
   }
 
   if (session.isError || session.data.kind === "error") {
     return (
-      <AppShell productName="HealthOS Admin" nav={[]}>
-        <Alert tone="danger" title="HealthOS is unavailable">
-          The platform API could not be reached. Try again shortly or contact your administrator.
-        </Alert>
-      </AppShell>
+      <div className="flex min-h-screen items-center justify-center bg-surface p-6 font-sans text-text">
+        <main className="w-full max-w-lg space-y-6">
+          <Logo tone="dark" />
+          <Alert tone="danger" title="HealthOS is unavailable">
+            The platform API could not be reached. Try again shortly or contact your administrator.
+          </Alert>
+        </main>
+      </div>
     );
   }
 
   if (session.data.kind === "anonymous") {
-    return (
-      <AppShell productName="HealthOS Admin" nav={[]}>
-        <h1 className="mb-4 text-2xl font-semibold">Sign in</h1>
-        <p className="mb-6 text-text-muted">Use your organization account to continue.</p>
-        <a
-          href={loginUrl(window.location.pathname)}
-          className="inline-flex rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
-        >
-          Sign in
-        </a>
-      </AppShell>
-    );
+    return <SignInPage loginHref={loginUrl(window.location.pathname)} />;
   }
 
   return (
@@ -60,41 +57,69 @@ function SignedIn({ user }: { user: CurrentUser }) {
   const tenants = useApi<TenantSummary[]>("/api/core/identity/me/tenants");
   const inTenant = user.activeTenantId !== null;
 
-  const nav: NavItem[] = [{ label: "Home", href: "/" }];
-  if (inTenant) {
-    nav.push(
-      { label: "Organization", href: "/structure" },
-      { label: "Members & roles", href: "/members" },
-      { label: "Modules", href: "/modules" },
-      { label: "Configuration", href: "/configuration" },
-      { label: "Licenses", href: "/licenses" },
-      { label: "Audit log", href: "/audit" },
-    );
-  }
-  if (user.isPlatformOperator) {
-    nav.push({ label: "Platform: tenants", href: "/platform/tenants" }, { label: "Platform: audit", href: "/platform/audit" });
-  }
-  for (const item of nav) {
+  const sections: NavSection[] = [
+    { items: [{ label: "Home", href: "/", icon: <Gauge /> }] },
+    {
+      title: "Organization",
+      items: inTenant
+        ? [
+            { label: "Organization", href: "/structure", icon: <Building2 /> },
+            { label: "Members & roles", href: "/members", icon: <Users /> },
+          ]
+        : [],
+    },
+    {
+      title: "Administration",
+      items: inTenant
+        ? [
+            { label: "Modules", href: "/modules", icon: <Blocks /> },
+            { label: "Configuration", href: "/configuration", icon: <FileCog /> },
+            { label: "Licenses", href: "/licenses", icon: <KeyRound /> },
+            { label: "Audit log", href: "/audit", icon: <ScrollText /> },
+          ]
+        : [],
+    },
+    {
+      title: "Platform",
+      items: user.isPlatformOperator
+        ? [
+            { label: "Tenants", href: "/platform/tenants", icon: <Building /> },
+            { label: "Platform audit", href: "/platform/audit", icon: <History /> },
+          ]
+        : [],
+    },
+  ];
+  for (const item of sections.flatMap((s) => s.items)) {
     item.current = item.href === "/" ? location.pathname === "/" : location.pathname.startsWith(item.href);
   }
 
+  const name = user.displayName ?? user.subjectId;
   return (
     <AppShell
       productName="HealthOS Admin"
-      nav={nav}
-      renderLink={(item, className) => (
-        <Link to={item.href} aria-current={item.current ? "page" : undefined} className={className}>
-          {item.label}
-        </Link>
+      sections={sections}
+      renderLink={(item, className, content) => (
+        <Link to={item.href} aria-current={item.current ? "page" : undefined} className={className}>{content}</Link>
       )}
-      userSlot={
-        <div className="flex flex-wrap items-center gap-3">
+      footer={<span>Synthetic data only · development environment</span>}
+      topBar={
+        <>
           <TenantSwitcher user={user} tenants={tenants.data ?? []} />
-          <span className="text-sm">{user.displayName ?? user.subjectId}</span>
-          <Button variant="secondary" onClick={() => void logout()}>
-            Sign out
-          </Button>
-        </div>
+          <ThemeToggle />
+          <div className="hidden items-center gap-3 border-l border-border pl-3 sm:flex">
+            <Avatar name={name} />
+            <div className="leading-tight">
+              <p className="text-sm font-medium">{name}</p>
+              <p className="text-xs">
+                {user.multiFactorAuthenticated
+                  ? <Badge tone="success">MFA</Badge>
+                  : <Badge tone="warning">No MFA</Badge>}
+                {user.isPlatformOperator ? <span className="ml-1"><Badge tone="info">Operator</Badge></span> : null}
+              </p>
+            </div>
+          </div>
+          <Button variant="ghost" icon={<LogOut />} onClick={() => void logout()}>Sign out</Button>
+        </>
       }
     >
       <Routes>
@@ -133,19 +158,39 @@ function TenantSwitcher({ user, tenants }: { user: CurrentUser; tenants: TenantS
 
   return (
     <label className="flex items-center gap-2 text-sm">
-      <span>Tenant</span>
+      <ShieldCheck className="h-4 w-4 text-brand-600" aria-hidden="true" />
+      <span className="sr-only sm:not-sr-only text-text-muted">Tenant</span>
       <select
-        className="rounded-md border border-border bg-surface-raised px-2 py-1"
+        className="rounded-lg border border-border bg-surface-raised px-3 py-1.5 text-sm shadow-sm"
         value={user.activeTenantId ?? ""}
         onChange={(e) => void select(e.target.value)}
       >
         {user.activeTenantId === null ? <option value="">Choose…</option> : null}
-        {tenants.map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.name}
-          </option>
-        ))}
+        {tenants.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
       </select>
     </label>
+  );
+}
+
+function ThemeToggle() {
+  const [theme, setTheme] = useState<"light" | "dark" | null>(() => {
+    try { return (localStorage.getItem("hos-theme") as "light" | "dark" | null) ?? null; } catch { return null; }
+  });
+  useEffect(() => {
+    if (theme) document.documentElement.dataset.theme = theme;
+    else delete document.documentElement.dataset.theme;
+  }, [theme]);
+
+  const isDark = theme === "dark" || (theme === null && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
+  function toggle() {
+    const next = isDark ? "light" : "dark";
+    setTheme(next);
+    try { localStorage.setItem("hos-theme", next); } catch { /* storage unavailable */ }
+  }
+  return (
+    <button type="button" onClick={toggle} className="rounded-lg p-2 text-text-muted hover:bg-surface-sunken hover:text-text"
+      aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}>
+      {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+    </button>
   );
 }

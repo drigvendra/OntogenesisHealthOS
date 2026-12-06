@@ -1,4 +1,5 @@
-import { Badge, Button, Card, DataTable, SelectField, TextField } from "@healthos/ui-kit";
+import { Badge, Button, Card, DataTable, HelpPanel, PageHeader, SelectField, TextField } from "@healthos/ui-kit";
+import { FileCog, Layers, ListChecks, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { post, type DefinitionSummary, type Draft, type ResolvedSetting, type SettingDefinition, type Snapshot } from "../api";
 import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
@@ -17,9 +18,13 @@ export function ConfigurationPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Configuration</h1>
+      <PageHeader icon={<FileCog />} title="Configuration"
+        description="How HealthOS behaves for your organization. Values inherit from the platform profile for your country and industry, and can be refined per organization, site, role or user." />
+      <HelpPanel title="Safe changes">
+        <p>Changes start as a <strong>draft</strong>, are <strong>approved</strong> (by a second person where your profile requires it) and then <strong>published</strong> as a new version. Every version is kept and you can roll back at any time.</p>
+      </HelpPanel>
 
-      <Card title="Settings that apply to you">
+      <Card title="Settings that apply to you" icon={<SlidersHorizontal />} description="Click Explain to see which level each value comes from.">
         <QueryState error={effective.error} isPending={effective.isPending} label="settings" />
         {effective.data ? (
           <DataTable caption="Effective settings" rows={effective.data} rowKey={(s) => s.key} empty="No settings."
@@ -43,7 +48,7 @@ export function ConfigurationPage() {
 
       <ChangeSettings />
 
-      <Card title="Forms and workflows">
+      <Card title="Forms and workflows" icon={<Layers />} description="Versioned definitions used by your products. Records keep the version they were created with.">
         <DataTable caption="Forms" rows={[...(forms.data ?? []).map((f) => ({ ...f, kind: "Form" })), ...(workflows.data ?? []).map((w) => ({ ...w, kind: "Workflow" }))]}
           rowKey={(d) => d.kind + d.code} empty="No forms or workflows yet. They are added by onboarding templates or published by administrators."
           columns={[
@@ -62,7 +67,7 @@ function ChangeSettings() {
   const definitions = useApi<SettingDefinition[]>(`${BASE}/definitions`);
   const drafts = useApi<Draft[]>(`${BASE}/drafts`);
   const snapshots = useApi<Snapshot[]>(`${BASE}/snapshots`);
-  const s = useSubmit([`${BASE}/drafts`, `${BASE}/snapshots`, `${BASE}/effective`]);
+  const s = useSubmit([`${BASE}/drafts`, `${BASE}/snapshots`, `${BASE}/effective`], "Configuration updated");
   const [form, setForm] = useState({ key: "", scope: "Organization", scopeKey: "", value: "", summary: "" });
 
   const tenantScopes = ["Organization", "Site", "Role", "User"];
@@ -70,7 +75,7 @@ function ChangeSettings() {
   const parse = (v: string): unknown => (def?.type === "Integer" || def?.type === "Decimal" ? Number(v) : def?.type === "Boolean" ? v === "true" : v);
 
   return (
-    <Card title="Change settings">
+    <Card title="Change settings" icon={<ListChecks />}>
       <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
         onSubmit={(e) => void s.run(e, () => post(`${BASE}/drafts`, {
           summary: form.summary,

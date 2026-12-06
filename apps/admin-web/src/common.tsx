@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert } from "@healthos/ui-kit";
+import { Alert, useToast } from "@healthos/ui-kit";
 import { useState, type FormEvent } from "react";
 import { api, ApiError } from "./api";
 
@@ -14,8 +14,9 @@ export function QueryState({ error, isPending, label }: { error: unknown; isPend
 }
 
 /** Form submission with server validation errors mapped to fields, and query invalidation on success. */
-export function useSubmit(invalidate: string[]) {
+export function useSubmit(invalidate: string[], successMessage?: string) {
   const qc = useQueryClient();
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
@@ -26,6 +27,7 @@ export function useSubmit(invalidate: string[]) {
     try {
       await action();
       await Promise.all(invalidate.map((k) => qc.invalidateQueries({ queryKey: [k] })));
+      if (successMessage) toast(successMessage);
       return true;
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError(0, "Something went wrong. Try again."));

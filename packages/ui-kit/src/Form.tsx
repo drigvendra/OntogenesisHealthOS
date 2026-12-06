@@ -1,7 +1,7 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 
 const control =
-  "mt-1 block w-full rounded-md border border-border bg-surface-raised px-3 py-2 text-sm text-text " +
+  "mt-1.5 block w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-text shadow-sm " +
   "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-600 aria-[invalid=true]:border-danger-600";
 
 interface FieldProps {
@@ -57,11 +57,23 @@ export function SelectField({
   );
 }
 
-export function Card({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+export function Card({ title, description, icon, actions, children }: {
+  title: string;
+  description?: ReactNode;
+  icon?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <section className="rounded-lg border border-border bg-surface-raised p-5" aria-label={title}>
-      <div className="mb-4 flex items-center justify-between gap-4">
-        <h2 className="text-lg font-semibold">{title}</h2>
+    <section className="rounded-xl border border-border bg-surface-raised p-6 shadow-[var(--shadow-card)]" aria-label={title}>
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
+        <div className="flex items-start gap-3">
+          {icon ? <span className="mt-0.5 text-brand-600 [&>svg]:h-5 [&>svg]:w-5" aria-hidden="true">{icon}</span> : null}
+          <div>
+            <h2 className="text-base font-semibold">{title}</h2>
+            {description ? <p className="mt-0.5 text-sm text-text-muted">{description}</p> : null}
+          </div>
+        </div>
         {actions}
       </div>
       {children}
@@ -69,14 +81,20 @@ export function Card({ title, actions, children }: { title: string; actions?: Re
   );
 }
 
-export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "success" | "warning" | "danger"; children: ReactNode }) {
+export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "success" | "warning" | "danger" | "info"; children: ReactNode }) {
   const tones = {
-    neutral: "bg-surface text-text-muted border-border",
-    success: "bg-brand-50 text-text border-brand-600",
-    warning: "bg-warning-50 text-text border-warning-700",
-    danger: "bg-danger-50 text-text border-danger-600",
+    neutral: { box: "bg-surface-sunken text-text-muted", dot: "bg-text-muted" },
+    success: { box: "bg-success-50 text-text", dot: "bg-success-600" },
+    warning: { box: "bg-warning-50 text-text", dot: "bg-warning-700" },
+    danger: { box: "bg-danger-50 text-text", dot: "bg-danger-600" },
+    info: { box: "bg-brand-50 text-text", dot: "bg-brand-600" },
   } as const;
-  return <span className={`inline-block rounded border px-2 py-0.5 text-xs ${tones[tone]}`}>{children}</span>;
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${tones[tone].box}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${tones[tone].dot}`} aria-hidden="true" />
+      {children}
+    </span>
+  );
 }
 
 export interface Column<T> {
@@ -89,30 +107,30 @@ export function DataTable<T>({ caption, columns, rows, rowKey, empty }: {
   columns: Column<T>[];
   rows: T[];
   rowKey: (row: T) => string;
-  empty: string;
+  empty: ReactNode;
 }) {
   if (rows.length === 0) {
-    return <p className="text-sm text-text-muted">{empty}</p>;
+    return typeof empty === "string" ? <p className="rounded-lg bg-surface-sunken px-4 py-6 text-center text-sm text-text-muted">{empty}</p> : <>{empty}</>;
   }
 
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto rounded-lg border border-border">
       <table className="min-w-full text-left text-sm">
         <caption className="sr-only">{caption}</caption>
-        <thead>
-          <tr className="border-b border-border">
+        <thead className="bg-surface-sunken">
+          <tr>
             {columns.map((c) => (
-              <th key={c.header} scope="col" className="px-2 py-2 font-medium text-text-muted">
+              <th key={c.header} scope="col" className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-text-muted">
                 {c.header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y divide-border">
           {rows.map((r) => (
-            <tr key={rowKey(r)} className="border-b border-border last:border-0">
+            <tr key={rowKey(r)} className="transition-colors hover:bg-surface-sunken/60">
               {columns.map((c) => (
-                <td key={c.header} className="px-2 py-2 align-top">
+                <td key={c.header} className="px-4 py-3 align-top">
                   {c.cell(r)}
                 </td>
               ))}

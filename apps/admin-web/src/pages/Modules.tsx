@@ -1,4 +1,5 @@
-import { Alert, Badge, Button, Card, DataTable } from "@healthos/ui-kit";
+import { Alert, Badge, Button, Card, DataTable, PageHeader } from "@healthos/ui-kit";
+import { Blocks, Server } from "lucide-react";
 import { useState } from "react";
 import { ApiError, post, type ActivationProblem, type ModuleStatus } from "../api";
 import { QueryState, SubmitError, useApi, useSubmit } from "../common";
@@ -7,7 +8,7 @@ const MODULES = "/api/core/modules";
 
 export function ModulesPage() {
   const modules = useApi<ModuleStatus[]>(MODULES);
-  const s = useSubmit([MODULES, "/api/core/navigation?appName=admin-web"]);
+  const s = useSubmit([MODULES, "/api/core/navigation?appName=admin-web"], "Modules updated");
   const [needs, setNeeds] = useState<{ moduleId: string; required: string[] } | null>(null);
 
   async function enable(moduleId: string, includeDependencies: boolean) {
@@ -38,7 +39,8 @@ export function ModulesPage() {
   const products = modules.data?.filter((m) => m.kind !== "platform") ?? [];
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Modules</h1>
+      <PageHeader icon={<Blocks />} title="Modules"
+        description="Switch licensed products and specialty packs on or off for your organization. Disabling hides a module; its records are kept." />
       {needs ? (
         <Alert tone="warning" title="Other modules must be enabled first">
           <p>Enabling {needs.moduleId} also enables: {needs.required.filter((r) => r !== needs.moduleId).join(", ")}.</p>
@@ -46,7 +48,7 @@ export function ModulesPage() {
         </Alert>
       ) : null}
       <SubmitError error={s.error} />
-      <Card title="Products and packs">
+      <Card title="Products and packs" icon={<Blocks />}>
         <QueryState error={modules.error} isPending={modules.isPending} label="modules" />
         <DataTable caption="Product modules" rows={products} rowKey={(m) => m.id} empty="No product modules are installed in this deployment."
           columns={[
@@ -59,7 +61,7 @@ export function ModulesPage() {
           ]} />
         <p className="mt-4 text-sm text-text-muted">Disabling a module hides it; its records are kept and reappear when it is enabled again.</p>
       </Card>
-      <Card title="Platform services">
+      <Card title="Platform services" icon={<Server />} description="Always on: identity, tenancy, audit, licensing, modules and configuration.">
         <p className="text-sm text-text-muted">{modules.data?.filter((m) => m.kind === "platform").map((m) => m.displayName).join(" · ")}</p>
       </Card>
     </div>
