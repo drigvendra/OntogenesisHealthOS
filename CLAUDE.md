@@ -3,7 +3,7 @@
 The authoritative specification is `Ontogenesis_HealthOS_Modular_Claude_Code_Master.md`. If this file and the spec disagree, the spec wins until an ADR changes it.
 
 ## Current state
-- M0–M4 complete (M4 approved). **M5 CareOps Quality complete, awaiting owner approval and demo** — see `docs/milestones/m5-report.md`. Next: M6 ClinicOS.
+- M0–M5 complete (M5 approved; owner demo pending). **M6 ClinicOS complete, awaiting owner approval and demo** — see `docs/milestones/m6-report.md`. Next: M7 Dental and Vision packs.
 - ADR-0001 Accepted with amendments; ADRs 0002–0006 Proposed, followed by default.
 - Work on branch `dev`; fast-forward `main` only when CI is green. CI (GitHub Actions) is the test environment of record.
 - AI: only the deterministic fake provider exists; connecting a real model is an owner/legal decision (ADR-0005, `docs/ai/`).
