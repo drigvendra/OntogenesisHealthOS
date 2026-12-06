@@ -21,6 +21,9 @@
     <ProjectReference Include="..\..\..\..\packages\module-sdk\src\HealthOS.Modules.Sdk\HealthOS.Modules.Sdk.csproj" />
     <ProjectReference Include="..\..\..\..\packages\platform-data\src\HealthOS.Platform.Data\HealthOS.Platform.Data.csproj" />
     <ProjectReference Include="..\HealthOS.Core.Workflows.Contracts\HealthOS.Core.Workflows.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\core-identity\src\HealthOS.Core.Identity.Contracts\HealthOS.Core.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\core-tenancy\src\HealthOS.Core.Tenancy.Contracts\HealthOS.Core.Tenancy.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\core-notifications\src\HealthOS.Core.Notifications.Contracts\HealthOS.Core.Notifications.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

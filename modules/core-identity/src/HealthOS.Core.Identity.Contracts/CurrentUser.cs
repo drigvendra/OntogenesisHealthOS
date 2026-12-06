@@ -38,3 +38,16 @@ public interface IAccessControl
 
     Task<bool> IsPlatformOperatorAsync(Guid userId, CancellationToken cancellationToken);
 }
+
+/// <summary>A tenant member's contact details, for notifications.</summary>
+public sealed record MemberContact(Guid UserId, string? DisplayName, string? Email);
+
+/// <summary>Finds active members of the active tenant (for notifications and assignment).</summary>
+public interface IMemberDirectory
+{
+    /// <summary>Active members whose tenant-wide roles grant the permission.</summary>
+    Task<IReadOnlyList<MemberContact>> GetMembersWithPermissionAsync(string permission, CancellationToken cancellationToken);
+
+    /// <summary>The member, if they are an active member of the active tenant.</summary>
+    Task<MemberContact?> FindActiveMemberAsync(Guid userId, CancellationToken cancellationToken);
+}

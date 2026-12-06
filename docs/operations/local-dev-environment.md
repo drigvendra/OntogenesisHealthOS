@@ -47,5 +47,7 @@ uv run --directory services/ai-service --no-sync python -m uvicorn healthos_ai.m
 
 Local URLs: admin-web http://localhost:5173 · core-api http://localhost:5080 · Keycloak http://localhost:8080 · Jaeger http://localhost:16686 · Mailpit http://localhost:8025.
 
+Notification emails (workflow steps waiting for you, overdue items) are sent to Mailpit in Development (`Notifications:Email` in appsettings.Development.json). They contain only a subject and a link, never record content. Without an SMTP host, notifications are in-app only.
+
 ## CI
 `.github/workflows/ci.yml` — jobs: `dotnet` (locked restore, build with warnings-as-errors and NuGet audit, tests), `ai-service` (ruff, mypy, pytest, pip-audit), `web` (typecheck, vitest + axe, build, pnpm audit), `security` (gitleaks, CycloneDX SBOM). **Not yet run: the repository has no GitHub remote.**

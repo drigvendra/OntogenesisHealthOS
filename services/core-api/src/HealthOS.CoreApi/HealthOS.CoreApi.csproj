@@ -31,6 +31,7 @@
     <ProjectReference Include="..\..\..\..\modules\core-configuration\src\HealthOS.Core.Configuration\HealthOS.Core.Configuration.csproj" />
     <ProjectReference Include="..\..\..\..\modules\core-documents\src\HealthOS.Core.Documents\HealthOS.Core.Documents.csproj" />
     <ProjectReference Include="..\..\..\..\modules\core-workflows\src\HealthOS.Core.Workflows\HealthOS.Core.Workflows.csproj" />
+    <ProjectReference Include="..\..\..\..\modules\core-notifications\src\HealthOS.Core.Notifications\HealthOS.Core.Notifications.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />

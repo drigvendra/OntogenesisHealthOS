@@ -253,6 +253,18 @@
           "HealthOS.Platform.Data": "[1.0.0, )"
         }
       },
+      "healthos.core.notifications": {
+        "type": "Project",
+        "dependencies": {
+          "HealthOS.Core.Identity.Contracts": "[1.0.0, )",
+          "HealthOS.Core.Notifications.Contracts": "[1.0.0, )",
+          "HealthOS.Modules.Sdk": "[1.0.0, )",
+          "HealthOS.Platform.Data": "[1.0.0, )"
+        }
+      },
+      "healthos.core.notifications.contracts": {
+        "type": "Project"
+      },
       "healthos.core.tenancy": {
         "type": "Project",
         "dependencies": {
@@ -267,6 +279,9 @@
       "healthos.core.workflows": {
         "type": "Project",
         "dependencies": {
+          "HealthOS.Core.Identity.Contracts": "[1.0.0, )",
+          "HealthOS.Core.Notifications.Contracts": "[1.0.0, )",
+          "HealthOS.Core.Tenancy.Contracts": "[1.0.0, )",
           "HealthOS.Core.Workflows.Contracts": "[1.0.0, )",
           "HealthOS.Modules.Sdk": "[1.0.0, )",
           "HealthOS.Platform.Data": "[1.0.0, )"

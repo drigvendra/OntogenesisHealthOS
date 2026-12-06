@@ -157,3 +157,33 @@ internal sealed class AccessControl(IdentityDbContext db, PermissionCatalog cata
     public Task<UserAccount?> FindUserByEmailAsync(string email, CancellationToken ct) =>
         db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == email.Trim().ToLower(), ct);
 }
+
+/// <summary>Member lookups in the active tenant (row-level security limits every query to it).</summary>
+internal sealed class MemberDirectory(IdentityDbContext db, HealthOS.Modules.Sdk.Context.IRequestContext ctx) : IMemberDirectory
+{
+    public async Task<IReadOnlyList<MemberContact>> GetMembersWithPermissionAsync(string permission, CancellationToken cancellationToken)
+    {
+        if (ctx.TenantId is not { } tenantId)
+        {
+            return [];
+        }
+
+        var holders = from rp in db.RolePermissions.AsNoTracking()
+                      join a in db.RoleAssignments.AsNoTracking() on rp.RoleId equals a.RoleId
+                      where rp.Permission == permission && a.SiteId == null && a.TenantId == tenantId
+                      select a.UserId;
+        return await (from m in db.Memberships.AsNoTracking()
+                      join u in db.Users.AsNoTracking() on m.UserId equals u.Id
+                      where m.TenantId == tenantId && m.Status == MembershipStatus.Active && holders.Contains(m.UserId)
+                      orderby u.DisplayName
+                      select new MemberContact(u.Id, u.DisplayName, u.Email)).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<MemberContact?> FindActiveMemberAsync(Guid userId, CancellationToken cancellationToken) =>
+        ctx.TenantId is not { } tenantId
+            ? null
+            : await (from m in db.Memberships.AsNoTracking()
+                     join u in db.Users.AsNoTracking() on m.UserId equals u.Id
+                     where m.TenantId == tenantId && m.UserId == userId && m.Status == MembershipStatus.Active
+                     select new MemberContact(u.Id, u.DisplayName, u.Email)).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+}

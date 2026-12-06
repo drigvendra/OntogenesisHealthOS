@@ -47,12 +47,18 @@ public sealed class ApiHost(PostgresFixture db, params IHealthOsModule[] extraMo
         builder.UseSetting("Authentication:Oidc:ClientId", "test");
         builder.UseSetting("Authentication:Oidc:ClientSecret", "test");
         builder.UseSetting("Platform:Cell", "TEST-1");
+        builder.UseSetting("Workflows:SlaMonitor:Enabled", "false");
+        builder.UseSetting("Notifications:Email:RunDispatcher", "false");
         builder.ConfigureTestServices(s =>
         {
             s.AddAuthentication().AddScheme<AuthenticationSchemeOptions, SessionHeaderAuth>(SessionHeaderAuth.Name, _ => { });
             s.PostConfigure<AuthenticationOptions>(o => o.DefaultAuthenticateScheme = SessionHeaderAuth.Name);
         });
+        Customize?.Invoke(builder);
     }
+
+    /// <summary>Extra host configuration for one test class (settings, test doubles for external systems).</summary>
+    public Action<IWebHostBuilder>? Customize { get; init; }
 
     public HttpClient As(Guid userId, Guid? tenantId = null, bool mfa = true, DateTimeOffset? authenticatedAt = null)
     {

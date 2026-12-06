@@ -35,6 +35,15 @@
           "Microsoft.Extensions.Compliance.Abstractions": "10.11.0"
         }
       },
+      "healthos.core.identity.contracts": {
+        "type": "Project"
+      },
+      "healthos.core.notifications.contracts": {
+        "type": "Project"
+      },
+      "healthos.core.tenancy.contracts": {
+        "type": "Project"
+      },
       "healthos.core.workflows.contracts": {
         "type": "Project"
       },

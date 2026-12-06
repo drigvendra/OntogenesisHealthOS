@@ -44,6 +44,8 @@ export interface WorkflowSummary { id: string; definitionCode: string; definitio
 export interface WorkflowStep { seq: number; transitionId: string; fromState: string; toState: string; actorUserId: string; occurredAt: string; comment: string | null; signatureMeaning: string | null; signatureSha256: string | null }
 export interface AvailableTransition { id: string; label: string; to: string; requiresESignature: boolean; requiresDifferentActor: boolean }
 export interface WorkflowInstance extends WorkflowSummary { stateLabel: string; createdBy: string; history: WorkflowStep[]; available: AvailableTransition[] }
+export interface NotificationItem { id: string; category: string; title: string; link: string | null; createdAt: string; readAt: string | null }
+export interface NotificationChannels { inApp: boolean; email: boolean }
 export interface ConfigProfile { scope: string; key: string; displayName: string; note: string }
 
 export class ApiError extends Error {

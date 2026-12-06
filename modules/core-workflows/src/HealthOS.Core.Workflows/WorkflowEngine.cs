@@ -3,6 +3,8 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using HealthOS.Core.Identity.Contracts;
+using HealthOS.Core.Notifications.Contracts;
 using HealthOS.Core.Workflows.Contracts;
 using HealthOS.Modules.Sdk.Configuration;
 using HealthOS.Modules.Sdk.Context;
@@ -26,6 +28,7 @@ public sealed class WorkflowInstance
     public string Data { get; set; } = "{}";
     public DateTimeOffset StateEnteredAt { get; set; }
     public DateTimeOffset? DueAt { get; set; }
+    public DateTimeOffset? OverdueNotifiedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public Guid CreatedBy { get; set; }
 }
@@ -72,6 +75,7 @@ public sealed class WorkflowsDbContext(DbContextOptions<WorkflowsDbContext> opti
             e.Property(x => x.Data).HasColumnName("data").HasColumnType("jsonb");
             e.Property(x => x.StateEnteredAt).HasColumnName("state_entered_at");
             e.Property(x => x.DueAt).HasColumnName("due_at");
+            e.Property(x => x.OverdueNotifiedAt).HasColumnName("overdue_notified_at");
             e.Property(x => x.CreatedAt).HasColumnName("created_at");
             e.Property(x => x.CreatedBy).HasColumnName("created_by");
         });
@@ -102,7 +106,8 @@ public sealed class WorkflowsDbContext(DbContextOptions<WorkflowsDbContext> opti
 /// stated meaning. The signature is a SHA-256 over the signed facts. Steps are append-only and audited.
 /// </summary>
 public sealed class WorkflowEngine(
-    WorkflowsDbContext db, IDefinitionProvider definitions, IPermissionEvaluator permissions, IRequestContext ctx, TimeProvider clock) : IWorkflowEngine
+    WorkflowsDbContext db, IDefinitionProvider definitions, IPermissionEvaluator permissions, IRequestContext ctx, TimeProvider clock,
+    INotifier notifier, IMemberDirectory members) : IWorkflowEngine
 {
     public static readonly TimeSpan SignatureFreshness = TimeSpan.FromMinutes(5);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -139,6 +144,7 @@ public sealed class WorkflowEngine(
         await db.SaveChangesWithAuditAsync(new AuditRecord("core.workflows.instance.started", "workflow", instance.Id.ToString(),
             Details: new Dictionary<string, object?> { ["definition"] = definitionCode, ["version"] = def.Version, ["subjectType"] = subjectType, ["subjectId"] = subjectId }),
             cancellationToken).ConfigureAwait(false);
+        await NotifyNextAsync(instance, def.Definition, instance.CreatedBy, cancellationToken).ConfigureAwait(false);
         return new WorkflowResult(await ToDtoAsync(instance, def.Definition, user, cancellationToken).ConfigureAwait(false), null, null);
     }
 
@@ -209,6 +215,7 @@ public sealed class WorkflowEngine(
         instance.State = t.To;
         instance.StateEnteredAt = now;
         instance.DueAt = Due(def.Definition, t.To, now);
+        instance.OverdueNotifiedAt = null;
         instance.Completed = def.Definition.States.FirstOrDefault(s => s.Id == t.To)?.Terminal == true;
 
         try
@@ -222,7 +229,72 @@ public sealed class WorkflowEngine(
             return new WorkflowResult(null, WorkflowProblems.Conflict, "Someone else moved this item at the same time. Reload and try again.");
         }
 
+        await NotifyNextAsync(instance, def.Definition, actor, cancellationToken).ConfigureAwait(false);
         return new WorkflowResult(await ToDtoAsync(instance, def.Definition, user, cancellationToken).ConfigureAwait(false), null, null);
+    }
+
+    /// <summary>
+    /// Tells the people who can take the next step (except whoever just acted), or the starter when the item completes.
+    /// Messages name the workflow and state only — never the subject or its data — because they are also emailed.
+    /// </summary>
+    private async Task NotifyNextAsync(WorkflowInstance instance, WorkflowDefinition def, Guid actor, CancellationToken ct)
+    {
+        var link = $"/workflows/{instance.Id}";
+        var stateLabel = def.States.FirstOrDefault(s => s.Id == instance.State)?.Label ?? instance.State;
+        if (instance.Completed)
+        {
+            if (instance.CreatedBy != actor)
+            {
+                await notifier.NotifyAsync(new NotificationRequest([instance.CreatedBy], "workflow.completed", $"{def.Title}: an item you started is now {stateLabel}", link), ct)
+                    .ConfigureAwait(false);
+            }
+
+            return;
+        }
+
+        var recipients = new HashSet<Guid>();
+        foreach (var permission in def.Transitions.Where(t => t.From == instance.State && t.Permission is not null).Select(t => t.Permission!).Distinct(StringComparer.Ordinal))
+        {
+            recipients.UnionWith((await members.GetMembersWithPermissionAsync(permission, ct).ConfigureAwait(false)).Select(m => m.UserId));
+        }
+
+        recipients.Remove(actor);
+        if (recipients.Count > 0)
+        {
+            await notifier.NotifyAsync(new NotificationRequest(recipients, "workflow.action", $"{def.Title}: an item is {stateLabel} and may need your action", link), ct)
+                .ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Notifies about items past their target time, once per state entry (called by the SLA monitor in the tenant's context).</summary>
+    internal async Task<int> EscalateOverdueAsync(CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var overdue = await db.Instances.Where(i => !i.Completed && i.DueAt != null && i.DueAt < now && i.OverdueNotifiedAt == null)
+            .OrderBy(i => i.DueAt).Take(200).ToListAsync(ct).ConfigureAwait(false);
+        foreach (var instance in overdue)
+        {
+            if (await LoadAsync(instance.DefinitionCode, instance.DefinitionVersion, ct).ConfigureAwait(false) is not { } def)
+            {
+                continue;
+            }
+
+            instance.OverdueNotifiedAt = now;
+            await db.SaveChangesWithAuditAsync(new AuditRecord("core.workflows.sla.breached", "workflow", instance.Id.ToString(),
+                Details: new Dictionary<string, object?> { ["state"] = instance.State, ["dueAt"] = instance.DueAt }), ct).ConfigureAwait(false);
+
+            var stateLabel = def.Definition.States.FirstOrDefault(s => s.Id == instance.State)?.Label ?? instance.State;
+            var recipients = new HashSet<Guid> { instance.CreatedBy };
+            foreach (var permission in def.Definition.Transitions.Where(t => t.From == instance.State && t.Permission is not null).Select(t => t.Permission!).Distinct(StringComparer.Ordinal))
+            {
+                recipients.UnionWith((await members.GetMembersWithPermissionAsync(permission, ct).ConfigureAwait(false)).Select(m => m.UserId));
+            }
+
+            await notifier.NotifyAsync(new NotificationRequest(recipients, "workflow.overdue", $"{def.Definition.Title}: an item has been {stateLabel} past its target time", $"/workflows/{instance.Id}"), ct)
+                .ConfigureAwait(false);
+        }
+
+        return overdue.Count;
     }
 
     private async Task<(bool Allowed, string? Code, string? Problem)> CheckAsync(

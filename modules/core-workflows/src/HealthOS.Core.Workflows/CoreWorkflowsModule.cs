@@ -27,6 +27,8 @@ public sealed class CoreWorkflowsModule : HealthOsModule
         services.AddModuleDatabase<WorkflowsDbContext>(Manifest.Id, WorkflowsDbContext.SchemaName);
         services.AddScoped<WorkflowEngine>();
         services.AddScoped<IWorkflowEngine>(sp => sp.GetRequiredService<WorkflowEngine>());
+        services.AddSingleton<SlaMonitor>();
+        services.AddHostedService(sp => sp.GetRequiredService<SlaMonitor>());
     }
 
     public override void MapEndpoints(IEndpointRouteBuilder endpoints)

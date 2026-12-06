@@ -18,6 +18,7 @@ import { ConfigurationPage } from "./pages/Configuration";
 import { SignInPage } from "./pages/SignIn";
 import { DocumentPage, DocumentsPage } from "./pages/Documents";
 import { WorkflowPage, WorkflowsPage } from "./pages/Workflows";
+import { NotificationBell, NotificationsPage } from "./pages/Notifications";
 
 export function App() {
   const session = useQuery({ queryKey: ["session"], queryFn: fetchSession, retry: false });
@@ -116,6 +117,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
       topBar={
         <>
           <TenantSwitcher user={user} tenants={tenants.data ?? []} />
+          {inTenant ? <NotificationBell /> : null}
           <ThemeToggle />
           <div className="hidden items-center gap-3 border-l border-border pl-3 sm:flex">
             <Avatar name={name} />
@@ -143,6 +145,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
             <Route path="/documents/:documentId" element={<DocumentPage />} />
             <Route path="/workflows" element={<WorkflowsPage />} />
             <Route path="/workflows/:instanceId" element={<WorkflowPage />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/modules" element={<ModulesPage />} />
             <Route path="/configuration" element={<ConfigurationPage />} />
             <Route path="/licenses" element={<LicensesPage />} />

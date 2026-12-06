@@ -238,3 +238,32 @@ describe("Workflows", () => {
     await expectNoAxeViolations(container);
   });
 });
+
+describe("Notifications", () => {
+  it("shows the unread count and opens the linked item, marking it read", async () => {
+    const tenantUser = user({ activeTenantId: "t-1" });
+    let read = false;
+    const fetch = mockApi({
+      "/api/core/identity/me": () => ({ status: 200, body: tenantUser }),
+      "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+      "/api/core/navigation": () => ({ status: 200, body: [] }),
+      "/api/core/notifications/unread-count": () => ({ status: 200, body: { count: read ? 0 : 1 } }),
+      "/api/core/notifications/channels": () => ({ status: 200, body: { inApp: true, email: false } }),
+      "/api/core/notifications/": () => ({
+        status: 200,
+        body: [{ id: "n-1", category: "workflow.action", title: "Change review: an item is In review and may need your action", link: "/workflows/w-1", createdAt: "2026-01-01T00:00:00Z", readAt: read ? "2026-01-01T01:00:00Z" : null }],
+      }),
+      "/api/core/notifications/n-1/read": () => { read = true; return { status: 204 }; },
+      "/api/core/workflows/instances/w-1": () => ({ status: 404 }),
+    });
+    const { container } = renderApp();
+
+    fireEvent.click(await screen.findByRole("link", { name: "Notifications, 1 unread" }));
+    expect(await screen.findByText("Email delivery is not configured")).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Change review: an item is In review/ }));
+    await waitFor(() => expect(window.location.pathname).toBe("/workflows/w-1"));
+    expect(fetch.mock.calls.some((c) => String(c[0]) === "/api/core/notifications/n-1/read" && c[1]?.method === "POST")).toBe(true);
+  });
+});

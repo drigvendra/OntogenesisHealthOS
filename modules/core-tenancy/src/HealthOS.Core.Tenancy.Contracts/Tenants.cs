@@ -17,4 +17,7 @@ public interface ITenantDirectory
     Task<TenantSummary?> FindAsync(Guid tenantId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<TenantSummary>> GetManyAsync(IReadOnlyCollection<Guid> tenantIds, CancellationToken cancellationToken);
+
+    /// <summary>Ids of active tenants, for background jobs that then work inside each tenant's own context.</summary>
+    Task<IReadOnlyList<Guid>> GetActiveIdsAsync(CancellationToken cancellationToken);
 }

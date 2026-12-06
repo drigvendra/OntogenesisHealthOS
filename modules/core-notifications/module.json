@@ -1,0 +1,27 @@
+{
+  "$schema": "../../packages/module-sdk/schema/module-manifest.v1.schema.json",
+  "id": "core.notifications",
+  "kind": "platform",
+  "version": "0.1.0",
+  "displayName": "Notifications",
+  "requiresCore": "^0.1.0",
+  "dependencies": [
+    { "id": "core.audit", "version": "^0.1.0" },
+    { "id": "core.identity", "version": "^0.2.0" },
+    { "id": "core.configuration", "version": "^0.1.0" }
+  ],
+  "capabilities": ["in-app-notifications", "email-outbox"],
+  "permissions": [],
+  "settings": [
+    { "key": "core.notifications.email.enabled", "type": "Boolean", "description": "Also send notifications by email (subject and link only; never record content).", "default": true, "allowedScopes": ["Global", "Industry", "Organization"] }
+  ],
+  "contracts": {
+    "provides": {
+      "api": [{ "name": "core-notifications-api", "version": "0.1.0" }],
+      "events": []
+    }
+  },
+  "database": { "schema": "core_notifications" },
+  "dataRetention": { "defaultPolicy": "operational", "destructiveUninstall": false },
+  "healthChecks": []
+}

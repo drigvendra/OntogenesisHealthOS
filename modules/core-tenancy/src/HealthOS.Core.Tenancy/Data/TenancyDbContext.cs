@@ -128,4 +128,7 @@ internal sealed class TenantDirectory(TenancyDbContext db) : ITenantDirectory
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         return list.Select(t => t.ToSummary()).ToList();
     }
+
+    public async Task<IReadOnlyList<Guid>> GetActiveIdsAsync(CancellationToken cancellationToken) =>
+        await db.Tenants.AsNoTracking().Where(x => x.Status == TenantStatus.Active).Select(x => x.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
 }

@@ -21,6 +21,11 @@
     <Project Path="modules/core-documents/src/HealthOS.Core.Documents.Contracts/HealthOS.Core.Documents.Contracts.csproj" />
     <Project Path="modules/core-documents/src/HealthOS.Core.Documents/HealthOS.Core.Documents.csproj" />
   </Folder>
+  <Folder Name="/modules/core-notifications/" />
+  <Folder Name="/modules/core-notifications/src/">
+    <Project Path="modules/core-notifications/src/HealthOS.Core.Notifications.Contracts/HealthOS.Core.Notifications.Contracts.csproj" />
+    <Project Path="modules/core-notifications/src/HealthOS.Core.Notifications/HealthOS.Core.Notifications.csproj" />
+  </Folder>
   <Folder Name="/modules/core-workflows/" />
   <Folder Name="/modules/core-workflows/src/">
     <Project Path="modules/core-workflows/src/HealthOS.Core.Workflows.Contracts/HealthOS.Core.Workflows.Contracts.csproj" />

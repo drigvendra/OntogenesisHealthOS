@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>core.notifications: in-app notifications and an email outbox.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HealthOS.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\module.json" LogicalName="module.json" />
+    <EmbeddedResource Include="Migrations\*.sql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\packages\module-sdk\src\HealthOS.Modules.Sdk\HealthOS.Modules.Sdk.csproj" />
+    <ProjectReference Include="..\..\..\..\packages\platform-data\src\HealthOS.Platform.Data\HealthOS.Platform.Data.csproj" />
+    <ProjectReference Include="..\HealthOS.Core.Notifications.Contracts\HealthOS.Core.Notifications.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\core-identity\src\HealthOS.Core.Identity.Contracts\HealthOS.Core.Identity.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>
