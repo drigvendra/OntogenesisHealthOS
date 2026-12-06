@@ -23,6 +23,18 @@ export function ModulesPage() {
     }
   }
 
+  async function disable(moduleId: string) {
+    try {
+      await post(`${MODULES}/${moduleId}/disable`, {});
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        const names = (e.body as ActivationProblem).required.map((id) => modules.data?.find((m) => m.id === id)?.displayName ?? id);
+        throw new ApiError(409, `Disable ${names.join(", ")} first: ${names.length > 1 ? "they depend" : "it depends"} on this module.`);
+      }
+      throw e;
+    }
+  }
+
   const products = modules.data?.filter((m) => m.kind !== "platform") ?? [];
   return (
     <div className="space-y-6">
@@ -42,7 +54,7 @@ export function ModulesPage() {
             { header: "Status", cell: (m) => <Badge tone={m.state === "Active" ? "success" : m.state === "ReadOnly" ? "warning" : "neutral"}>{m.state === "ReadOnly" ? "Read-only" : m.state}</Badge> },
             { header: "Why", cell: (m) => <ul className="text-xs">{m.reasons.map((r) => <li key={r.code + r.message}>{r.message}</li>)}</ul> },
             { header: "Action", cell: (m) => m.enabled
-                ? <Button variant="secondary" disabled={s.busy} onClick={() => void s.run(null, () => post(`${MODULES}/${m.id}/disable`, {}))}>Disable</Button>
+                ? <Button variant="secondary" disabled={s.busy} onClick={() => void s.run(null, () => disable(m.id))}>Disable</Button>
                 : <Button disabled={s.busy} onClick={() => void s.run(null, () => enable(m.id, false))}>Enable</Button> },
           ]} />
         <p className="mt-4 text-sm text-text-muted">Disabling a module hides it; its records are kept and reappear when it is enabled again.</p>
