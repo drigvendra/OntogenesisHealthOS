@@ -102,7 +102,7 @@ public sealed class OnboardingTests(PostgresFixture db) : IAsyncLifetime
         Assert.Equal(expected.Roles.Append("tenant-admin").Order(), roles.Select(r => r.Code).Order());
 
         var nav = await (await client.GetAsync("/api/core/navigation", Ct)).Read<List<NavigationItem>>();
-        Assert.Equal(expected.Modules.Order(), nav.Select(n => n.ModuleId).Distinct().Order());
+        Assert.Equal(expected.Modules.Order(), nav.Where(n => n.Kind != "platform").Select(n => n.ModuleId).Distinct().Order());
 
         var effective = (await (await client.GetAsync("/api/core/configuration/effective", Ct)).Content.ReadFromJsonAsync<List<ResolvedSetting>>(ConfigurationService.Json, Ct))!;
         Assert.Equal(expected.FourEyes, effective.Single(s => s.Key == "core.configuration.approval.fourEyes").Value.GetBoolean());

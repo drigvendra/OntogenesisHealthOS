@@ -56,7 +56,8 @@ function TenantDashboard() {
   const roles = useApi<Role[]>("/api/core/identity/roles");
   const audit = useApi<AuditEvent[]>("/api/core/audit/events?limit=500");
   const profile = useApi<unknown>("/api/core/configuration/profile");
-  const nav = useApi<NavigationItem[]>("/api/core/navigation?appName=admin-web");
+  const navigation = useApi<NavigationItem[]>("/api/core/navigation?appName=admin-web");
+  const nav = { data: navigation.data?.filter((n) => n.kind !== "platform") };
 
   const activeProducts = modules.data?.filter((m) => m.kind !== "platform" && m.state !== "Inactive");
   const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;

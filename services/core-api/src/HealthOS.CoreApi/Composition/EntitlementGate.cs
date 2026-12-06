@@ -43,7 +43,7 @@ public sealed class ModuleGateMiddleware(RequestDelegate next)
     }
 }
 
-public sealed record NavigationItem(string ModuleId, string ModuleName, string App, string Path, bool ReadOnly);
+public sealed record NavigationItem(string ModuleId, string ModuleName, string Kind, string App, string Path, bool ReadOnly);
 
 public static class NavigationEndpoints
 {
@@ -68,7 +68,7 @@ public static class NavigationEndpoints
                         if (route.Permission is null ||
                             (await permissions.EvaluateAsync(http.User, route.Permission, http.RequestAborted)).Granted)
                         {
-                            items.Add(new NavigationItem(a.Id, a.Manifest.DisplayName, route.App, route.Path, a.State == ActivationState.ReadOnly));
+                            items.Add(new NavigationItem(a.Id, a.Manifest.DisplayName, a.Manifest.Kind.ToString().ToLowerInvariant(), route.App, route.Path, a.State == ActivationState.ReadOnly));
                         }
                     }
                 }

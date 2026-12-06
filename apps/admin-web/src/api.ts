@@ -22,7 +22,7 @@ export interface Entitlement { feature: string; state: "None" | "Active" | "Read
 export interface LicensableFeature { feature: string; moduleId: string; displayName: string }
 export interface AuditEvent { seq: number; occurredAt: string; actorUserId: string | null; action: string; resourceType: string; resourceId: string | null; outcome: string; details: string; hash: string }
 export interface AuditVerification { intact: boolean; firstInvalidSeq: number | null }
-export interface NavigationItem { moduleId: string; moduleName: string; app: string; path: string; readOnly: boolean }
+export interface NavigationItem { moduleId: string; moduleName: string; kind: string; app: string; path: string; readOnly: boolean }
 
 export interface ActivationReason { code: string; message: string }
 export interface ModuleStatus { id: string; displayName: string; kind: string; version: string; enabled: boolean; state: "Active" | "Inactive" | "ReadOnly"; reasons: ActivationReason[]; licenseFeature: string | null }
