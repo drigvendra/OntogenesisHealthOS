@@ -16,6 +16,11 @@
   <Folder Name="/modules/core-configuration/src/">
     <Project Path="modules/core-configuration/src/HealthOS.Core.Configuration/HealthOS.Core.Configuration.csproj" />
   </Folder>
+  <Folder Name="/modules/core-documents/" />
+  <Folder Name="/modules/core-documents/src/">
+    <Project Path="modules/core-documents/src/HealthOS.Core.Documents.Contracts/HealthOS.Core.Documents.Contracts.csproj" />
+    <Project Path="modules/core-documents/src/HealthOS.Core.Documents/HealthOS.Core.Documents.csproj" />
+  </Folder>
   <Folder Name="/modules/core-identity/" />
   <Folder Name="/modules/core-identity/src/">
     <Project Path="modules/core-identity/src/HealthOS.Core.Identity.Contracts/HealthOS.Core.Identity.Contracts.csproj" />

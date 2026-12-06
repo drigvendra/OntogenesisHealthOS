@@ -628,6 +628,17 @@
           "HealthOS.Platform.Data": "[1.0.0, )"
         }
       },
+      "healthos.core.documents": {
+        "type": "Project",
+        "dependencies": {
+          "HealthOS.Core.Documents.Contracts": "[1.0.0, )",
+          "HealthOS.Modules.Sdk": "[1.0.0, )",
+          "HealthOS.Platform.Data": "[1.0.0, )"
+        }
+      },
+      "healthos.core.documents.contracts": {
+        "type": "Project"
+      },
       "healthos.core.identity": {
         "type": "Project",
         "dependencies": {
@@ -677,6 +688,7 @@
           "HealthOS.ClinicOS.Core": "[1.0.0, )",
           "HealthOS.Core.Audit": "[1.0.0, )",
           "HealthOS.Core.Configuration": "[1.0.0, )",
+          "HealthOS.Core.Documents": "[1.0.0, )",
           "HealthOS.Core.Identity": "[1.0.0, )",
           "HealthOS.Core.Licensing": "[1.0.0, )",
           "HealthOS.Core.Modules": "[1.0.0, )",

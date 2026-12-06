@@ -1,0 +1,37 @@
+{
+  "$schema": "../../packages/module-sdk/schema/module-manifest.v1.schema.json",
+  "id": "core.documents",
+  "kind": "platform",
+  "version": "0.1.0",
+  "displayName": "Documents",
+  "requiresCore": "^0.1.0",
+  "dependencies": [{ "id": "core.audit", "version": "^0.1.0" }, { "id": "core.configuration", "version": "^0.1.0" }],
+  "capabilities": ["document-storage", "versioning", "content-fingerprints"],
+  "permissions": [
+    { "code": "core.documents.files.read", "description": "View and download documents" },
+    { "code": "core.documents.files.write", "description": "Upload documents and new versions" }
+  ],
+  "settings": [
+    {
+      "key": "core.documents.upload.maxMegabytes",
+      "type": "Integer",
+      "description": "Largest file that may be uploaded.",
+      "default": 25,
+      "min": 1,
+      "max": 100,
+      "unit": "MB",
+      "allowedScopes": ["Global", "Industry", "Organization"],
+      "merge": "MostRestrictive"
+    }
+  ],
+  "ui": { "routes": [{ "path": "/documents", "app": "admin-web", "permission": "core.documents.files.read" }] },
+  "contracts": {
+    "provides": {
+      "api": [{ "name": "core-documents-api", "version": "0.1.0" }],
+      "events": []
+    }
+  },
+  "database": { "schema": "core_documents" },
+  "dataRetention": { "defaultPolicy": "regulated-record", "destructiveUninstall": false },
+  "healthChecks": []
+}

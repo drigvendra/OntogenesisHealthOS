@@ -211,6 +211,17 @@
           "HealthOS.Platform.Data": "[1.0.0, )"
         }
       },
+      "healthos.core.documents": {
+        "type": "Project",
+        "dependencies": {
+          "HealthOS.Core.Documents.Contracts": "[1.0.0, )",
+          "HealthOS.Modules.Sdk": "[1.0.0, )",
+          "HealthOS.Platform.Data": "[1.0.0, )"
+        }
+      },
+      "healthos.core.documents.contracts": {
+        "type": "Project"
+      },
       "healthos.core.identity": {
         "type": "Project",
         "dependencies": {
