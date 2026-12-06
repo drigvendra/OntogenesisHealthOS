@@ -87,6 +87,19 @@ public sealed class DefinitionStore(ConfigurationDbContext db, PermissionCatalog
     }
 }
 
+internal sealed class DefinitionProvider(DefinitionStore store, HealthOS.Modules.Sdk.Context.IRequestContext ctx) : IDefinitionProvider
+{
+    public async Task<(int Version, JsonElement Document)?> GetAsync(string kind, string code, int? version, CancellationToken cancellationToken)
+    {
+        if (ctx.TenantId is not { } tenantId || await store.GetAsync(tenantId, kind, code, version, cancellationToken).ConfigureAwait(false) is not { } d)
+        {
+            return null;
+        }
+
+        return (d.Version, JsonDocument.Parse(d.Document).RootElement.Clone());
+    }
+}
+
 internal static class DefinitionEndpoints
 {
     public static void Map(IEndpointRouteBuilder endpoints)

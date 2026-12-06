@@ -21,6 +21,11 @@
     <Project Path="modules/core-documents/src/HealthOS.Core.Documents.Contracts/HealthOS.Core.Documents.Contracts.csproj" />
     <Project Path="modules/core-documents/src/HealthOS.Core.Documents/HealthOS.Core.Documents.csproj" />
   </Folder>
+  <Folder Name="/modules/core-workflows/" />
+  <Folder Name="/modules/core-workflows/src/">
+    <Project Path="modules/core-workflows/src/HealthOS.Core.Workflows.Contracts/HealthOS.Core.Workflows.Contracts.csproj" />
+    <Project Path="modules/core-workflows/src/HealthOS.Core.Workflows/HealthOS.Core.Workflows.csproj" />
+  </Folder>
   <Folder Name="/modules/core-identity/" />
   <Folder Name="/modules/core-identity/src/">
     <Project Path="modules/core-identity/src/HealthOS.Core.Identity.Contracts/HealthOS.Core.Identity.Contracts.csproj" />

@@ -136,6 +136,7 @@ public sealed class CoreConfigurationModule : HealthOsModule
         services.AddScoped<ConfigurationService>();
         services.AddScoped<ISettingsReader, SettingsReader>();
         services.AddScoped<DefinitionStore>();
+        services.AddScoped<IDefinitionProvider, DefinitionProvider>();
         services.AddSingleton<TemplateCatalog>();
         services.AddScoped<IConfigurationAdministration, ConfigurationAdministration>();
         services.AddScoped<OnboardingService>();

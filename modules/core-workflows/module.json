@@ -1,0 +1,27 @@
+{
+  "$schema": "../../packages/module-sdk/schema/module-manifest.v1.schema.json",
+  "id": "core.workflows",
+  "kind": "platform",
+  "version": "0.1.0",
+  "displayName": "Workflow engine",
+  "requiresCore": "^0.1.0",
+  "dependencies": [
+    { "id": "core.audit", "version": "^0.1.0" },
+    { "id": "core.configuration", "version": "^0.1.0" }
+  ],
+  "capabilities": ["workflow-instances", "e-signatures", "sla-tracking"],
+  "permissions": [
+    { "code": "core.workflows.instances.read", "description": "View workflow items, their history and what is overdue" },
+    { "code": "core.workflows.instances.start", "description": "Start workflows" }
+  ],
+  "ui": { "routes": [{ "path": "/workflows", "app": "admin-web", "permission": "core.workflows.instances.read" }] },
+  "contracts": {
+    "provides": {
+      "api": [{ "name": "core-workflows-api", "version": "0.1.0" }],
+      "events": []
+    }
+  },
+  "database": { "schema": "core_workflows" },
+  "dataRetention": { "defaultPolicy": "regulated-record", "destructiveUninstall": false },
+  "healthChecks": []
+}

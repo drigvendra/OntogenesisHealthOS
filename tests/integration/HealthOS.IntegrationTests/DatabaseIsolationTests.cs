@@ -76,6 +76,7 @@ public sealed class DatabaseIsolationTests(PostgresFixture db)
                      scope.ServiceProvider.GetRequiredService<HealthOS.Core.Modules.ModulesDbContext>(),
                      scope.ServiceProvider.GetRequiredService<HealthOS.Core.Configuration.ConfigurationDbContext>(),
                      scope.ServiceProvider.GetRequiredService<HealthOS.Core.Documents.DocumentsDbContext>(),
+                     scope.ServiceProvider.GetRequiredService<HealthOS.Core.Workflows.WorkflowsDbContext>(),
                  })
         {
             foreach (var entity in ctx.Model.GetEntityTypes())

@@ -94,6 +94,8 @@ public static class BffAuthentication
                 o.Scope.Add("profile");
                 o.Scope.Add("email");
                 o.ClaimActions.Remove("acr");
+                // Keep auth_time: electronic signatures require a fresh sign-in (see /bff/login?reauth=true).
+                o.ClaimActions.Remove("auth_time");
                 o.TokenValidationParameters.NameClaimType = "name";
                 o.Events.OnTicketReceived = ProvisionUserAsync;
                 if (!string.IsNullOrWhiteSpace(s.PublicOrigin))
@@ -170,10 +172,14 @@ public static class BffAuthentication
     {
         var bff = app.MapGroup("/bff").WithTags("bff");
 
-        bff.MapGet("/login", (string? returnUrl) =>
+        bff.MapGet("/login", (string? returnUrl, bool? reauth) =>
             {
                 var target = IsLocalUrl(returnUrl) ? returnUrl! : "/";
-                return Results.Challenge(new AuthenticationProperties { RedirectUri = target }, [OidcScheme]);
+                // reauth forces the identity provider to ask for credentials again (used before e-signatures).
+                AuthenticationProperties props = reauth == true
+                    ? new Microsoft.AspNetCore.Authentication.OpenIdConnect.OpenIdConnectChallengeProperties { RedirectUri = target, Prompt = "login", MaxAge = TimeSpan.Zero }
+                    : new AuthenticationProperties { RedirectUri = target };
+                return Results.Challenge(props, [OidcScheme]);
             })
             .AllowPublic("Starts the OIDC login flow; anonymous by definition.");
 

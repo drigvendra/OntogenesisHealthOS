@@ -191,3 +191,50 @@ describe("App", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("HealthOS is unavailable");
   });
 });
+
+describe("Workflows", () => {
+  const tenantUser = () => user({ activeTenantId: "t-1", multiFactorAuthenticated: true, authenticationMethods: ["pwd", "otp"] });
+  const item = {
+    id: "w-1", definitionCode: "sop-approval", definitionVersion: 1, subjectType: "synthetic-sop", subjectId: "SOP-001", state: "in-review",
+    stateLabel: "In review", completed: false, stateEnteredAt: "2026-01-01T00:00:00Z", dueAt: "2026-01-04T00:00:00Z", overdue: false,
+    createdAt: "2026-01-01T00:00:00Z", createdBy: "u-2",
+    history: [{ seq: 1, transitionId: "submit", fromState: "draft", toState: "in-review", actorUserId: "u-2", occurredAt: "2026-01-01T00:00:00Z", comment: null, signatureMeaning: null, signatureSha256: null }],
+    available: [{ id: "approve", label: "Approve", to: "approved", requiresESignature: true, requiresDifferentActor: true }],
+  };
+
+  it("asks the signer to sign in again when the server requires re-authentication", async () => {
+    window.history.pushState({}, "", "/workflows/w-1");
+    const fetch = mockApi({
+      "/api/core/identity/me": () => ({ status: 200, body: tenantUser() }),
+      "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+      "/api/core/workflows/instances/w-1": () => ({ status: 200, body: item }),
+      "/api/core/workflows/instances/w-1/transitions/approve": () => ({ status: 401, body: { title: "Sign in again", code: "REAUTH_REQUIRED" } }),
+    });
+    const { container } = renderApp();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Approve…" }));
+    fireEvent.change(screen.getByLabelText("Meaning of signature"), { target: { value: "Approved as reviewer" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign" }));
+
+    const again = await screen.findByRole("link", { name: "Sign in again" });
+    expect(again.getAttribute("href")).toBe("/bff/login?returnUrl=%2Fworkflows%2Fw-1&reauth=true");
+    const call = fetch.mock.calls.find((c) => String(c[0]).endsWith("/transitions/approve"));
+    expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ signatureMeaning: "Approved as reviewer" });
+    await expectNoAxeViolations(container);
+  });
+
+  it("lists documents with their classification", async () => {
+    window.history.pushState({}, "", "/documents");
+    mockApi({
+      "/api/core/identity/me": () => ({ status: 200, body: tenantUser() }),
+      "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+      "/api/core/documents/": () => ({ status: 200, body: [{ id: "d-1", title: "Synthetic cleaning SOP", classification: "none", currentVersion: 2, createdAt: "2026-01-01T00:00:00Z" }] }),
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByRole("link", { name: "Synthetic cleaning SOP" })).toBeInTheDocument();
+    expect(screen.getByText("v2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+  });
+});

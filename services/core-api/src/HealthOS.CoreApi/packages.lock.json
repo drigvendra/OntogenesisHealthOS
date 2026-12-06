@@ -264,6 +264,17 @@
       "healthos.core.tenancy.contracts": {
         "type": "Project"
       },
+      "healthos.core.workflows": {
+        "type": "Project",
+        "dependencies": {
+          "HealthOS.Core.Workflows.Contracts": "[1.0.0, )",
+          "HealthOS.Modules.Sdk": "[1.0.0, )",
+          "HealthOS.Platform.Data": "[1.0.0, )"
+        }
+      },
+      "healthos.core.workflows.contracts": {
+        "type": "Project"
+      },
       "healthos.medtechos.assets": {
         "type": "Project",
         "dependencies": {

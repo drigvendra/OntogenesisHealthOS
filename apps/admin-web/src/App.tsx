@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
 import {
-  Blocks, Building2, FileCog, Gauge, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users, Building, History,
+  Blocks, Building2, FileCog, FileText, Gauge, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users, Building, History,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
@@ -16,6 +16,8 @@ import { PlatformTenantsPage, PlatformTenantPage } from "./pages/PlatformTenants
 import { ModulesPage } from "./pages/Modules";
 import { ConfigurationPage } from "./pages/Configuration";
 import { SignInPage } from "./pages/SignIn";
+import { DocumentPage, DocumentsPage } from "./pages/Documents";
+import { WorkflowPage, WorkflowsPage } from "./pages/Workflows";
 
 export function App() {
   const session = useQuery({ queryKey: ["session"], queryFn: fetchSession, retry: false });
@@ -65,6 +67,15 @@ function SignedIn({ user }: { user: CurrentUser }) {
         ? [
             { label: "Organization", href: "/structure", icon: <Building2 /> },
             { label: "Members & roles", href: "/members", icon: <Users /> },
+          ]
+        : [],
+    },
+    {
+      title: "Work",
+      items: inTenant
+        ? [
+            { label: "Documents", href: "/documents", icon: <FileText /> },
+            { label: "Workflows", href: "/workflows", icon: <Workflow /> },
           ]
         : [],
     },
@@ -128,6 +139,10 @@ function SignedIn({ user }: { user: CurrentUser }) {
           <>
             <Route path="/structure" element={<StructurePage />} />
             <Route path="/members" element={<MembersPage />} />
+            <Route path="/documents" element={<DocumentsPage />} />
+            <Route path="/documents/:documentId" element={<DocumentPage />} />
+            <Route path="/workflows" element={<WorkflowsPage />} />
+            <Route path="/workflows/:instanceId" element={<WorkflowPage />} />
             <Route path="/modules" element={<ModulesPage />} />
             <Route path="/configuration" element={<ConfigurationPage />} />
             <Route path="/licenses" element={<LicensesPage />} />

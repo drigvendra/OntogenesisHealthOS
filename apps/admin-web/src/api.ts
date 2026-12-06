@@ -37,6 +37,13 @@ export interface DefinitionSummary { code: string; title: string; version: numbe
 export interface OnboardingTemplate { code: string; displayName: string; description: string; industry: string; specialty: string | null; modules: string[]; roles: string[]; forms: number; workflows: number }
 export interface OnboardingStep { kind: string; item: string; status: string; detail: string | null }
 export interface OnboardingResult { template: string; succeeded: boolean; steps: OnboardingStep[]; problems: string[] }
+export interface DocumentSummary { id: string; title: string; classification: string; currentVersion: number; createdAt: string }
+export interface DocumentVersion { version: number; fileName: string; contentType: string; sizeBytes: number; sha256: string; scanStatus: string; createdAt: string; createdBy: string }
+export interface DocumentInfo { id: string; title: string; classification: string; currentVersion: number; createdAt: string; createdBy: string; versions: DocumentVersion[] }
+export interface WorkflowSummary { id: string; definitionCode: string; definitionVersion: number; subjectType: string; subjectId: string; state: string; completed: boolean; stateEnteredAt: string; dueAt: string | null; overdue: boolean; createdAt: string }
+export interface WorkflowStep { seq: number; transitionId: string; fromState: string; toState: string; actorUserId: string; occurredAt: string; comment: string | null; signatureMeaning: string | null; signatureSha256: string | null }
+export interface AvailableTransition { id: string; label: string; to: string; requiresESignature: boolean; requiresDifferentActor: boolean }
+export interface WorkflowInstance extends WorkflowSummary { stateLabel: string; createdBy: string; history: WorkflowStep[]; available: AvailableTransition[] }
 export interface ConfigProfile { scope: string; key: string; displayName: string; note: string }
 
 export class ApiError extends Error {
@@ -53,7 +60,7 @@ export class ApiError extends Error {
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("X-CSRF", "1");
-  if (init.body !== undefined) headers.set("Content-Type", "application/json");
+  if (init.body !== undefined && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
   const res = await fetch(path, { ...init, headers, credentials: "same-origin" });
   if (res.ok) {
     return (res.status === 204 ? undefined : await res.json()) as T;
@@ -87,6 +94,20 @@ function defaultMessage(status: number): string {
 }
 
 export const post = <T>(path: string, body: unknown) => api<T>(path, { method: "POST", body: JSON.stringify(body) });
+export const upload = <T>(path: string, form: FormData) => api<T>(path, { method: "POST", body: form });
+
+/** Downloads a file through the API (the CSRF header rules out plain links). */
+export async function download(path: string, fileName: string): Promise<void> {
+  const res = await fetch(path, { headers: { "X-CSRF": "1" }, credentials: "same-origin" });
+  if (!res.ok) throw new ApiError(res.status, defaultMessage(res.status));
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 export const put = <T>(path: string, body: unknown) => api<T>(path, { method: "PUT", body: JSON.stringify(body) });
 
 export type SessionState =
@@ -103,8 +124,8 @@ export async function fetchSession(): Promise<SessionState> {
   }
 }
 
-export function loginUrl(returnUrl = "/"): string {
-  return `/bff/login?returnUrl=${encodeURIComponent(returnUrl)}`;
+export function loginUrl(returnUrl = "/", reauth = false): string {
+  return `/bff/login?returnUrl=${encodeURIComponent(returnUrl)}${reauth ? "&reauth=true" : ""}`;
 }
 
 export async function logout(): Promise<void> {

@@ -54,7 +54,7 @@ public sealed class ApiHost(PostgresFixture db, params IHealthOsModule[] extraMo
         });
     }
 
-    public HttpClient As(Guid userId, Guid? tenantId = null, bool mfa = true)
+    public HttpClient As(Guid userId, Guid? tenantId = null, bool mfa = true, DateTimeOffset? authenticatedAt = null)
     {
         var c = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         c.DefaultRequestHeaders.Add("X-CSRF", "1");
@@ -65,6 +65,11 @@ public sealed class ApiHost(PostgresFixture db, params IHealthOsModule[] extraMo
         }
 
         c.DefaultRequestHeaders.Add(SessionHeaderAuth.AmrHeader, mfa ? "pwd,otp" : "pwd");
+        if (authenticatedAt is { } at)
+        {
+            c.DefaultRequestHeaders.Add(SessionHeaderAuth.AuthTimeHeader, at.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
         return c;
     }
 }
@@ -76,6 +81,7 @@ internal sealed class SessionHeaderAuth(IOptionsMonitor<AuthenticationSchemeOpti
     public const string UserHeader = "X-Test-Uid";
     public const string TenantHeader = "X-Test-Tid";
     public const string AmrHeader = "X-Test-Amr";
+    public const string AuthTimeHeader = "X-Test-AuthTime";
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -88,6 +94,11 @@ internal sealed class SessionHeaderAuth(IOptionsMonitor<AuthenticationSchemeOpti
         if (Request.Headers.TryGetValue(TenantHeader, out var tid))
         {
             claims.Add(new Claim(HealthOsClaims.TenantId, tid!));
+        }
+
+        if (Request.Headers.TryGetValue(AuthTimeHeader, out var authTime))
+        {
+            claims.Add(new Claim("auth_time", authTime!));
         }
 
         claims.AddRange(Request.Headers[AmrHeader].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries).Select(a => new Claim("amr", a)));
