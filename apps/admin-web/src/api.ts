@@ -46,6 +46,15 @@ export interface AvailableTransition { id: string; label: string; to: string; re
 export interface WorkflowInstance extends WorkflowSummary { stateLabel: string; createdBy: string; history: WorkflowStep[]; available: AvailableTransition[] }
 export interface NotificationItem { id: string; category: string; title: string; link: string | null; createdAt: string; readAt: string | null }
 export interface NotificationChannels { inApp: boolean; email: boolean }
+export interface AiCitation { number: number; documentId: string; documentVersion: number; title: string; excerpt: string; available: boolean; superseded: boolean }
+export interface AiDraft {
+  id: string; capability: string; promptId: string; promptVersion: string; provider: string; modelId: string; question: string; output: string;
+  refused: boolean; citations: AiCitation[]; excludedSources: number; status: "draft" | "approved" | "rejected"; createdAt: string; createdBy: string;
+  reviewedAt: string | null; reviewedBy: string | null; reviewNote: string | null;
+}
+export interface AskResult { mode: "draft" | "sources-only"; reason: string | null; draft: AiDraft | null; sources: AiCitation[] }
+export interface IndexedDocument { documentId: string; documentVersion: number; title: string; chunks: number; flagged: number; indexedAt: string }
+export interface AiUsage { monthStart: string; tokensUsed: number; monthlyBudget: number; requests: Record<string, number>; serviceConfigured: boolean }
 export interface ConfigProfile { scope: string; key: string; displayName: string; note: string }
 
 export class ApiError extends Error {

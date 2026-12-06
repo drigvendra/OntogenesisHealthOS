@@ -8,6 +8,11 @@
   <Folder Name="/modules/clinicos-core/src/">
     <Project Path="modules/clinicos-core/src/HealthOS.ClinicOS.Core/HealthOS.ClinicOS.Core.csproj" />
   </Folder>
+  <Folder Name="/modules/ai-assistant/" />
+  <Folder Name="/modules/ai-assistant/src/">
+    <Project Path="modules/ai-assistant/src/HealthOS.Ai.Assistant.Contracts/HealthOS.Ai.Assistant.Contracts.csproj" />
+    <Project Path="modules/ai-assistant/src/HealthOS.Ai.Assistant/HealthOS.Ai.Assistant.csproj" />
+  </Folder>
   <Folder Name="/modules/core-audit/" />
   <Folder Name="/modules/core-audit/src/">
     <Project Path="modules/core-audit/src/HealthOS.Core.Audit/HealthOS.Core.Audit.csproj" />

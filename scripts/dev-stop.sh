@@ -3,7 +3,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-for app in core-api admin-web; do
+for app in core-api admin-web ai-service; do
   if [ -f ".run/$app.pid" ]; then
     kill "$(cat ".run/$app.pid")" 2>/dev/null || true
     rm -f ".run/$app.pid"
@@ -11,6 +11,7 @@ for app in core-api admin-web; do
 done
 pkill -f "HealthOS.CoreApi.dll" 2>/dev/null || true
 pkill -f "vite" 2>/dev/null || true
+pkill -f "uvicorn healthos_ai" 2>/dev/null || true
 
 if [ "${1:-}" = "--all" ]; then
   docker compose --env-file .env -f deploy/local/compose.yaml down

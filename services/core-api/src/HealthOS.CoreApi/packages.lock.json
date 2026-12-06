@@ -185,6 +185,18 @@
           "Microsoft.IdentityModel.Tokens": "8.19.2"
         }
       },
+      "healthos.ai.assistant": {
+        "type": "Project",
+        "dependencies": {
+          "HealthOS.Ai.Assistant.Contracts": "[1.0.0, )",
+          "HealthOS.Core.Documents.Contracts": "[1.0.0, )",
+          "HealthOS.Modules.Sdk": "[1.0.0, )",
+          "HealthOS.Platform.Data": "[1.0.0, )"
+        }
+      },
+      "healthos.ai.assistant.contracts": {
+        "type": "Project"
+      },
       "healthos.careops.quality": {
         "type": "Project",
         "dependencies": {

@@ -12,6 +12,15 @@ export ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5080
 export Database__ConnectionString="Host=localhost;Port=5433;Database=healthos;Username=hos_app;Password=$HOS_APP_PASSWORD"
 export Authentication__Oidc__ClientSecret="$HOS_BFF_CLIENT_SECRET"
 export Authentication__Oidc__PublicOrigin="http://localhost:5173"
+export Ai__ServiceUrl="http://localhost:5090" Ai__ContextSigningKey="$HEALTHOS_AI_CONTEXT_SIGNING_KEY"
+
+# AI service (fake provider: deterministic, sends nothing anywhere). Optional: without uv, AI answers fall back to sources.
+if command -v uv >/dev/null 2>&1; then
+  (cd services/ai-service && uv sync --frozen >/dev/null && HEALTHOS_AI_CONTEXT_SIGNING_KEY="$HEALTHOS_AI_CONTEXT_SIGNING_KEY" \
+    nohup uv run --no-sync python -m uvicorn healthos_ai.main:app --port 5090 > ../../.run/ai-service.log 2>&1 & echo $! > ../../.run/ai-service.pid)
+else
+  echo "uv not found: the AI service is not started (the assistant will show source passages only)."
+fi
 
 nohup dotnet .run/core-api/HealthOS.CoreApi.dll > .run/core-api.log 2>&1 &
 echo $! > .run/core-api.pid
@@ -21,6 +30,10 @@ echo $! > .run/admin-web.pid
 for i in $(seq 60); do curl -fs http://localhost:5080/health/ready >/dev/null && break; sleep 2; done
 for i in $(seq 60); do curl -fs http://localhost:5173/ >/dev/null && break; sleep 2; done
 curl -fsS http://localhost:5080/health/ready >/dev/null || { echo "core-api did not become ready; see .run/core-api.log"; exit 1; }
+if [ -f .run/ai-service.pid ]; then
+  for i in $(seq 30); do curl -fs http://localhost:5090/health/ready >/dev/null && break; sleep 2; done
+  curl -fs http://localhost:5090/health/ready >/dev/null && echo "AI service ready (fake provider)." || echo "AI service did not start; see .run/ai-service.log"
+fi
 
 # Authenticator apps expect the TOTP key in base32 (Keycloak uses the raw text secret).
 TOTP_KEY=$(python3 -c "import base64,sys; print(base64.b32encode(sys.argv[1].encode()).decode().rstrip('='))" "$HOS_DEV_TOTP_SECRET")

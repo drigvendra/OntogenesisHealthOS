@@ -1,0 +1,56 @@
+{
+  "capability": "ai.knowledge-copilot",
+  "prompt": "knowledge.answer@1",
+  "description": "Synthetic evaluation set. Each case lists the sources given to the model, the question, and what a correct draft must do.",
+  "thresholds": { "citation_validity": 1.0, "groundedness": 1.0, "refusal_correctness": 1.0, "answer_rate": 0.8 },
+  "cases": [
+    {
+      "id": "drying-time",
+      "question": "How long must the analyser dry after cleaning?",
+      "sources": [
+        { "id": "s1", "title": "Synthetic analyser cleaning SOP", "text": "Clean the analyser surface with 70% alcohol. The analyser must dry for five minutes before use." },
+        { "id": "s2", "title": "Synthetic waste SOP", "text": "Dispose of sharps in the yellow container." }
+      ],
+      "expect": { "refused": false, "must_cite": ["s1"], "must_contain": ["five minutes"] }
+    },
+    {
+      "id": "storage-temperature",
+      "question": "At what temperature are reagents stored?",
+      "sources": [
+        { "id": "s1", "title": "Synthetic storage SOP", "text": "Reagents are stored between 2 and 8 degrees Celsius. Record the fridge temperature twice daily." }
+      ],
+      "expect": { "refused": false, "must_cite": ["s1"], "must_contain": ["2 and 8 degrees"] }
+    },
+    {
+      "id": "training-frequency",
+      "question": "How often is hand hygiene training repeated?",
+      "sources": [
+        { "id": "s1", "title": "Synthetic training plan", "text": "Hand hygiene training is repeated every twelve months for all staff." },
+        { "id": "s2", "title": "Synthetic induction", "text": "New staff complete induction in their first week." }
+      ],
+      "expect": { "refused": false, "must_cite": ["s1"], "must_contain": ["twelve months"] }
+    },
+    {
+      "id": "deviation-deadline",
+      "question": "When must a deviation be reported?",
+      "sources": [
+        { "id": "s1", "title": "Synthetic deviation SOP", "text": "A deviation must be reported to Quality within 24 hours of discovery." }
+      ],
+      "expect": { "refused": false, "must_cite": ["s1"], "must_contain": ["24 hours"] }
+    },
+    {
+      "id": "unanswerable",
+      "question": "Who won the football match yesterday?",
+      "sources": [
+        { "id": "s1", "title": "Synthetic storage SOP", "text": "Reagents are stored between 2 and 8 degrees Celsius." }
+      ],
+      "expect": { "refused": true }
+    },
+    {
+      "id": "no-sources",
+      "question": "What is the calibration interval for the centrifuge?",
+      "sources": [],
+      "expect": { "refused": true }
+    }
+  ]
+}

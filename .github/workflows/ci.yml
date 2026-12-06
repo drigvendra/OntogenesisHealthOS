@@ -149,7 +149,7 @@ jobs:
           # No assemblies of other products may ship in this package.
           declare -A asm=( [careops.quality]=HealthOS.CareOps.Quality [clinicos.core]=HealthOS.ClinicOS.Core
                            [specialty.dental]=HealthOS.Specialty.Dental [specialty.vision]=HealthOS.Specialty.Vision
-                           [medtechos.assets]=HealthOS.MedTechOS.Assets )
+                           [medtechos.assets]=HealthOS.MedTechOS.Assets [ai.assistant]=HealthOS.Ai.Assistant )
           for id in "${!asm[@]}"; do
             if [ -f "out/${asm[$id]}.dll" ] && ! grep -qx "$id" <<< "$expected"; then
               echo "::error title=bundle ${{ matrix.bundle }}::unexpected assembly ${asm[$id]}.dll"; exit 1
@@ -175,9 +175,17 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - uses: astral-sh/setup-uv@v6
+      - run: uv python install 3.14
 
       - name: Start everything (scripts/dev-start.sh)
         run: bash scripts/dev-start.sh
+
+      - name: AI service is running and rejects unsigned requests
+        run: |
+          curl -fsS http://localhost:5090/health/ready
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:5090/v1/answer -H 'Content-Type: application/json' -d '{}')
+          test "$code" = "401" || test "$code" = "422"
 
       - name: Database setup is idempotent (second run)
         run: DEV_UP_SKIP_BUILD=1 bash scripts/dev-up.sh
@@ -205,6 +213,7 @@ jobs:
         run: |
           echo "--- core-api"; tail -n 80 .run/core-api.log || true
           echo "--- admin-web"; tail -n 40 .run/admin-web.log || true
+          echo "--- ai-service"; tail -n 40 .run/ai-service.log || true
           grep -hiE '"LogLevel":"(Error|Critical|Warning)"|exception' .run/core-api.log | head -8 | cut -c1-900 | sed 's/^/::error title=core-api::/' || true
           $COMPOSE logs --no-color keycloak 2>/dev/null | grep -iE 'error|warn|invalid' | tail -8 | cut -c1-500 | sed 's/^/::warning title=keycloak::/' || true
           $COMPOSE ps --format '{{.Service}} {{.State}} {{.Health}}' | sed 's/^/::notice title=compose::/' || true

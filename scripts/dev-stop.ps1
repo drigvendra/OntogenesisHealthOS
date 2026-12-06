@@ -5,7 +5,7 @@
 param([switch]$All)
 $root = Split-Path -Parent $PSScriptRoot
 $run = Join-Path $root '.run'
-foreach ($app in 'core-api', 'admin-web') {
+foreach ($app in 'core-api', 'admin-web', 'ai-service') {
     $pidFile = Join-Path $run "$app.pid"
     if (Test-Path $pidFile) {
         $id = [int](Get-Content $pidFile)

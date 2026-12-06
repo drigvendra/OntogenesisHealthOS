@@ -1,0 +1,35 @@
+{
+  "$schema": "../../packages/module-sdk/schema/module-manifest.v1.schema.json",
+  "id": "ai.assistant",
+  "kind": "ai",
+  "version": "0.1.0",
+  "displayName": "AI knowledge assistant",
+  "requiresCore": "^0.1.0",
+  "dependencies": [
+    { "id": "core.audit", "version": "^0.1.0" },
+    { "id": "core.configuration", "version": "^0.1.0" },
+    { "id": "core.identity", "version": "^0.2.0" },
+    { "id": "core.documents", "version": "^0.1.0" }
+  ],
+  "license": { "productCode": "AI", "feature": "assistant" },
+  "capabilities": ["ai.knowledge-copilot"],
+  "permissions": [
+    { "code": "ai.assistant.ask", "description": "Ask the knowledge assistant (answers are drafts with citations)" },
+    { "code": "ai.assistant.drafts.review", "description": "Approve or reject AI drafts written by others", "requiresMfa": true },
+    { "code": "ai.assistant.knowledge.manage", "description": "Choose which documents the assistant may use as sources" },
+    { "code": "ai.assistant.usage.read", "description": "View AI usage and budget" }
+  ],
+  "settings": [
+    { "key": "ai.assistant.budget.monthlyTokens", "type": "Integer", "description": "Maximum AI tokens per calendar month for this organization. When reached, the assistant shows matching sources only.", "default": 200000, "min": 0, "max": 100000000, "unit": "tokens", "allowedScopes": ["Global", "Industry", "Organization"] }
+  ],
+  "ui": { "routes": [{ "path": "/ai", "app": "admin-web", "permission": "ai.assistant.ask" }] },
+  "contracts": {
+    "provides": {
+      "api": [{ "name": "ai-assistant-api", "version": "0.1.0" }],
+      "events": []
+    }
+  },
+  "database": { "schema": "ai_assistant" },
+  "dataRetention": { "defaultPolicy": "regulated-record", "destructiveUninstall": false },
+  "healthChecks": []
+}

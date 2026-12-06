@@ -21,12 +21,25 @@ $apiEnv = @{
     Database__ConnectionString = "Host=localhost;Port=5433;Database=healthos;Username=hos_app;Password=$($cfg['HOS_APP_PASSWORD'])"
     Authentication__Oidc__ClientSecret = $cfg['HOS_BFF_CLIENT_SECRET']
     Authentication__Oidc__PublicOrigin = 'http://localhost:5173'
+    Ai__ServiceUrl = 'http://localhost:5090'
+    Ai__ContextSigningKey = $cfg['HEALTHOS_AI_CONTEXT_SIGNING_KEY']
 }
 foreach ($k in $apiEnv.Keys) { Set-Item "Env:$k" $apiEnv[$k] }
 $api = Start-Process -FilePath 'dotnet' -ArgumentList (Join-Path $run 'core-api\HealthOS.CoreApi.dll') -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput (Join-Path $run 'core-api.log') -RedirectStandardError (Join-Path $run 'core-api.err.log')
 foreach ($k in $apiEnv.Keys) { Remove-Item "Env:$k" -ErrorAction SilentlyContinue }
 Set-Content (Join-Path $run 'core-api.pid') $api.Id
+
+# AI service (fake provider: deterministic, sends nothing anywhere). Optional: without uv the assistant shows source passages only.
+if (Get-Command uv -ErrorAction SilentlyContinue) {
+    $env:HEALTHOS_AI_CONTEXT_SIGNING_KEY = $cfg['HEALTHOS_AI_CONTEXT_SIGNING_KEY']
+    $aiSvc = Start-Process -FilePath 'uv' -ArgumentList 'run', '--directory', (Join-Path $root 'services\ai-service'), '--no-sync', 'python', '-m', 'uvicorn', 'healthos_ai.main:app', '--port', '5090' `
+        -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $run 'ai-service.log') -RedirectStandardError (Join-Path $run 'ai-service.err.log')
+    Remove-Item Env:HEALTHOS_AI_CONTEXT_SIGNING_KEY -ErrorAction SilentlyContinue
+    Set-Content (Join-Path $run 'ai-service.pid') $aiSvc.Id
+} else {
+    Write-Host 'uv not found: the AI service is not started (the assistant will show source passages only).'
+}
 
 $web = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', 'pnpm --filter @healthos/admin-web dev' -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput (Join-Path $run 'admin-web.log') -RedirectStandardError (Join-Path $run 'admin-web.err.log')

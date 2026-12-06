@@ -1,11 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
 import {
-  Blocks, Building2, FileCog, FileText, Gauge, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users, Building, History,
+  Blocks, Bot, Building2, FileCog, FileText, Gauge, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users, Building, History,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
-import { fetchSession, loginUrl, logout, put, type CurrentUser, type TenantSummary } from "./api";
+import { fetchSession, loginUrl, logout, put, type CurrentUser, type NavigationItem, type TenantSummary } from "./api";
 import { useApi } from "./common";
 import { HomePage } from "./pages/Home";
 import { StructurePage } from "./pages/Structure";
@@ -19,6 +19,7 @@ import { SignInPage } from "./pages/SignIn";
 import { DocumentPage, DocumentsPage } from "./pages/Documents";
 import { WorkflowPage, WorkflowsPage } from "./pages/Workflows";
 import { NotificationBell, NotificationsPage } from "./pages/Notifications";
+import { AssistantPage } from "./pages/Assistant";
 
 export function App() {
   const session = useQuery({ queryKey: ["session"], queryFn: fetchSession, retry: false });
@@ -59,6 +60,8 @@ function SignedIn({ user }: { user: CurrentUser }) {
   const location = useLocation();
   const tenants = useApi<TenantSummary[]>("/api/core/identity/me/tenants");
   const inTenant = user.activeTenantId !== null;
+  const navigation = useApi<NavigationItem[]>(inTenant ? "/api/core/navigation?appName=admin-web" : null);
+  const hasAi = (navigation.data ?? []).some((n) => n.moduleId === "ai.assistant");
 
   const sections: NavSection[] = [
     { items: [{ label: "Home", href: "/", icon: <Gauge /> }] },
@@ -77,6 +80,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
         ? [
             { label: "Documents", href: "/documents", icon: <FileText /> },
             { label: "Workflows", href: "/workflows", icon: <Workflow /> },
+            ...(hasAi ? [{ label: "AI assistant", href: "/ai", icon: <Bot /> }] : []),
           ]
         : [],
     },
@@ -146,6 +150,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
             <Route path="/workflows" element={<WorkflowsPage />} />
             <Route path="/workflows/:instanceId" element={<WorkflowPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/ai" element={<AssistantPage />} />
             <Route path="/modules" element={<ModulesPage />} />
             <Route path="/configuration" element={<ConfigurationPage />} />
             <Route path="/licenses" element={<LicensesPage />} />

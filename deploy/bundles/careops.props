@@ -1,9 +1,10 @@
 <Project>
   <!-- Bundle 'careops': product modules compiled into the core-api package. Platform modules are always included. -->
   <PropertyGroup>
-    <HealthOSBundleModules>careops.quality</HealthOSBundleModules>
+    <HealthOSBundleModules>careops.quality;ai.assistant</HealthOSBundleModules>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(MSBuildThisFileDirectory)../../modules/careops-quality/src/HealthOS.CareOps.Quality/HealthOS.CareOps.Quality.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../../modules/ai-assistant/src/HealthOS.Ai.Assistant/HealthOS.Ai.Assistant.csproj" />
   </ItemGroup>
 </Project>

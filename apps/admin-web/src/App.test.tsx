@@ -267,3 +267,49 @@ describe("Notifications", () => {
     expect(fetch.mock.calls.some((c) => String(c[0]) === "/api/core/notifications/n-1/read" && c[1]?.method === "POST")).toBe(true);
   });
 });
+
+describe("AI assistant", () => {
+  const citation = { number: 1, documentId: "d-1", documentVersion: 1, title: "Synthetic analyser SOP", excerpt: "The analyser must dry for five minutes.", available: true, superseded: false };
+  const base = {
+    "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+    "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+    "/api/core/navigation": () => ({ status: 200, body: [{ moduleId: "ai.assistant", moduleName: "AI knowledge assistant", kind: "ai", app: "admin-web", path: "/ai", readOnly: false }] }),
+    "/api/ai/assistant/usage": () => ({ status: 200, body: { monthStart: "2026-01-01T00:00:00Z", tokensUsed: 120, monthlyBudget: 200000, requests: { answered: 2 }, serviceConfigured: true } }),
+    "/api/ai/assistant/drafts/mine": () => ({ status: 200, body: [] }),
+  };
+
+  it("labels answers as drafts needing review, with numbered citations", async () => {
+    window.history.pushState({}, "", "/ai");
+    mockApi({
+      ...base,
+      "/api/ai/assistant/ask": () => ({
+        status: 200,
+        body: { mode: "draft", reason: null, sources: [citation], draft: {
+          id: "a-1", capability: "ai.knowledge-copilot", promptId: "knowledge.answer", promptVersion: "1", provider: "fake", modelId: "fake-deterministic-1",
+          question: "How long must the analyser dry?", output: "The analyser must dry for five minutes. [1]", refused: false, citations: [citation],
+          excludedSources: 0, status: "draft", createdAt: "2026-01-01T00:00:00Z", createdBy: "u-1", reviewedAt: null, reviewedBy: null, reviewNote: null } },
+      }),
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByRole("link", { name: "AI assistant" })).toBeInTheDocument();
+    fireEvent.change(await screen.findByLabelText("Question"), { target: { value: "How long must the analyser dry?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+
+    expect(await screen.findByText("Draft · needs human review")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Synthetic analyser SOP" }).getAttribute("href")).toBe("/documents/d-1");
+    await expectNoAxeViolations(container);
+  });
+
+  it("falls back to source passages when the AI service is unavailable", async () => {
+    window.history.pushState({}, "", "/ai");
+    mockApi({ ...base, "/api/ai/assistant/ask": () => ({ status: 200, body: { mode: "sources-only", reason: "AI_UNAVAILABLE", draft: null, sources: [citation] } }) });
+    renderApp();
+
+    fireEvent.change(await screen.findByLabelText("Question"), { target: { value: "analyser drying" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+
+    expect(await screen.findByText("The AI service is unavailable")).toBeInTheDocument();
+    expect(screen.getByText("The analyser must dry for five minutes.")).toBeInTheDocument();
+  });
+});

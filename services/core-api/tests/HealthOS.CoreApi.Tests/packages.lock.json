@@ -602,6 +602,18 @@
           "xunit.v3.runner.common": "[4.0.3]"
         }
       },
+      "healthos.ai.assistant": {
+        "type": "Project",
+        "dependencies": {
+          "HealthOS.Ai.Assistant.Contracts": "[1.0.0, )",
+          "HealthOS.Core.Documents.Contracts": "[1.0.0, )",
+          "HealthOS.Modules.Sdk": "[1.0.0, )",
+          "HealthOS.Platform.Data": "[1.0.0, )"
+        }
+      },
+      "healthos.ai.assistant.contracts": {
+        "type": "Project"
+      },
       "healthos.careops.quality": {
         "type": "Project",
         "dependencies": {
@@ -710,6 +722,7 @@
       "healthos.coreapi": {
         "type": "Project",
         "dependencies": {
+          "HealthOS.Ai.Assistant": "[1.0.0, )",
           "HealthOS.CareOps.Quality": "[1.0.0, )",
           "HealthOS.ClinicOS.Core": "[1.0.0, )",
           "HealthOS.Core.Audit": "[1.0.0, )",
