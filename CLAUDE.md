@@ -3,8 +3,10 @@
 The authoritative specification is `Ontogenesis_HealthOS_Modular_Claude_Code_Master.md`. If this file and the spec disagree, the spec wins until an ADR changes it.
 
 ## Current state
-- M0 approved (owner chose C#/.NET). **M1 in progress** — see `docs/milestones/m1-progress.md`.
-- ADR-0001 Accepted with amendments; ADRs 0002–0005 Proposed, followed by default.
+- M0–M3 complete. **M4 complete, awaiting owner approval** — see `docs/milestones/m4-report.md`. Next: M5 CareOps Quality.
+- ADR-0001 Accepted with amendments; ADRs 0002–0006 Proposed, followed by default.
+- Work on branch `dev`; fast-forward `main` only when CI is green. CI (GitHub Actions) is the test environment of record.
+- AI: only the deterministic fake provider exists; connecting a real model is an owner/legal decision (ADR-0005, `docs/ai/`).
 
 ## Machine quirks (owner's Windows dev box)
 - Smart App Control is ON: some freshly built DLLs/EXEs are blocked (0x800711C7). Don't "fix" by changing code; report it.
