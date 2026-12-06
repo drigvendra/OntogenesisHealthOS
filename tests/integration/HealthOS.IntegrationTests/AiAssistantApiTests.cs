@@ -302,7 +302,7 @@ public sealed class AiAssistantApiTests(PostgresFixture db) : IAsyncLifetime
     [Fact]
     public async Task Service_client_sends_a_signed_short_lived_context_and_snake_case_contract()
     {
-        const string key = "synthetic-signing-key-0123456789abcdef";
+        var key = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)); // generated per run; no key in source
         var handler = new CapturingHandler();
         var client = new AiServiceClient(new HttpClient(handler),
             Options.Create(new AiServiceOptions { ServiceUrl = "http://ai.example.invalid", ContextSigningKey = key }), TimeProvider.System);

@@ -15,9 +15,15 @@ export Authentication__Oidc__PublicOrigin="http://localhost:5173"
 export Ai__ServiceUrl="http://localhost:5090" Ai__ContextSigningKey="$HEALTHOS_AI_CONTEXT_SIGNING_KEY"
 
 # AI service (fake provider: deterministic, sends nothing anywhere). Optional: without uv, AI answers fall back to sources.
+rm -f .run/ai-service.pid
 if command -v uv >/dev/null 2>&1; then
-  (cd services/ai-service && uv sync --frozen >/dev/null && HEALTHOS_AI_CONTEXT_SIGNING_KEY="$HEALTHOS_AI_CONTEXT_SIGNING_KEY" \
-    nohup uv run --no-sync python -m uvicorn healthos_ai.main:app --port 5090 > ../../.run/ai-service.log 2>&1 & echo $! > ../../.run/ai-service.pid)
+  if uv sync --directory services/ai-service --frozen >/dev/null 2>&1; then
+    HEALTHOS_AI_CONTEXT_SIGNING_KEY="$HEALTHOS_AI_CONTEXT_SIGNING_KEY" \
+      nohup uv run --directory services/ai-service --no-sync python -m uvicorn healthos_ai.main:app --port 5090 > .run/ai-service.log 2>&1 &
+    echo $! > .run/ai-service.pid
+  else
+    echo "Could not install the AI service's Python packages; the assistant will show source passages only."
+  fi
 else
   echo "uv not found: the AI service is not started (the assistant will show source passages only)."
 fi
