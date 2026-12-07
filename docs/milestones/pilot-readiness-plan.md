@@ -1,0 +1,48 @@
+# Pilot readiness plan — dental clinic ("P1")
+
+**Status:** plan, awaiting owner approval · **Decision record:** ADR-0007 (Proposed) · **Date:** 2026-12-07
+
+## Goal
+A small dental clinic (1–3 dentists, one front desk) can run a full working day in HealthOS: book and remind patients, examine and chart, plan and estimate treatment, write prescriptions, bill with the right tax lines, print documents, attach X-rays, and bring in its existing patient list. The pilot runs in a hosted, backed-up environment under supervision.
+
+## Gate
+1. **Clinic day, end to end (automated + owner demo):** import patients → book → reminder queued → check-in → chart and note → treatment estimate accepted → treatment → prescription PDF → invoice with tax and discount → payment → receipt PDF → recall reminder. Synthetic data.
+2. **Restore drill:** a backup of the pilot environment is restored into a fresh environment and the restored data matches (row counts + audit chain verification).
+3. **Security baseline:** automated web vulnerability scan (OWASP ZAP baseline) with no high findings; TLS only; secrets outside the repository.
+4. **Owner sign-off** on the demo and on the legal checklist below. Real patient data stays off until that checklist is done and the owner authorizes it in writing.
+
+## Slices (each one: code + tests + CI green before the next)
+
+| # | Slice | What is built | Notes / limits |
+|---|---|---|---|
+| P1.1 | **Clinic profile & documents** | Clinic profile (name, address, logo, phone, tax ID, registration numbers per practitioner, footer text) in Configuration; server-side PDF generation for receipt, invoice, visit summary; documents stored immutably in `core.documents` with a fingerprint | PDF library must be permissively licensed (candidate: PdfSharp/MigraDoc, MIT). Decision recorded in an ADR |
+| P1.2 | **Prescriptions** | Practitioner writes a prescription in an encounter: drug name, strength, dose, frequency, duration, instructions (free text lines); signed like a note (fresh MFA); printable PDF with practitioner name and registration number; reprints marked "copy" | Written by the clinician only. No drug database, interaction checking or dose suggestions (not in scope; no AI) |
+| P1.3 | **Treatment estimates** | From the dental treatment plan: priced estimate with lines per procedure/tooth, validity date, patient acceptance recorded (staff-attested); accepted estimate turns into invoice lines; price list per clinic (procedure → price) in Configuration | Patient e-signature on tablet is out of scope for P1 |
+| P1.4 | **Billing for real clinics** | Tax lines (rate per line, tax ID on the invoice, tax summary), discounts (line or invoice, with reason and permission), credit notes for refunds (never edit an issued invoice), daily cash summary, CSV export for the accountant | Tax rates are configuration with **no built-in claim of correctness**; the clinic's accountant confirms them (healthcare-service tax treatment differs by country and service) |
+| P1.5 | **Reminders** | Appointment and recall reminders scheduled automatically (e.g. 24 h before; recall due date), respecting the patient's *communication* consent and opt-out; message templates per clinic; delivery log; `IMessageSender` interface with a **development outbox** (visible in the UI as "not sent — no provider configured") | A real SMS/WhatsApp provider needs the owner's choice, account and (in India) sender/template registration; adapter built only then |
+| P1.6 | **X-ray & image attachments** | Upload images (JPEG/PNG; DICOM files stored and downloadable, not rendered) to a patient, encounter or tooth; thumbnails and an image viewer on the dental chart; classified PHI | Malware scanning still a hook (M4 gap) — must be connected before real files (part of P1.8) |
+| P1.7 | **Getting data in & daily use** | CSV patient import with preview, duplicate check, error report and audit; week calendar view per practitioner with working hours and breaks; patient merge (two records → one, with full history kept and reversible audit); UI translation framework with Hindi as the first extra language | Import of other systems' formats only via CSV for P1 |
+| P1.8 | **Pilot environment** | One deployment recipe (Docker Compose on a single VM or a managed container service — owner choice) with TLS, managed PostgreSQL or nightly encrypted backups + point-in-time recovery, real SMTP, structured logs and uptime alerts, malware scanner (ClamAV) wired to `core.documents`, restore drill script, ZAP baseline scan in CI | Hosting account, region and domain are owner decisions; no real PHI until the legal checklist is done |
+| P1.9 | **Pilot pack** | Synthetic demo clinic seeding, clinic onboarding guide, front-desk and dentist quick guides, support runbook, feedback channel, privacy notice and consent text **templates** marked "to be reviewed by counsel" | Templates are drafts, not legal advice |
+
+Order: P1.1 → P1.2 → P1.3 → P1.4 → P1.5 → P1.6 → P1.7 → P1.8 → P1.9. P1.1–P1.7 need no owner decisions beyond the PDF library ADR; P1.8 needs the hosting decisions; the real reminder adapter needs the provider decision.
+
+## Decisions needed from the owner
+| Decision | Needed for | Recommendation |
+|---|---|---|
+| First pilot country | tax lines, reminder provider, language, legal checklist | India (Hindi as first extra language) |
+| SMS / WhatsApp provider | real reminders (P1.5 adapter) | Decide after a short comparison of cost, India DLT support and WhatsApp Business API availability; until then the outbox |
+| Hosting | P1.8 | Managed PostgreSQL + container hosting in an India region; single small VM acceptable for a supervised pilot |
+| Domain and sender email | P1.8 | A subdomain for the pilot; transactional email service |
+| Real data for the pilot | after the gate | Dry-run pilot on synthetic data first; real data only after the legal checklist and written authorization |
+
+## Legal and organisational checklist (owner, with qualified advice)
+- Data-protection obligations for the pilot country (in India: Digital Personal Data Protection Act 2023 and rules; health-record retention expectations) — controller/processor roles, consent wording, breach process.
+- Agreement with the pilot clinic (data processing, support, liability, exit/export of their data).
+- Hosting and messaging providers' data-processing terms and data location.
+- Professional/medical-council requirements for prescriptions and records in the pilot state/country.
+
+None of these are claimed as satisfied by the software.
+
+## Not in P1
+Hospital integration and FHIR (M8), online payments and patient portal, insurance claims, inventory, lab orders, AI note drafting, mobile apps, multi-clinic chains beyond what Core already supports.
