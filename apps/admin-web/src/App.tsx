@@ -25,8 +25,9 @@ import {
   DeviationPage, DeviationsPage, QualityDocumentPage, QualityDocumentsPage, QualityOverviewPage, TrainingPage,
 } from "./pages/Quality";
 import {
-  AppointmentsPage, BillingPage, ClinicHomePage, EncounterPage, FollowUpsPage, InvoicePage, PatientPage, PatientsPage, PractitionersPage, ReceiptPage,
+  AppointmentsPage, ClinicHomePage, EncounterPage, FollowUpsPage, PatientPage, PatientsPage, PractitionersPage, ReceiptPage,
 } from "./pages/Clinic";
+import { BillingPage, InvoicePage } from "./pages/Billing";
 import { BrandingPage } from "./pages/Branding";
 import { EstimatePage, EstimatesPage, PriceListPage } from "./pages/Estimates";
 import { DentalChartPage, DentalHomePage, VisionHomePage, VisionRecordPage } from "./pages/Specialty";

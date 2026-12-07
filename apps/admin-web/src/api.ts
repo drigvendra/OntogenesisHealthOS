@@ -91,7 +91,7 @@ export interface QualitySummary {
 // ClinicOS (synthetic data only)
 export interface ClinicCapabilities {
   readPatients: boolean; register: boolean; manageConsent: boolean; managePractitioners: boolean; manageAppointments: boolean;
-  writeNotes: boolean; signNotes: boolean; manageFollowUps: boolean; manageBilling: boolean; reports: boolean; prescribe: boolean;
+  writeNotes: boolean; signNotes: boolean; manageFollowUps: boolean; manageBilling: boolean; reports: boolean; prescribe: boolean; discount: boolean;
 }
 export interface PatientSummary { id: string; mrn: string; givenName: string; familyName: string; dateOfBirth: string; sex: string }
 export interface DuplicateCandidate { id: string; mrn: string; givenName: string; familyName: string; dateOfBirth: string; reasons: string[] }
@@ -122,9 +122,17 @@ export interface Encounter {
   startedAt: string; status: "open" | "closed"; closedAt: string | null; notes: ClinicalNote[]; followUps: FollowUp[];
   prescriptions: import("./pages/Prescriptions").Prescription[]; allergies: import("./pages/Prescriptions").Allergy[];
 }
-export interface InvoiceLine { id: string; description: string; quantity: number; unitPriceMinor: number; amountMinor: number }
+export interface InvoiceLine {
+  id: string; description: string; quantity: number; unitPriceMinor: number; amountMinor: number; discountMinor: number; discountReason: string | null;
+  taxRateBp: number; taxMinor: number; sacCode: string | null; taxableMinor: number; totalMinor: number; creditedTaxableMinor: number;
+}
+export interface CreditNote { id: string; number: string; reason: string; taxableMinor: number; taxMinor: number; totalMinor: number; refundMinor: number; refundMethod: string | null; createdAt: string; createdByName: string | null }
 export interface Payment { id: string; receiptNumber: string; amountMinor: number; method: string; reference: string | null; receivedAt: string; receivedByName: string | null }
-export interface Invoice extends InvoiceSummary { encounterId: string | null; issuedAt: string | null; voidedAt: string | null; voidReason: string | null; lines: InvoiceLine[]; payments: Payment[] }
+export interface Invoice extends InvoiceSummary {
+  encounterId: string | null; issuedAt: string | null; voidedAt: string | null; voidReason: string | null; lines: InvoiceLine[]; payments: Payment[];
+  taxMode: "none" | "gst"; interState: boolean; grossMinor: number; discountMinor: number; taxableMinor: number; taxMinor: number; creditedMinor: number; refundedMinor: number;
+  creditNotes: CreditNote[] | null;
+}
 export interface Receipt {
   paymentId: string; receiptNumber: string; invoiceNumber: string; patientName: string; mrn: string; currency: string; amountMinor: number; method: string; reference: string | null;
   receivedAt: string; receivedByName: string | null; invoiceTotalMinor: number; balanceAfterMinor: number; lines: InvoiceLine[];

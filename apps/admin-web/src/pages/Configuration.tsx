@@ -68,7 +68,7 @@ function ChangeSettings() {
   const drafts = useApi<Draft[]>(`${BASE}/drafts`);
   const snapshots = useApi<Snapshot[]>(`${BASE}/snapshots`);
   const s = useSubmit([`${BASE}/drafts`, `${BASE}/snapshots`, `${BASE}/effective`], "Configuration updated");
-  const [form, setForm] = useState({ key: "", scope: "Organization", scopeKey: "", value: "", summary: "" });
+  const [form, setForm] = useState({ key: "", scope: "Organization", scopeKey: "*", value: "", summary: "" });
 
   const tenantScopes = ["Organization", "Site", "Role", "User"];
   const def = definitions.data?.find((d) => d.key === (form.key || definitions.data?.[0]?.key));
@@ -87,7 +87,8 @@ function ChangeSettings() {
         <SelectField label="Level" value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })}>
           {tenantScopes.filter((x) => def?.allowedScopes.includes(x) ?? true).map((x) => <option key={x}>{x}</option>)}
         </SelectField>
-        <TextField label="Applies to (organization / site / role code / user id)" value={form.scopeKey} onChange={(e) => setForm({ ...form, scopeKey: e.target.value })} required />
+        <TextField label="Applies to (organization / site / role code / user id)" value={form.scopeKey} onChange={(e) => setForm({ ...form, scopeKey: e.target.value })} required
+            hint={form.scope === "Organization" ? "* = the whole organization" : undefined} />
         <TextField label={`Value${def?.unit ? ` (${def.unit})` : ""}`} value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })}
           hint={def ? `${def.description}${def.options?.length ? ` Options: ${def.options.join(", ")}` : ""}` : undefined} required />
         <TextField label="Reason for change" value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} required />

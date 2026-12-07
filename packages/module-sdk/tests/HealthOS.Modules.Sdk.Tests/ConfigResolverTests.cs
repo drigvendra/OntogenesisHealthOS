@@ -49,6 +49,16 @@ public class ConfigResolverTests
     }
 
     [Fact]
+    public void Whole_organization_entries_apply_even_when_the_request_names_no_organization()
+    {
+        var wholeOrg = E(ConfigScope.Organization, ConfigContext.WholeOrganization, 12);
+        Assert.Equal(12, ConfigResolver.Resolve(ReviewMonths, [wholeOrg], Ctx with { OrganizationId = null }).Value.GetInt32());
+        Assert.Equal(12, ConfigResolver.Resolve(ReviewMonths, [wholeOrg], Ctx).Value.GetInt32());
+        // An entry for a named organization still applies only to that organization.
+        Assert.Equal(24, ConfigResolver.Resolve(ReviewMonths, [E(ConfigScope.Organization, "org-2", 6)], Ctx).Value.GetInt32());
+    }
+
+    [Fact]
     public void Each_more_specific_level_overrides_the_previous_one()
     {
         var entries = new List<SettingEntry>();

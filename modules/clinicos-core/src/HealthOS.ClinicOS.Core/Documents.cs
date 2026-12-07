@@ -39,20 +39,110 @@ public sealed class ClinicDocuments(
         }
 
         var (b, tz) = await BrandAsync(ct).ConfigureAwait(false);
-        var blocks = new List<PrintBlock>
+        var gst = inv.TaxMode == "gst";
+        var facts = new List<(string, string)> { ("Invoice no.", inv.Number), ("Date", inv.IssuedAt is { } d ? PdfRenderer.Local(d, tz) : "—"), ("Patient", inv.PatientName), ("Patient ID", inv.Mrn) };
+        if (gst)
         {
-            new FactsBlock([("Invoice no.", inv.Number), ("Date", inv.IssuedAt is { } d ? PdfRenderer.Local(d, tz) : "—"), ("Patient", inv.PatientName), ("Patient ID", inv.Mrn)]),
-            Lines(inv.Lines, inv.Currency, [("Total", Money.Format(inv.TotalMinor, inv.Currency), true), ("Paid", Money.Format(inv.PaidMinor, inv.Currency), false),
-                ("Balance due", Money.Format(inv.Status == "issued" ? inv.BalanceMinor : 0, inv.Currency), true)]),
-        };
+            facts.Add(("Place of supply", inv.InterState ? "Other state (IGST)" : $"{BrandState(b)} (CGST + SGST)"));
+        }
+
+        var blocks = new List<PrintBlock> { new FactsBlock(facts) };
         if (inv.Status == "void")
         {
             blocks.Insert(0, new ParagraphBlock($"VOID — {inv.VoidReason}"));
         }
 
-        return await IssueAsync("invoice", invoiceId, inv.PatientId, $"{inv.Number}.pdf", new PrintDocument("Invoice", inv.Number, b, blocks, await PaperAsync(ct).ConfigureAwait(false), null, tz), ct)
-            .ConfigureAwait(false);
+        // Only the invoice's own, fixed figures are printed (payments and credit notes have their own documents),
+        // so a later copy always matches the original.
+        var hasDiscount = inv.DiscountMinor > 0;
+        var columns = new List<TableColumn> { new("Description", 4.5) };
+        if (gst) { columns.Add(new TableColumn("SAC", 1.1)); }
+        columns.AddRange([new TableColumn("Qty", 0.8, Align.Right), new TableColumn("Rate", 1.6, Align.Right)]);
+        if (hasDiscount) { columns.Add(new TableColumn("Discount", 1.5, Align.Right)); }
+        if (gst) { columns.AddRange([new TableColumn("Taxable", 1.7, Align.Right), new TableColumn("GST", 1.6, Align.Right)]); }
+        columns.Add(new TableColumn("Amount", 1.8, Align.Right));
+        var rows = inv.Lines.Select(l =>
+        {
+            var cells = new List<string> { l.DiscountReason is null ? l.Description : $"{l.Description}\nDiscount: {l.DiscountReason}" };
+            if (gst) { cells.Add(l.SacCode ?? ""); }
+            cells.AddRange([l.Quantity.ToString(CultureInfo.InvariantCulture), Money.Format(l.UnitPriceMinor, inv.Currency)]);
+            if (hasDiscount) { cells.Add(l.DiscountMinor > 0 ? "-" + Money.Format(l.DiscountMinor, inv.Currency) : ""); }
+            if (gst) { cells.AddRange([Money.Format(l.TaxableMinor, inv.Currency), $"{l.TaxRateBp / 100m:0.##}% · {Money.Format(l.TaxMinor, inv.Currency)}"]); }
+            cells.Add(Money.Format(l.TotalMinor, inv.Currency));
+            return (IReadOnlyList<string>)cells;
+        }).ToList();
+        var totals = new List<(string, string, bool)>();
+        if (hasDiscount || gst)
+        {
+            totals.Add(("Gross amount", Money.Format(inv.GrossMinor, inv.Currency), false));
+        }
+
+        if (hasDiscount) { totals.Add(("Discounts", "-" + Money.Format(inv.DiscountMinor, inv.Currency), false)); }
+        if (gst)
+        {
+            totals.Add(("Taxable value", Money.Format(inv.TaxableMinor, inv.Currency), false));
+            if (inv.InterState)
+            {
+                totals.Add(("IGST", Money.Format(inv.TaxMinor, inv.Currency), false));
+            }
+            else
+            {
+                totals.Add(("CGST", Money.Format(inv.TaxMinor / 2, inv.Currency), false));
+                totals.Add(("SGST", Money.Format(inv.TaxMinor - (inv.TaxMinor / 2), inv.Currency), false));
+            }
+        }
+
+        totals.Add(("Total", Money.Format(inv.TotalMinor, inv.Currency), true));
+        blocks.Add(new TableBlock(columns, rows, totals));
+        return await IssueAsync("invoice", invoiceId, inv.PatientId, $"{inv.Number}.pdf",
+            new PrintDocument(gst ? "Tax invoice" : "Invoice", inv.Number, b, blocks, await PaperAsync(ct).ConfigureAwait(false), null, tz), ct).ConfigureAwait(false);
     }
+
+    public async Task<ClinicResult<GeneratedPdf>> CreditNoteAsync(Guid invoiceId, Guid noteId, CancellationToken ct)
+    {
+        if (await billing.GetAsync(invoiceId, ct).ConfigureAwait(false) is not { } inv || inv.CreditNotes?.FirstOrDefault(n => n.Id == noteId) is not { } note)
+        {
+            return ClinicResult<GeneratedPdf>.NotFound("Credit note");
+        }
+
+        var lines = await (from cl in db.CreditNoteLines.AsNoTracking()
+                           join il in db.InvoiceLines on cl.InvoiceLineId equals il.Id
+                           where cl.CreditNoteId == noteId
+                           orderby il.Position
+                           select new { il.Description, il.SacCode, il.TaxRateBp, cl.TaxableMinor, cl.TaxMinor }).ToListAsync(ct).ConfigureAwait(false);
+        var (b, tz) = await BrandAsync(ct).ConfigureAwait(false);
+        var gst = inv.TaxMode == "gst";
+        var columns = gst
+            ? new List<TableColumn> { new("Description", 5), new("SAC", 1.2), new("Taxable", 2, Align.Right), new("GST", 2, Align.Right), new("Amount", 2, Align.Right) }
+            : [new("Description", 7), new("Amount", 2, Align.Right)];
+        var rows = lines.Select(l => (IReadOnlyList<string>)(gst
+            ? [l.Description, l.SacCode ?? "", Money.Format(l.TaxableMinor, inv.Currency), $"{l.TaxRateBp / 100m:0.##}% · {Money.Format(l.TaxMinor, inv.Currency)}", Money.Format(l.TaxableMinor + l.TaxMinor, inv.Currency)]
+            : [l.Description, Money.Format(l.TaxableMinor, inv.Currency)])).ToList();
+        var totals = new List<(string, string, bool)>();
+        if (gst)
+        {
+            totals.Add(("Taxable value", Money.Format(note.TaxableMinor, inv.Currency), false));
+            totals.Add(inv.InterState ? ("IGST", Money.Format(note.TaxMinor, inv.Currency), false) : ("CGST + SGST", Money.Format(note.TaxMinor, inv.Currency), false));
+        }
+
+        totals.Add(("Total credited", Money.Format(note.TotalMinor, inv.Currency), true));
+        if (note.RefundMinor > 0)
+        {
+            totals.Add(($"Refunded ({note.RefundMethod})", Money.Format(note.RefundMinor, inv.Currency), false));
+        }
+
+        var blocks = new List<PrintBlock>
+        {
+            new FactsBlock([("Credit note no.", note.Number), ("Date", PdfRenderer.Local(note.CreatedAt, tz)), ("Patient", inv.PatientName), ("Patient ID", inv.Mrn),
+                ("Original invoice", inv.Number), ("Issued by", note.CreatedByName ?? "—")]),
+            new ParagraphBlock("Reason: " + note.Reason),
+            new TableBlock(columns, rows, totals),
+        };
+        return await IssueAsync("credit-note", note.Id, inv.PatientId, $"{note.Number}.pdf",
+            new PrintDocument("Credit note", note.Number, b, blocks, await PaperAsync(ct).ConfigureAwait(false), null, tz), ct).ConfigureAwait(false);
+    }
+
+    private static string BrandState(PrintBrand b) => b.AddressLines.LastOrDefault() ?? "Clinic's state";
 
     public async Task<ClinicResult<GeneratedPdf>> ReceiptAsync(Guid invoiceId, Guid paymentId, CancellationToken ct)
     {

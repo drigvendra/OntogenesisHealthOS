@@ -74,14 +74,23 @@ public sealed record EncounterDto(
     DateTimeOffset StartedAt, string Status, DateTimeOffset? ClosedAt, IReadOnlyList<NoteDto> Notes, IReadOnlyList<FollowUpDto> FollowUps,
     IReadOnlyList<PrescriptionDto> Prescriptions, IReadOnlyList<AllergyDto> Allergies);
 
-public sealed record InvoiceLineDto(Guid Id, string Description, int Quantity, long UnitPriceMinor, long AmountMinor);
+/// <summary>An invoice line: gross amount, discount, taxable value, tax at the line's rate (basis points: 1800 = 18%).</summary>
+public sealed record InvoiceLineDto(
+    Guid Id, string Description, int Quantity, long UnitPriceMinor, long AmountMinor, long DiscountMinor = 0, string? DiscountReason = null,
+    int TaxRateBp = 0, long TaxMinor = 0, string? SacCode = null, long TaxableMinor = 0, long TotalMinor = 0, long CreditedTaxableMinor = 0);
+
+public sealed record CreditNoteDto(
+    Guid Id, string Number, string Reason, long TaxableMinor, long TaxMinor, long TotalMinor, long RefundMinor, string? RefundMethod,
+    DateTimeOffset CreatedAt, string? CreatedByName);
 
 public sealed record PaymentDto(Guid Id, string ReceiptNumber, long AmountMinor, string Method, string? Reference, DateTimeOffset ReceivedAt, string? ReceivedByName);
 
 public sealed record InvoiceDto(
     Guid Id, string Number, Guid PatientId, string PatientName, string Mrn, Guid? EncounterId, string Currency, string Status,
     long TotalMinor, long PaidMinor, long BalanceMinor, DateTimeOffset CreatedAt, DateTimeOffset? IssuedAt, DateTimeOffset? VoidedAt, string? VoidReason,
-    IReadOnlyList<InvoiceLineDto> Lines, IReadOnlyList<PaymentDto> Payments);
+    IReadOnlyList<InvoiceLineDto> Lines, IReadOnlyList<PaymentDto> Payments,
+    string TaxMode = "none", bool InterState = false, long GrossMinor = 0, long DiscountMinor = 0, long TaxableMinor = 0, long TaxMinor = 0,
+    long CreditedMinor = 0, long RefundedMinor = 0, IReadOnlyList<CreditNoteDto>? CreditNotes = null);
 
 public sealed record ReceiptDto(
     Guid PaymentId, string ReceiptNumber, string InvoiceNumber, string PatientName, string Mrn, string Currency, long AmountMinor, string Method, string? Reference,
@@ -94,7 +103,7 @@ public sealed record ClinicSummaryDto(
 /// <summary>What the signed-in member may do in ClinicOS (the UI offers only these; each endpoint still checks).</summary>
 public sealed record ClinicCapabilities(
     bool ReadPatients, bool Register, bool ManageConsent, bool ManagePractitioners, bool ManageAppointments, bool WriteNotes, bool SignNotes,
-    bool ManageFollowUps, bool ManageBilling, bool Reports, bool Prescribe);
+    bool ManageFollowUps, bool ManageBilling, bool Reports, bool Prescribe, bool Discount);
 
 public sealed record PatientRef(Guid Id, string Mrn, string DisplayName, DateOnly DateOfBirth, string Sex);
 
@@ -119,9 +128,15 @@ public interface IClinicRecords
 }
 
 /// <summary>Clinic-level preferences the UI needs (from configuration).</summary>
-public sealed record ClinicPreferences(string Currency, string PaperSize, int EstimateValidDays, int AppointmentMinutes);
+public sealed record ClinicPreferences(string Currency, string PaperSize, int EstimateValidDays, int AppointmentMinutes, string TaxMode = "none");
 
-public sealed record PriceItemDto(Guid Id, string Code, string Name, string? Category, long PriceMinor, bool Active);
+/// <summary>A day's takings by payment method (in the clinic's time zone).</summary>
+public sealed record CashDaySummary(DateOnly Day, string TimeZone, string Currency, IReadOnlyList<CashMethodTotal> Methods, long ReceivedMinor, long RefundedMinor,
+    long NetMinor, int Receipts, int CreditNotes);
+
+public sealed record CashMethodTotal(string Method, long ReceivedMinor, long RefundedMinor, int Count);
+
+public sealed record PriceItemDto(Guid Id, string Code, string Name, string? Category, long PriceMinor, bool Active, int TaxRateBp = 0, string? SacCode = null);
 
 public sealed record EstimateLineDto(Guid Id, Guid? PriceItemId, string Description, int? Tooth, int Quantity, long UnitPriceMinor, long AmountMinor);
 

@@ -94,13 +94,16 @@ public sealed record ConfigContext
     public string? UserId { get; init; }
     public required DateTimeOffset Now { get; init; }
 
+    /// <summary>Organization scope key meaning "the whole organization (tenant)", whatever organization a request belongs to.</summary>
+    public const string WholeOrganization = "*";
+
     public bool Matches(SettingEntry e) => e.Scope switch
     {
         ConfigScope.Global => true,
         ConfigScope.Country => Eq(Country, e.ScopeKey),
         ConfigScope.Industry => Eq(Industry, e.ScopeKey),
         ConfigScope.Specialty => Eq(Specialty, e.ScopeKey),
-        ConfigScope.Organization => Eq(OrganizationId, e.ScopeKey),
+        ConfigScope.Organization => e.ScopeKey == WholeOrganization || Eq(OrganizationId, e.ScopeKey),
         ConfigScope.Site => Eq(SiteId, e.ScopeKey),
         ConfigScope.Role => Roles.Contains(e.ScopeKey, StringComparer.OrdinalIgnoreCase),
         ConfigScope.User => Eq(UserId, e.ScopeKey),

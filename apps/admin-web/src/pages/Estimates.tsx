@@ -6,7 +6,7 @@ import { ApiError, download, post, put } from "../api";
 import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
 import { money, toMinor } from "./Clinic";
 
-export interface PriceItem { id: string; code: string; name: string; category: string | null; priceMinor: number; active: boolean }
+export interface PriceItem { id: string; code: string; name: string; category: string | null; priceMinor: number; active: boolean; taxRateBp: number; sacCode: string | null }
 interface EstimateLine { id: string; priceItemId: string | null; description: string; tooth: number | null; quantity: number; unitPriceMinor: number; amountMinor: number }
 export interface Estimate {
   id: string; number: string; patientId: string; patientName: string; mrn: string; encounterId: string | null; currency: string; status: "draft" | "issued" | "accepted" | "declined";
@@ -36,12 +36,14 @@ function BackLink({ to, label }: { to: string; label: string }) {
 
 // ---------- price list ----------
 
-export const usePreferences = () => useApi<{ currency: string; paperSize: string; estimateValidDays: number; appointmentMinutes: number }>(`${API}/preferences`).data;
+export const usePreferences = () => useApi<{ currency: string; paperSize: string; estimateValidDays: number; appointmentMinutes: number; taxMode: "none" | "gst" }>(`${API}/preferences`).data;
 
 export function PriceListPage() {
   const list = useApi<PriceItem[]>(`${PRICES}?all=true`);
   const [q, setQ] = useState("");
-  const currency = usePreferences()?.currency ?? "INR";
+  const prefs = usePreferences();
+  const currency = prefs?.currency ?? "INR";
+  const gst = prefs?.taxMode === "gst";
   const rows = (list.data ?? []).filter((p) => !q || `${p.code} ${p.name} ${p.category ?? ""}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <div className="space-y-6">
@@ -58,11 +60,12 @@ export function PriceListPage() {
                 { header: "Code", cell: (p) => <code className="text-xs">{p.code}</code> },
                 { header: "Treatment", cell: (p) => <span className={p.active ? "" : "text-text-muted line-through"}>{p.name}</span> },
                 { header: "Category", cell: (p) => p.category ?? "—" },
+                ...(gst ? [{ header: "GST", cell: (p: PriceItem) => `${p.taxRateBp / 100}%${p.sacCode ? ` · SAC ${p.sacCode}` : ""}` }] : []),
                 { header: "Price", cell: (p) => <PriceCell item={p} currency={currency} /> },
               ]} />
           ) : null}
         </Card>
-        <AddPriceItem />
+        <AddPriceItem gst={gst} />
       </div>
     </div>
   );
@@ -95,18 +98,26 @@ function PriceCell({ item, currency }: { item: PriceItem; currency: string }) {
   );
 }
 
-function AddPriceItem() {
-  const [f, setF] = useState({ code: "", name: "", category: "", price: "" });
+function AddPriceItem({ gst }: { gst: boolean }) {
+  const [f, setF] = useState({ code: "", name: "", category: "", price: "", taxRate: "", sac: "" });
   const s = useSubmit([`${PRICES}?all=true`, PRICES], "Treatment added");
   const minor = toMinor(f.price);
   return (
     <Card title="Add a treatment" icon={<Plus />}>
-      <form className="space-y-3" onSubmit={(e) => void s.run(e, () => post(PRICES, { code: f.code, name: f.name, category: f.category || null, priceMinor: minor }))
-        .then((ok) => ok && setF({ code: "", name: "", category: f.category, price: "" }))}>
+      <form className="space-y-3" onSubmit={(e) => void s.run(e, () => post(PRICES, {
+        code: f.code, name: f.name, category: f.category || null, priceMinor: minor,
+        taxRateBp: f.taxRate ? Math.round(Number(f.taxRate) * 100) : 0, sacCode: f.sac || null,
+      })).then((ok) => ok && setF({ code: "", name: "", category: f.category, price: "", taxRate: f.taxRate, sac: f.sac }))}>
         <TextField label="Code" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} required maxLength={30} hint="e.g. REST-COMP" />
         <TextField label="Treatment" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required maxLength={200} />
         <TextField label="Category (optional)" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} maxLength={60} hint="e.g. Restorative, Endodontics" />
         <TextField label="Price" inputMode="decimal" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} required placeholder="0.00" />
+        {gst ? (
+          <div className="grid grid-cols-2 gap-2">
+            <TextField label="GST %" inputMode="decimal" value={f.taxRate} onChange={(e) => setF({ ...f, taxRate: e.target.value })} placeholder="0" hint="Confirm with your accountant" />
+            <TextField label="SAC code" inputMode="numeric" value={f.sac} onChange={(e) => setF({ ...f, sac: e.target.value })} maxLength={8} />
+          </div>
+        ) : null}
         <SubmitError error={s.error} />
         <Button type="submit" icon={<Plus />} disabled={s.busy || minor === null}>Add</Button>
       </form>

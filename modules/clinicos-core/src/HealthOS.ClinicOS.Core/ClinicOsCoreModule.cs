@@ -48,7 +48,8 @@ public sealed class ClinicOsCoreModule : HealthOsModule
                     await Has(PatientService.ReadPermission), await Has(PatientService.RegisterPermission), await Has(PatientService.ConsentPermission),
                     await Has(SchedulingService.PractitionersPermission), await Has(SchedulingService.AppointmentsPermission),
                     await Has(ClinicalService.WritePermission), await Has(ClinicalService.SignPermission), await Has(ClinicalService.FollowUpPermission),
-                    await Has(BillingService.Permission), await Has(ClinicReports.Permission), await Has(PrescriptionService.WritePermission)));
+                    await Has(BillingService.Permission), await Has(ClinicReports.Permission), await Has(PrescriptionService.WritePermission),
+                    await Has(BillingService.DiscountPermission)));
             })
             .RequireAuthenticatedUser("Tells the signed-in member which ClinicOS actions they may take; every action is still checked on its own endpoint.");
 
@@ -56,7 +57,8 @@ public sealed class ClinicOsCoreModule : HealthOsModule
             {
                 async Task<System.Text.Json.JsonElement> Get(string key) => (await settings.GetAsync(key, null, ct)).Value;
                 return TypedResults.Ok(new ClinicPreferences((await Get(BillingService.CurrencySetting)).GetString() ?? "INR", (await Get(ClinicDocuments.PaperSetting)).GetString() ?? "A4",
-                    (int)(await Get(EstimateService.ValiditySetting)).GetInt64(), (int)(await Get(SchedulingService.DefaultMinutesSetting)).GetInt64()));
+                    (int)(await Get(EstimateService.ValiditySetting)).GetInt64(), (int)(await Get(SchedulingService.DefaultMinutesSetting)).GetInt64(),
+                    (await Get(BillingService.TaxModeSetting)).GetString() ?? "none"));
             })
             .RequirePermission(PatientService.ReadPermission);
 
@@ -171,15 +173,27 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         g.MapGet("/invoices", async (string? status, Guid? patientId, BillingService b, CancellationToken ct) => TypedResults.Ok(await b.ListAsync(status, patientId, ct)))
             .RequirePermission(BillingService.Permission);
 
-        g.MapPost("/invoices", async (CreateInvoiceRequest req, BillingService b, CancellationToken ct) =>
-                ToResult(await b.CreateAsync(req, ct), i => $"/api/clinicos/invoices/{i.Id}"))
+        g.MapPost("/invoices", async (CreateInvoiceRequest req, ClaimsPrincipal user, BillingService b, CancellationToken ct) =>
+                ToResult(await b.CreateAsync(req, user, ct), i => $"/api/clinicos/invoices/{i.Id}"))
             .RequirePermission(BillingService.Permission);
 
         g.MapGet("/invoices/{id:guid}", async (Guid id, BillingService b, CancellationToken ct) =>
                 await b.GetAsync(id, ct) is { } i ? Results.Ok(i) : Results.NotFound())
             .RequirePermission(BillingService.Permission);
 
-        g.MapPost("/invoices/{id:guid}/lines", async (Guid id, InvoiceLineRequest req, BillingService b, CancellationToken ct) => ToResult(await b.AddLineAsync(id, req, ct)))
+        g.MapPost("/invoices/{id:guid}/lines", async (Guid id, InvoiceLineRequest req, ClaimsPrincipal user, BillingService b, CancellationToken ct) => ToResult(await b.AddLineAsync(id, req, user, ct)))
+            .RequirePermission(BillingService.Permission);
+
+        g.MapDelete("/invoices/{id:guid}/lines/{lineId:guid}", async (Guid id, Guid lineId, BillingService b, CancellationToken ct) => ToResult(await b.RemoveLineAsync(id, lineId, ct)))
+            .RequirePermission(BillingService.Permission);
+
+        g.MapPut("/invoices/{id:guid}/options", async (Guid id, InvoiceOptionsRequest req, BillingService b, CancellationToken ct) => ToResult(await b.SetOptionsAsync(id, req, ct)))
+            .RequirePermission(BillingService.Permission);
+
+        g.MapPost("/invoices/{id:guid}/credit-notes", async (Guid id, CreditNoteRequest req, BillingService b, CancellationToken ct) => ToResult(await b.CreditAsync(id, req, ct)))
+            .RequirePermission(BillingService.Permission);
+
+        g.MapGet("/invoices/{id:guid}/credit-notes/{noteId:guid}/pdf", async (Guid id, Guid noteId, ClinicDocuments docs, CancellationToken ct) => Pdf(await docs.CreditNoteAsync(id, noteId, ct)))
             .RequirePermission(BillingService.Permission);
 
         g.MapPost("/invoices/{id:guid}/issue", async (Guid id, BillingService b, CancellationToken ct) => ToResult(await b.IssueAsync(id, ct)))
@@ -283,6 +297,15 @@ public sealed class ClinicOsCoreModule : HealthOsModule
             .RequirePermission(PatientService.ReadPermission);
 
         // Reports
+        g.MapGet("/reports/cash", async (DateOnly? day, ClinicReports reports, CancellationToken ct) => TypedResults.Ok(await reports.CashDayAsync(day, ct)))
+            .RequirePermission(BillingService.Permission);
+
+        g.MapGet("/reports/accounts.csv", async (DateOnly? from, DateOnly? to, ClinicReports reports, CancellationToken ct) =>
+                await reports.AccountsCsvAsync(from, to, ct) is { } csv
+                    ? Results.File(System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv)).ToArray(), "text/csv; charset=utf-8", "accounts.csv")
+                    : Results.ValidationProblem(new Dictionary<string, string[]> { ["period"] = ["Choose a period of at most one year."] }))
+            .RequirePermission(ClinicReports.Permission);
+
         g.MapGet("/reports/summary", async (DateOnly? from, DateOnly? to, ClinicReports reports, CancellationToken ct) => ToResult(await reports.SummaryAsync(from, to, ct)))
             .RequirePermission(ClinicReports.Permission);
     }

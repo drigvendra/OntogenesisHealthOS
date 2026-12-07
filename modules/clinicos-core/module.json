@@ -25,11 +25,13 @@
     { "code": "clinicos.notes.sign", "description": "Sign clinical notes and prescriptions (electronic signature)", "requiresESignature": true, "requiresMfa": true },
     { "code": "clinicos.prescriptions.write", "description": "Write prescriptions and manage prescription templates (signing needs clinicos.notes.sign)" },
     { "code": "clinicos.followups.manage", "description": "Create and complete follow-up tasks" },
-    { "code": "clinicos.billing.manage", "description": "Create invoices, record payments and issue receipts" },
+    { "code": "clinicos.billing.manage", "description": "Create invoices, record payments, issue receipts and credit notes" },
+    { "code": "clinicos.billing.discount", "description": "Give discounts on invoice lines (a reason is always recorded)" },
     { "code": "clinicos.reports.read", "description": "View clinic activity and billing reports" }
   ],
   "settings": [
     { "key": "clinicos.billing.currency", "type": "Enum", "description": "Currency used for invoices and receipts.", "default": "INR", "options": ["INR", "EUR"], "allowedScopes": ["Global", "Country", "Organization"] },
+    { "key": "clinicos.billing.taxMode", "type": "Enum", "description": "none: plain invoices without tax; gst: tax invoices with GST per line (rates and SAC codes from the price list; confirm them with your accountant).", "default": "none", "options": ["none", "gst"], "allowedScopes": ["Global", "Country", "Organization"] },
     { "key": "clinicos.documents.paperSize", "type": "Enum", "description": "Paper size of printed invoices, receipts and visit summaries.", "default": "A4", "options": ["A4", "A5"], "allowedScopes": ["Global", "Country", "Organization", "Site"] },
     { "key": "clinicos.estimates.validDays", "type": "Integer", "description": "How long a treatment estimate stays valid.", "default": 30, "min": 1, "max": 365, "unit": "days", "allowedScopes": ["Global", "Country", "Organization", "Site"] },
     { "key": "clinicos.appointments.defaultMinutes", "type": "Integer", "description": "Default appointment length.", "default": 15, "min": 5, "max": 240, "unit": "minutes", "allowedScopes": ["Global", "Industry", "Organization", "Site"] }

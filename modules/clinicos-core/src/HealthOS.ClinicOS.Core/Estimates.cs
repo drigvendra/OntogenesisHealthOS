@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HealthOS.ClinicOS.Core;
 
-public sealed record PriceItemRequest(string Code, string Name, string? Category, long PriceMinor, bool? Active);
+public sealed record PriceItemRequest(string Code, string Name, string? Category, long PriceMinor, bool? Active, int? TaxRateBp = null, string? SacCode = null);
 
 public sealed record EstimateLineRequest(Guid? PriceItemId, string? Description, int? Tooth, int Quantity, long? UnitPriceMinor);
 
@@ -31,15 +31,16 @@ public sealed class EstimateService(ClinicDbContext db, ClinicNames names, ISett
 
     public async Task<IReadOnlyList<PriceItemDto>> PriceListAsync(bool includeInactive, CancellationToken ct) =>
         await db.PriceItems.AsNoTracking().Where(p => includeInactive || p.Active).OrderBy(p => p.Category).ThenBy(p => p.Name)
-            .Select(p => new PriceItemDto(p.Id, p.Code, p.Name, p.Category, p.PriceMinor, p.Active)).ToListAsync(ct).ConfigureAwait(false);
+            .Select(p => new PriceItemDto(p.Id, p.Code, p.Name, p.Category, p.PriceMinor, p.Active, p.TaxRateBp, p.SacCode)).ToListAsync(ct).ConfigureAwait(false);
 
     public async Task<ClinicResult<PriceItemDto>> SavePriceItemAsync(Guid? id, PriceItemRequest req, CancellationToken ct)
     {
         var code = (req.Code ?? "").Trim().ToUpperInvariant();
         if (!System.Text.RegularExpressions.Regex.IsMatch(code, "^[A-Z0-9][A-Z0-9._-]{0,29}$") || string.IsNullOrWhiteSpace(req.Name) || req.Name.Length > 200
-            || req.Category?.Length > 60 || req.PriceMinor is < 0 or > 100_000_000_000)
+            || req.Category?.Length > 60 || req.PriceMinor is < 0 or > 100_000_000_000 || req.TaxRateBp is < 0 or > 5000
+            || (!string.IsNullOrWhiteSpace(req.SacCode) && !System.Text.RegularExpressions.Regex.IsMatch(req.SacCode.Trim(), "^[0-9]{4,8}$")))
         {
-            return ClinicResult<PriceItemDto>.Invalid("Give a code (letters, digits, . _ -), a name (up to 200 characters), an optional category and a price of zero or more.");
+            return ClinicResult<PriceItemDto>.Invalid("Give a code (letters, digits, . _ -), a name (up to 200 characters), an optional category, a price of zero or more, a tax rate of 0-50% and a SAC code of 4-8 digits if any.");
         }
 
         PriceItem item;
@@ -60,6 +61,7 @@ public sealed class EstimateService(ClinicDbContext db, ClinicNames names, ISett
 
         var oldPrice = id is null ? (long?)null : item.PriceMinor;
         (item.Code, item.Name, item.Category, item.PriceMinor, item.Active) = (code, req.Name.Trim(), string.IsNullOrWhiteSpace(req.Category) ? null : req.Category.Trim(), req.PriceMinor, req.Active ?? item.Active);
+        (item.TaxRateBp, item.SacCode) = (req.TaxRateBp ?? item.TaxRateBp, string.IsNullOrWhiteSpace(req.SacCode) ? null : req.SacCode.Trim());
         (item.UpdatedAt, item.UpdatedBy) = (clock.GetUtcNow(), ctx.UserId!.Value);
         try
         {
@@ -71,7 +73,7 @@ public sealed class EstimateService(ClinicDbContext db, ClinicNames names, ISett
             return ClinicResult<PriceItemDto>.Fail(ClinicProblems.Conflict, $"The code {code} is already used.");
         }
 
-        return ClinicResult<PriceItemDto>.Ok(new PriceItemDto(item.Id, item.Code, item.Name, item.Category, item.PriceMinor, item.Active));
+        return ClinicResult<PriceItemDto>.Ok(new PriceItemDto(item.Id, item.Code, item.Name, item.Category, item.PriceMinor, item.Active, item.TaxRateBp, item.SacCode));
     }
 
     // ---------- estimates ----------
@@ -210,6 +212,9 @@ public sealed class EstimateService(ClinicDbContext db, ClinicNames names, ISett
         }
 
         var lines = await db.EstimateLines.AsNoTracking().Where(l => l.EstimateId == id).OrderBy(l => l.Position).ToListAsync(ct).ConfigureAwait(false);
+        var itemIds = lines.Where(l => l.PriceItemId is not null).Select(l => l.PriceItemId!.Value).ToList();
+        var items = await db.PriceItems.AsNoTracking().Where(p => itemIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct).ConfigureAwait(false);
+        var taxMode = (await settings.GetAsync(BillingService.TaxModeSetting, null, ct).ConfigureAwait(false)).Value.GetString() == "gst" ? "gst" : "none";
         var now = clock.GetUtcNow();
         Invoice? invoice = null;
         await ClinicDb.RetryOnNumberClashAsync(db,
@@ -218,7 +223,7 @@ public sealed class EstimateService(ClinicDbContext db, ClinicNames names, ISett
                 invoice = new Invoice
                 {
                     Id = Guid.CreateVersion7(now), TenantId = est.TenantId, Number = await ClinicDb.NextNumberAsync(db.Invoices.Select(i => i.Number), "INV", ct).ConfigureAwait(false),
-                    PatientId = est.PatientId, EncounterId = est.EncounterId, Currency = est.Currency, Status = "draft", CreatedAt = now, CreatedBy = ctx.UserId!.Value,
+                    PatientId = est.PatientId, EncounterId = est.EncounterId, Currency = est.Currency, Status = "draft", TaxMode = taxMode, CreatedAt = now, CreatedBy = ctx.UserId!.Value,
                 };
                 db.Invoices.Add(invoice);
                 foreach (var l in lines)
@@ -226,7 +231,11 @@ public sealed class EstimateService(ClinicDbContext db, ClinicNames names, ISett
                     db.InvoiceLines.Add(new InvoiceLine
                     {
                         Id = Guid.CreateVersion7(now), TenantId = est.TenantId, InvoiceId = invoice.Id, Description = l.Tooth is { } t ? $"{l.Description} (tooth {t})" : l.Description,
-                        Quantity = l.Quantity, UnitPriceMinor = l.UnitPriceMinor, AmountMinor = l.AmountMinor, Position = l.Position,
+                        Quantity = l.Quantity, UnitPriceMinor = l.UnitPriceMinor, AmountMinor = l.AmountMinor, Position = l.Position, PriceItemId = l.PriceItemId,
+                        // The accepted price is kept; tax follows the clinic's current tax configuration for that treatment.
+                        TaxRateBp = taxMode == "gst" && l.PriceItemId is { } p && items.TryGetValue(p, out var pi) ? pi.TaxRateBp : 0,
+                        TaxMinor = taxMode == "gst" && l.PriceItemId is { } p2 && items.TryGetValue(p2, out var pi2) ? BillingService.Tax(l.AmountMinor, pi2.TaxRateBp) : 0,
+                        SacCode = l.PriceItemId is { } p3 && items.TryGetValue(p3, out var pi3) ? pi3.SacCode : null,
                     });
                 }
 

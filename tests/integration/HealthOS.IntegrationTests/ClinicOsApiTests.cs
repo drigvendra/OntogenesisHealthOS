@@ -567,6 +567,103 @@ public sealed class ClinicOsApiTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Gst_invoices_discounts_credit_notes_and_day_close_add_up()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var c = await SetupAsync();
+        var admin = Doctor(c);
+        var desk = Desk(c);
+
+        // The clinic switches to GST through Configuration Studio (whole organization), as an administrator would.
+        var draft = await admin.PostAsJsonAsync("/api/core/configuration/drafts", new
+        {
+            summary = "Synthetic: clinic is GST-registered",
+            entries = new[] { new { key = "clinicos.billing.taxMode", scope = "Organization", scopeKey = "*", value = "gst" } },
+        }, Ct);
+        Assert.True(draft.IsSuccessStatusCode, await draft.Content.ReadAsStringAsync(Ct));
+        var draftId = JsonDocument.Parse(await draft.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/api/core/configuration/drafts/{draftId}/approve", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/api/core/configuration/drafts/{draftId}/publish", null, Ct)).StatusCode);
+        Assert.Equal("gst", (await Ok<ClinicPreferences>(await desk.GetAsync("/api/clinicos/preferences", Ct))).TaxMode);
+
+        var (patient, _, _) = await ReadyEncounterAsync(c);
+        var crown = await Ok<PriceItemDto>(await desk.PostAsJsonAsync("/api/clinicos/price-list",
+            new { code = "CROWN-ZR", name = "Zirconia crown", category = "Prosthodontics", priceMinor = 150000L, taxRateBp = 1800, sacCode = "999312" }, Ct), HttpStatusCode.Created);
+        Assert.Equal((1800, "999312"), (crown.TaxRateBp, crown.SacCode));
+
+        // Discounts need their own permission and a reason.
+        var noDiscountRight = await desk.PostAsJsonAsync("/api/clinicos/invoices", new
+        {
+            patientId = patient.Id, lines = new object[] { new { priceItemId = crown.Id, quantity = 1, discountMinor = 10000L, discountReason = "Synthetic: loyalty" } },
+        }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, noDiscountRight.StatusCode);
+        Assert.Contains("permission", await noDiscountRight.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/clinicos/invoices",
+            new { patientId = patient.Id, lines = new object[] { new { priceItemId = crown.Id, quantity = 1, discountMinor = 10000L } } }, Ct)).StatusCode);
+
+        // 1 500.00 − 100.00 discount = 1 400.00 taxable + 18% = 252.00 GST; plus an untaxed 300.00 X-ray line.
+        var invoice = await Ok<InvoiceDto>(await admin.PostAsJsonAsync("/api/clinicos/invoices", new
+        {
+            patientId = patient.Id,
+            lines = new object[]
+            {
+                new { priceItemId = crown.Id, quantity = 1, discountMinor = 10000L, discountReason = "Synthetic: loyalty" },
+                new { description = "Intra-oral X-ray", quantity = 1, unitPriceMinor = 30000L, taxRateBp = 0 },
+            },
+        }, Ct), HttpStatusCode.Created);
+        Assert.Equal(("gst", 180000L, 10000L, 170000L, 25200L, 195200L), (invoice.TaxMode, invoice.GrossMinor, invoice.DiscountMinor, invoice.TaxableMinor, invoice.TaxMinor, invoice.TotalMinor));
+        Assert.Equal(("999312", 1800, 25200L), (invoice.Lines[0].SacCode, invoice.Lines[0].TaxRateBp, invoice.Lines[0].TaxMinor));
+        await Ok<InvoiceDto>(await desk.PostAsync($"/api/clinicos/invoices/{invoice.Id}/issue", null, Ct));
+        Assert.Equal(HttpStatusCode.OK, (await desk.GetAsync($"/api/clinicos/invoices/{invoice.Id}/pdf", Ct)).StatusCode);
+
+        // Payment, then a credit note with a partial refund; issued invoices are never edited.
+        await Ok<ReceiptDto>(await desk.PostAsJsonAsync($"/api/clinicos/invoices/{invoice.Id}/payments", new { amountMinor = 100000, method = "cash" }, Ct), HttpStatusCode.Created);
+        var line = invoice.Lines[0].Id;
+        Assert.Equal(HttpStatusCode.BadRequest, (await desk.PostAsJsonAsync($"/api/clinicos/invoices/{invoice.Id}/credit-notes",
+            new { reason = "Synthetic: crown remade", lines = new[] { new { invoiceLineId = line, taxableMinor = 140001L } } }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await desk.PostAsJsonAsync($"/api/clinicos/invoices/{invoice.Id}/credit-notes",
+            new { reason = "Synthetic", lines = new[] { new { invoiceLineId = line, taxableMinor = 40000L } }, refundMinor = 20000L }, Ct)).StatusCode);
+        var credited = await Ok<InvoiceDto>(await desk.PostAsJsonAsync($"/api/clinicos/invoices/{invoice.Id}/credit-notes",
+            new { reason = "Synthetic: crown shade not as agreed", lines = new[] { new { invoiceLineId = line, taxableMinor = 40000L } }, refundMinor = 20000L, refundMethod = "upi" }, Ct));
+        var note = Assert.Single(credited.CreditNotes!);
+        Assert.Equal(("CN-000001", 40000L, 7200L, 47200L, 20000L), (note.Number, note.TaxableMinor, note.TaxMinor, note.TotalMinor, note.RefundMinor));
+        // Balance: 1 952.00 − 472.00 credited − 1 000.00 paid + 200.00 refunded = 680.00
+        Assert.Equal((47200L, 20000L, 68000L), (credited.CreditedMinor, credited.RefundedMinor, credited.BalanceMinor));
+        Assert.Equal(100000L, credited.Lines[0].TaxableMinor - credited.Lines[0].CreditedTaxableMinor);
+        Assert.Equal(HttpStatusCode.OK, (await desk.GetAsync($"/api/clinicos/invoices/{invoice.Id}/credit-notes/{note.Id}/pdf", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await desk.PostAsJsonAsync($"/api/clinicos/invoices/{invoice.Id}/void", new { reason = "Synthetic" }, Ct)).StatusCode);
+
+        await Ok<ReceiptDto>(await desk.PostAsJsonAsync($"/api/clinicos/invoices/{invoice.Id}/payments", new { amountMinor = 68000, method = "card" }, Ct), HttpStatusCode.Created);
+        Assert.Equal(HttpStatusCode.Conflict, (await desk.PostAsJsonAsync($"/api/clinicos/invoices/{invoice.Id}/payments", new { amountMinor = 1, method = "cash" }, Ct)).StatusCode);
+
+        // Day close: received 1 680.00 (cash 1 000 + card 680), refunded 200.00 by UPI.
+        var cash = await Ok<CashDaySummary>(await desk.GetAsync("/api/clinicos/reports/cash", Ct));
+        Assert.Equal((168000L, 20000L, 148000L, 2, 1), (cash.ReceivedMinor, cash.RefundedMinor, cash.NetMinor, cash.Receipts, cash.CreditNotes));
+        Assert.Equal(("Asia/Kolkata", 100000L), (cash.TimeZone, cash.Methods.Single(m => m.Method == "cash").ReceivedMinor));
+
+        // Accountant export: CGST and SGST halves for a same-state supply; the credit note as negative values.
+        var csv = await admin.GetStringAsync("/api/clinicos/reports/accounts.csv", Ct);
+        Assert.Contains($"invoice,{invoice.Number},", csv, StringComparison.Ordinal);
+        Assert.Contains(",1700.00,126.00,126.00,0.00,1952.00,0.00", csv, StringComparison.Ordinal);
+        Assert.Contains("credit-note,CN-000001,", csv, StringComparison.Ordinal);
+        Assert.Contains(",-400.00,-36.00,-36.00,0.00,-472.00,200.00", csv, StringComparison.Ordinal);
+
+        // The database holds the line: credits never exceed the total and never shrink.
+        await using var conn = new NpgsqlConnection(db.AppConnectionString);
+        await conn.OpenAsync(Ct);
+        await PostgresFixture.Exec(conn, $"SET ROLE \"{db.Roles.ForModuleSchema(ClinicDbContext.SchemaName)}\"");
+        await PostgresFixture.Exec(conn, $"SET app.tenant_id = '{c.Tenant}'");
+        async Task<string> Fails(string sql) => (await Assert.ThrowsAsync<PostgresException>(() => PostgresFixture.Exec(conn, sql))).SqlState;
+        Assert.Equal("23514", await Fails($"UPDATE clinicos.invoice SET credited_minor = 0 WHERE id = '{invoice.Id}'"));
+        Assert.Equal("23514", await Fails($"""
+            INSERT INTO clinicos.credit_note (id, tenant_id, number, invoice_id, reason, taxable_minor, tax_minor, total_minor, created_at, created_by)
+            VALUES ('{Guid.NewGuid()}', '{c.Tenant}', 'CN-X', '{invoice.Id}', 'x', 160000, 0, 160000, now(), '{c.DoctorA}')
+            """));
+        Assert.Equal("23514", await Fails($"UPDATE clinicos.invoice_line SET tax_minor = 1 WHERE invoice_id = '{invoice.Id}' AND position = 2"));
+        Assert.Equal("42501", await Fails("DELETE FROM clinicos.credit_note"));
+    }
+
+    [Fact]
     public void Pdf_renderer_produces_documents_and_detects_unsupported_scripts()
     {
         var brand = new PrintBrand("Synthetic Smile Dental", ["12 Example Road", "Mumbai, Maharashtra 400001"], TaxIdLabel: "GSTIN", TaxId: "27AAAPL1234C1Z5", Logo: Png, BrandColor: "#0F766E");

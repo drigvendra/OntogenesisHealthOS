@@ -40,7 +40,7 @@ const ageOf = (dob: string) => {
 const apptTone = (s: string) => (s === "completed" ? "success" : s === "checked-in" ? "info" : s === "booked" ? "neutral" : "warning");
 
 /** Downloads a server-generated PDF. The first download is the archived original; later ones are marked as copies. */
-function PdfButton({ path, fileName, label = "Download PDF" }: { path: string; fileName: string; label?: string }) {
+export function PdfButton({ path, fileName, label = "Download PDF" }: { path: string; fileName: string; label?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -626,7 +626,7 @@ function InvoicesCard({ rows }: { rows: InvoiceSummary[] }) {
   );
 }
 
-function InvoiceTable({ rows, showPatient = true }: { rows: InvoiceSummary[]; showPatient?: boolean }) {
+export function InvoiceTable({ rows, showPatient = true }: { rows: InvoiceSummary[]; showPatient?: boolean }) {
   return (
     <DataTable caption="Invoices" rows={rows} rowKey={(i) => i.id} empty="No invoices."
       columns={[
@@ -653,96 +653,6 @@ function NewInvoice({ patientId, encounterId }: { patientId: string; encounterId
   );
 }
 
-export function BillingPage() {
-  const [status, setStatus] = useState("");
-  const list = useApi<InvoiceSummary[]>(`${API}/invoices${status ? `?status=${status}` : ""}`);
-  return (
-    <div className="space-y-6">
-      <BackLink to="/clinic" label="Clinic" />
-      <PageHeader icon={<Wallet />} title="Billing" description="Invoices and payments. Issued invoices cannot be changed; payments are a permanent ledger with numbered receipts." />
-      <Card title="Invoices" icon={<Receipt />} actions={<SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
-        <option value="">All</option><option value="draft">Draft</option><option value="issued">Issued</option><option value="void">Void</option>
-      </SelectField>}>
-        <QueryState error={list.error} isPending={list.isPending} label="invoices" />
-        {list.data ? <InvoiceTable rows={list.data} /> : null}
-      </Card>
-    </div>
-  );
-}
-
-export function InvoicePage() {
-  const { invoiceId } = useParams();
-  const path = `${API}/invoices/${invoiceId}`;
-  const inv = useApi<Invoice>(path);
-  const i = inv.data;
-  const issue = useSubmit([path], "Invoice issued");
-  const [voidReason, setVoidReason] = useState("");
-  const voiding = useSubmit([path], "Invoice voided");
-  return (
-    <div className="space-y-6">
-      {i ? <BackLink to={`/clinic/patients/${i.patientId}`} label={`${i.patientName} (${i.mrn})`} /> : null}
-      <QueryState error={inv.error} isPending={inv.isPending} label="invoice" />
-      {i ? (
-        <>
-          <PageHeader icon={<Receipt />} title={`Invoice ${i.number}`}
-            actions={i.status !== "draft" ? <PdfButton path={`${path}/pdf`} fileName={`${i.number}.pdf`} /> : undefined}
-            description={<span className="flex flex-wrap items-center gap-2">{i.patientName} · <Badge tone={i.status === "issued" ? "info" : i.status === "void" ? "neutral" : "warning"}>{i.status}</Badge>
-              {i.issuedAt ? <span>issued {formatDate(i.issuedAt)}</span> : null}</span>} />
-          {i.status === "void" ? <Alert tone="warning" title="Void">{i.voidReason}</Alert> : null}
-          <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
-            <div className="space-y-6">
-              <Card title="Lines" icon={<FileText />}>
-                <DataTable caption="Invoice lines" rows={i.lines} rowKey={(l) => l.id} empty="No lines yet."
-                  columns={[
-                    { header: "Description", cell: (l) => l.description },
-                    { header: "Qty", cell: (l) => l.quantity },
-                    { header: "Unit price", cell: (l) => money(l.unitPriceMinor, i.currency) },
-                    { header: "Amount", cell: (l) => money(l.amountMinor, i.currency) },
-                  ]} />
-                <p className="mt-3 text-right text-base font-semibold">Total {money(i.totalMinor, i.currency)}</p>
-                {i.status === "draft" ? <AddLine path={path} /> : null}
-              </Card>
-              <Card title="Payments" icon={<Banknote />}>
-                <DataTable caption="Payments" rows={i.payments} rowKey={(p) => p.id} empty="No payments recorded."
-                  columns={[
-                    { header: "Receipt", cell: (p) => <Link className="font-mono text-brand-700 hover:underline" to={`/clinic/billing/${i.id}/receipts/${p.id}`}>{p.receiptNumber}</Link> },
-                    { header: "Amount", cell: (p) => money(p.amountMinor, i.currency) },
-                    { header: "Method", cell: (p) => p.method },
-                    { header: "Received", cell: (p) => `${formatDate(p.receivedAt)} · ${p.receivedByName ?? "—"}` },
-                  ]} />
-              </Card>
-            </div>
-            <div className="space-y-6">
-              {i.status === "issued" ? (
-                <Card title="Balance" icon={<Wallet />}>
-                  <p className="text-2xl font-semibold">{money(i.balanceMinor, i.currency)}</p>
-                  <p className="text-sm text-text-muted">{money(i.paidMinor, i.currency)} paid of {money(i.totalMinor, i.currency)}</p>
-                  {i.balanceMinor > 0 ? <RecordPayment invoice={i} path={path} /> : <Alert tone="success" title="Paid in full" />}
-                </Card>
-              ) : null}
-              {i.status === "draft" ? (
-                <Card title="Issue" icon={<BadgeCheck />}>
-                  <p className="mb-3 text-sm text-text-muted">Issuing freezes the total; nothing can be added afterwards.</p>
-                  <SubmitError error={issue.error} />
-                  <Button disabled={issue.busy || i.lines.length === 0} onClick={() => void issue.run(null, () => post(`${path}/issue`, {}))}>Issue invoice</Button>
-                </Card>
-              ) : null}
-              {i.status !== "void" && i.payments.length === 0 ? (
-                <Card title="Void" icon={<Receipt />}>
-                  <form className="space-y-2" onSubmit={(e) => void voiding.run(e, () => post(`${path}/void`, { reason: voidReason }))}>
-                    <TextField label="Reason" value={voidReason} onChange={(e) => setVoidReason(e.target.value)} required maxLength={500} />
-                    <SubmitError error={voiding.error} />
-                    <Button type="submit" variant="danger" disabled={voiding.busy}>Void invoice</Button>
-                  </form>
-                </Card>
-              ) : null}
-            </div>
-          </div>
-        </>
-      ) : null}
-    </div>
-  );
-}
 
 /** Parses an amount typed in major units ("120.50") into minor units, or null. */
 export function toMinor(text: string): number | null {
@@ -751,45 +661,6 @@ export function toMinor(text: string): number | null {
   return Number(whole) * 100 + Number(frac.padEnd(2, "0"));
 }
 
-function AddLine({ path }: { path: string }) {
-  const [description, setDescription] = useState("");
-  const [quantity, setQuantity] = useState("1");
-  const [price, setPrice] = useState("");
-  const s = useSubmit([path], "Line added");
-  const minor = toMinor(price);
-  return (
-    <form className="mt-4 grid gap-2 sm:grid-cols-[1fr_80px_140px_auto] sm:items-end" onSubmit={(e) => void s.run(e, () => post(`${path}/lines`, { description, quantity: Number(quantity), unitPriceMinor: minor }))}>
-      <TextField label="Description" value={description} onChange={(e) => setDescription(e.target.value)} required maxLength={200} />
-      <TextField label="Qty" type="number" min={1} max={10000} value={quantity} onChange={(e) => setQuantity(e.target.value)} required />
-      <TextField label="Unit price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} required placeholder="0.00" />
-      <Button type="submit" variant="secondary" icon={<Plus />} disabled={s.busy || minor === null}>Add</Button>
-      <div className="sm:col-span-4"><SubmitError error={s.error} /></div>
-    </form>
-  );
-}
-
-function RecordPayment({ invoice, path }: { invoice: Invoice; path: string }) {
-  const navigate = useNavigate();
-  const [amount, setAmount] = useState(() => (invoice.balanceMinor / 100).toFixed(2));
-  const [method, setMethod] = useState("cash");
-  const [reference, setReference] = useState("");
-  const s = useSubmit([path], "Payment recorded");
-  const minor = toMinor(amount);
-  return (
-    <form className="mt-4 space-y-2" onSubmit={(e) => void s.run(e, async () => {
-      const receipt = await post<ReceiptData>(`${path}/payments`, { amountMinor: minor, method, reference: reference || null });
-      navigate(`/clinic/billing/${invoice.id}/receipts/${receipt.paymentId}`);
-    })}>
-      <TextField label="Amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
-      <SelectField label="Method" value={method} onChange={(e) => setMethod(e.target.value)}>
-        {["cash", "card", "upi", "bank-transfer", "other"].map((m) => <option key={m} value={m}>{m}</option>)}
-      </SelectField>
-      <TextField label="Reference (optional)" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} />
-      <SubmitError error={s.error} />
-      <Button type="submit" icon={<Banknote />} disabled={s.busy || minor === null || minor <= 0}>Record payment</Button>
-    </form>
-  );
-}
 
 export function ReceiptPage() {
   const { invoiceId, paymentId } = useParams();

@@ -39,7 +39,8 @@ Order: P1.1 → P1.2 → P1.3 → P1.4 → P1.5 → P1.6 → P1.7 → P1.8 → P
 |---|---|---|
 | P1.1 Branding & documents | ✅ done | CI green on 5e7ae26 (main) |
 | P1.2 Allergies & prescriptions | ✅ done | CI green on c05d037 (main); .NET 189/189 |
-| P1.3 Treatment estimates & price list | built, CI pending | price list with codes/categories, estimates (draft → issued → accepted/declined, expiry), estimate PDF, one-time conversion to invoice, "estimate open treatment" from the dental chart |
+| P1.3 Treatment estimates & price list | ✅ done (CI green on 47840854520; .NET 190/190) | price list with codes/categories, estimates (draft → issued → accepted/declined, expiry), estimate PDF, one-time conversion to invoice, "estimate open treatment" from the dental chart |
+| P1.4 Billing for real clinics | built, CI pending | tax mode setting (none / GST), GST per line from the price list (rate, SAC), CGST+SGST or IGST, line discounts with permission and reason, credit notes with optional refunds (never editing issued invoices), day close by payment method in the clinic's time zone, accountant CSV; Configuration Studio "whole organization" (`*`) scope fixed |
 
 ## Decisions needed from the owner
 | Decision | Needed for | Recommendation |

@@ -136,6 +136,9 @@ public sealed class Invoice
     public DateTimeOffset? VoidedAt { get; set; }
     public Guid? VoidedBy { get; set; }
     public string? VoidReason { get; set; }
+    public string TaxMode { get; set; } = "none";
+    public bool InterState { get; set; }
+    public long CreditedMinor { get; set; }
 }
 
 public sealed class InvoiceLine
@@ -148,6 +151,12 @@ public sealed class InvoiceLine
     public long UnitPriceMinor { get; set; }
     public long AmountMinor { get; set; }
     public int Position { get; set; }
+    public long DiscountMinor { get; set; }
+    public string? DiscountReason { get; set; }
+    public int TaxRateBp { get; set; }
+    public long TaxMinor { get; set; }
+    public string? SacCode { get; set; }
+    public Guid? PriceItemId { get; set; }
 }
 
 public sealed class Payment
@@ -255,6 +264,8 @@ public sealed class PriceItem
     public bool Active { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public Guid UpdatedBy { get; set; }
+    public int TaxRateBp { get; set; }
+    public string? SacCode { get; set; }
 }
 
 public sealed class Estimate
@@ -294,6 +305,32 @@ public sealed class EstimateLine
     public long AmountMinor { get; set; }
 }
 
+public sealed class CreditNote
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public required string Number { get; set; }
+    public Guid InvoiceId { get; set; }
+    public required string Reason { get; set; }
+    public long TaxableMinor { get; set; }
+    public long TaxMinor { get; set; }
+    public long TotalMinor { get; set; }
+    public long RefundMinor { get; set; }
+    public string? RefundMethod { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid CreatedBy { get; set; }
+}
+
+public sealed class CreditNoteLine
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid CreditNoteId { get; set; }
+    public Guid InvoiceLineId { get; set; }
+    public long TaxableMinor { get; set; }
+    public long TaxMinor { get; set; }
+}
+
 public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) : ModuleDbContext(options)
 {
     public const string SchemaName = "clinicos";
@@ -311,6 +348,8 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<IssuedDocument> IssuedDocuments => Set<IssuedDocument>();
+    public DbSet<CreditNote> CreditNotes => Set<CreditNote>();
+    public DbSet<CreditNoteLine> CreditNoteLines => Set<CreditNoteLine>();
     public DbSet<PriceItem> PriceItems => Set<PriceItem>();
     public DbSet<Estimate> Estimates => Set<Estimate>();
     public DbSet<EstimateLine> EstimateLines => Set<EstimateLine>();
@@ -322,6 +361,34 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<CreditNote>(e =>
+        {
+            e.ToTable("credit_note");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.Number).HasColumnName("number");
+            e.Property(x => x.InvoiceId).HasColumnName("invoice_id");
+            e.Property(x => x.Reason).HasColumnName("reason");
+            e.Property(x => x.TaxableMinor).HasColumnName("taxable_minor");
+            e.Property(x => x.TaxMinor).HasColumnName("tax_minor");
+            e.Property(x => x.TotalMinor).HasColumnName("total_minor");
+            e.Property(x => x.RefundMinor).HasColumnName("refund_minor");
+            e.Property(x => x.RefundMethod).HasColumnName("refund_method");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.CreatedBy).HasColumnName("created_by");
+        });
+        modelBuilder.Entity<CreditNoteLine>(e =>
+        {
+            e.ToTable("credit_note_line");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.CreditNoteId).HasColumnName("credit_note_id");
+            e.Property(x => x.InvoiceLineId).HasColumnName("invoice_line_id");
+            e.Property(x => x.TaxableMinor).HasColumnName("taxable_minor");
+            e.Property(x => x.TaxMinor).HasColumnName("tax_minor");
+        });
+        modelBuilder.Entity<CreditNote>().HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId);
+        modelBuilder.Entity<CreditNoteLine>().HasOne<CreditNote>().WithMany().HasForeignKey(x => x.CreditNoteId);
 
         // Relationships mirror the database foreign keys so EF Core orders inserts and updates correctly
         // (e.g. a new invoice is inserted before the estimate that now points at it).
@@ -342,6 +409,8 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
             e.Property(x => x.Active).HasColumnName("active");
             e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
             e.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+            e.Property(x => x.TaxRateBp).HasColumnName("tax_rate_bp");
+            e.Property(x => x.SacCode).HasColumnName("sac_code");
         });
         modelBuilder.Entity<Estimate>(e =>
         {
@@ -595,6 +664,9 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
             e.Property(x => x.VoidedAt).HasColumnName("voided_at");
             e.Property(x => x.VoidedBy).HasColumnName("voided_by");
             e.Property(x => x.VoidReason).HasColumnName("void_reason");
+            e.Property(x => x.TaxMode).HasColumnName("tax_mode");
+            e.Property(x => x.InterState).HasColumnName("inter_state");
+            e.Property(x => x.CreditedMinor).HasColumnName("credited_minor");
         });
         modelBuilder.Entity<InvoiceLine>(e =>
         {
@@ -607,6 +679,12 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
             e.Property(x => x.UnitPriceMinor).HasColumnName("unit_price_minor");
             e.Property(x => x.AmountMinor).HasColumnName("amount_minor");
             e.Property(x => x.Position).HasColumnName("position");
+            e.Property(x => x.DiscountMinor).HasColumnName("discount_minor");
+            e.Property(x => x.DiscountReason).HasColumnName("discount_reason");
+            e.Property(x => x.TaxRateBp).HasColumnName("tax_rate_bp");
+            e.Property(x => x.TaxMinor).HasColumnName("tax_minor");
+            e.Property(x => x.SacCode).HasColumnName("sac_code");
+            e.Property(x => x.PriceItemId).HasColumnName("price_item_id");
         });
         modelBuilder.Entity<Payment>(e =>
         {

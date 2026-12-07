@@ -679,3 +679,50 @@ describe("Treatment estimates", () => {
     await waitFor(() => expect(decided).toEqual({ accepted: true, method: "phone", note: null }));
   });
 });
+
+describe("Billing", () => {
+  const base = {
+    "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+    "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+    "/api/core/navigation": () => ({ status: 200, body: [] }),
+    "/api/clinicos/me": () => ({ status: 200, body: { readPatients: true, manageBilling: true, discount: true, reports: true } }),
+    "/api/clinicos/price-list": () => ({ status: 200, body: [] }),
+  };
+  const line = { id: "l-1", description: "Zirconia crown", quantity: 1, unitPriceMinor: 150000, amountMinor: 150000, discountMinor: 10000, discountReason: "Loyalty",
+    taxRateBp: 1800, taxMinor: 25200, sacCode: "999312", taxableMinor: 140000, totalMinor: 165200, creditedTaxableMinor: 0 };
+  const invoice = { id: "i-1", number: "INV-000001", patientId: "p-1", patientName: "Asha Synthetic", mrn: "P-000001", encounterId: null, currency: "INR", status: "issued",
+    totalMinor: 165200, paidMinor: 0, balanceMinor: 165200, createdAt: "2026-01-01T00:00:00Z", issuedAt: "2026-01-01T00:00:00Z", voidedAt: null, voidReason: null,
+    lines: [line], payments: [], taxMode: "gst", interState: false, grossMinor: 150000, discountMinor: 10000, taxableMinor: 140000, taxMinor: 25200,
+    creditedMinor: 0, refundedMinor: 0, creditNotes: [] };
+  const inr = (minor: number) => new Intl.NumberFormat(undefined, { style: "currency", currency: "INR" }).format(minor / 100);
+
+  it("shows a GST tax invoice with CGST and SGST halves and offers a credit note", async () => {
+    window.history.pushState({}, "", "/clinic/billing/i-1");
+    mockApi({ ...base, "/api/clinicos/invoices/i-1": () => ({ status: 200, body: invoice }) });
+    const { container } = renderApp();
+
+    expect(await screen.findByRole("heading", { name: "Tax invoice INV-000001" })).toBeInTheDocument();
+    expect(screen.getByText("CGST").nextSibling).toHaveTextContent(inr(12600));
+    expect(screen.getByText("SGST").nextSibling).toHaveTextContent(inr(12600));
+    expect(screen.getByText("Discount: Loyalty")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Issue a credit note…" }));
+    expect(screen.getByLabelText(`Zirconia crown (up to ${inr(140000)} before GST)`)).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+  });
+
+  it("shows the day close by payment method", async () => {
+    window.history.pushState({}, "", "/clinic/billing");
+    mockApi({
+      ...base,
+      "/api/clinicos/invoices": () => ({ status: 200, body: [] }),
+      "/api/clinicos/reports/cash": () => ({ status: 200, body: { day: "2026-01-01", timeZone: "Asia/Kolkata", currency: "INR", receivedMinor: 168000, refundedMinor: 20000, netMinor: 148000,
+        receipts: 2, creditNotes: 1, methods: [{ method: "cash", receivedMinor: 100000, refundedMinor: 0, count: 1 }, { method: "upi", receivedMinor: 0, refundedMinor: 20000, count: 0 }] } }),
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByText(inr(148000))).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "UPI (0)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download CSV" })).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+  });
+});
