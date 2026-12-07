@@ -613,6 +613,11 @@ public sealed class ClinicOsApiTests(PostgresFixture db) : IAsyncLifetime
         }, Ct), HttpStatusCode.Created);
         Assert.Equal(("gst", 180000L, 10000L, 170000L, 25200L, 195200L), (invoice.TaxMode, invoice.GrossMinor, invoice.DiscountMinor, invoice.TaxableMinor, invoice.TaxMinor, invoice.TotalMinor));
         Assert.Equal(("999312", 1800, 25200L), (invoice.Lines[0].SacCode, invoice.Lines[0].TaxRateBp, invoice.Lines[0].TaxMinor));
+
+        // A line can be removed while the invoice is still a draft.
+        var withExtra = await Ok<InvoiceDto>(await desk.PostAsJsonAsync($"/api/clinicos/invoices/{invoice.Id}/lines", new { description = "Synthetic extra", quantity = 1, unitPriceMinor = 5000L }, Ct));
+        var extra = withExtra.Lines.Single(l => l.Description == "Synthetic extra");
+        Assert.Equal(2, (await Ok<InvoiceDto>(await desk.DeleteAsync($"/api/clinicos/invoices/{invoice.Id}/lines/{extra.Id}", Ct))).Lines.Count);
         await Ok<InvoiceDto>(await desk.PostAsync($"/api/clinicos/invoices/{invoice.Id}/issue", null, Ct));
         Assert.Equal(HttpStatusCode.OK, (await desk.GetAsync($"/api/clinicos/invoices/{invoice.Id}/pdf", Ct)).StatusCode);
 
@@ -659,7 +664,8 @@ public sealed class ClinicOsApiTests(PostgresFixture db) : IAsyncLifetime
             INSERT INTO clinicos.credit_note (id, tenant_id, number, invoice_id, reason, taxable_minor, tax_minor, total_minor, created_at, created_by)
             VALUES ('{Guid.NewGuid()}', '{c.Tenant}', 'CN-X', '{invoice.Id}', 'x', 160000, 0, 160000, now(), '{c.DoctorA}')
             """));
-        Assert.Equal("23514", await Fails($"UPDATE clinicos.invoice_line SET tax_minor = 1 WHERE invoice_id = '{invoice.Id}' AND position = 2"));
+        Assert.Equal("42501", await Fails($"UPDATE clinicos.invoice_line SET tax_minor = 1 WHERE invoice_id = '{invoice.Id}' AND position = 2"));
+        Assert.Equal("23514", await Fails($"DELETE FROM clinicos.invoice_line WHERE invoice_id = '{invoice.Id}'"));
         Assert.Equal("42501", await Fails("DELETE FROM clinicos.credit_note"));
     }
 
