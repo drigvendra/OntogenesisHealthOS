@@ -321,6 +321,14 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        // Relationships mirror the database foreign keys so EF Core orders inserts and updates correctly
+        // (e.g. a new invoice is inserted before the estimate that now points at it).
+        modelBuilder.Entity<InvoiceLine>().HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId);
+        modelBuilder.Entity<Payment>().HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId);
+        modelBuilder.Entity<EstimateLine>().HasOne<Estimate>().WithMany().HasForeignKey(x => x.EstimateId);
+        modelBuilder.Entity<Estimate>().HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId);
+        modelBuilder.Entity<PrescriptionItem>().HasOne<Prescription>().WithMany().HasForeignKey(x => x.PrescriptionId);
         modelBuilder.Entity<PriceItem>(e =>
         {
             e.ToTable("price_item");
