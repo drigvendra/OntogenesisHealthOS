@@ -112,7 +112,8 @@ public sealed class ClinicOsApiTests(PostgresFixture db) : IAsyncLifetime
     /// <summary>A registered patient with treatment consent, checked in for an appointment with doctor A, with an open encounter.</summary>
     private async Task<(PatientDto Patient, AppointmentDto Appointment, EncounterDto Encounter)> ReadyEncounterAsync(Clinic c, string family = "Synthetic")
     {
-        var patient = await Ok<PatientDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/patients", NewPatient(family: family, dob: "1990-01-0" + Random.Shared.Next(1, 9)), Ct), HttpStatusCode.Created);
+        var patient = await Ok<PatientDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/patients",
+            NewPatient(family: family, dob: "1990-01-0" + Random.Shared.Next(1, 9), reason: "Synthetic test patient"), Ct), HttpStatusCode.Created);
         await Ok<PatientDto>(await Desk(c).PostAsJsonAsync($"/api/clinicos/patients/{patient.Id}/consents", new { kind = "treatment" }, Ct));
         var appt = await Ok<AppointmentDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/appointments",
             new { patientId = patient.Id, practitionerId = c.PractitionerA, startsAt = DateTimeOffset.UtcNow.AddMinutes(Random.Shared.Next(60, 60000)), minutes = 15 }, Ct), HttpStatusCode.Created);

@@ -82,6 +82,8 @@ public sealed class SpecialtyPacksApiTests(PostgresFixture db) : IAsyncLifetime
         var p = await Ok<PatientDto>(await As(c).PostAsJsonAsync("/api/clinicos/patients", new
         {
             givenName = "Ravi", familyName = "Synthetic" + Guid.NewGuid().ToString("N")[..6], dateOfBirth = "1979-06-0" + Random.Shared.Next(1, 9), sex = "male",
+            // Test patients share a name pattern; registering them is deliberate, whatever the duplicate check finds.
+            duplicateOverrideReason = "Synthetic test patient",
         }, Ct), HttpStatusCode.Created);
         if (consent)
         {
