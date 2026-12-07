@@ -1,6 +1,6 @@
 # ADR-0007: Dental clinic pilot readiness before HealthConnect (M8)
 
-- **Status:** Proposed (requested by the owner on 2026-12-07)
+- **Status:** Accepted (owner approved 2026-12-07; first pilot country: India)
 - **Date:** 2026-12-07
 - **Changes:** milestone order in the master specification §9 (M8 is deferred, not removed)
 

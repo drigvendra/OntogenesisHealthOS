@@ -510,6 +510,15 @@
           "OpenTelemetry.Api": "1.21.0"
         }
       },
+      "PDFsharp": {
+        "type": "Transitive",
+        "resolved": "6.2.4",
+        "contentHash": "GhTr9F1uOYXHCIEOB5PXIgqn5a8WLsJL2m0eewTA0IvY1j6N4HGXHKKmEyB90/N6vrjmYamf41V9zbmdW2HY3g==",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "8.0.3",
+          "System.Security.Cryptography.Pkcs": "8.0.1"
+        }
+      },
       "System.Diagnostics.DiagnosticSource": {
         "type": "Transitive",
         "resolved": "11.0.0",
@@ -633,10 +642,13 @@
         "type": "Project",
         "dependencies": {
           "HealthOS.ClinicOS.Core.Contracts": "[1.0.0, )",
+          "HealthOS.Core.Documents.Contracts": "[1.0.0, )",
           "HealthOS.Core.Identity.Contracts": "[1.0.0, )",
           "HealthOS.Core.Notifications.Contracts": "[1.0.0, )",
+          "HealthOS.Core.Tenancy.Contracts": "[1.0.0, )",
           "HealthOS.Modules.Sdk": "[1.0.0, )",
-          "HealthOS.Platform.Data": "[1.0.0, )"
+          "HealthOS.Platform.Data": "[1.0.0, )",
+          "HealthOS.Platform.Documents": "[1.0.0, )"
         }
       },
       "healthos.clinicos.core.contracts": {
@@ -785,6 +797,12 @@
           "Microsoft.EntityFrameworkCore": "[10.0.15, )",
           "Microsoft.EntityFrameworkCore.Relational": "[10.0.15, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.3, )"
+        }
+      },
+      "healthos.platform.documents": {
+        "type": "Project",
+        "dependencies": {
+          "PDFsharp-MigraDoc": "[6.2.4, )"
         }
       },
       "healthos.specialty.dental": {
@@ -939,6 +957,17 @@
           "OpenTelemetry.Api": "[1.21.0, 2.0.0)"
         }
       },
+      "PDFsharp-MigraDoc": {
+        "type": "CentralTransitive",
+        "requested": "[6.2.4, )",
+        "resolved": "6.2.4",
+        "contentHash": "ZlRUJaAAo4K2oMt1v02GTeGOHIOoOvcH1e1WYMpunCG1MK8jd4EBrbzSHoYSN7yOfKWFtOIUfzvmKhRGPsyWQQ==",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "8.0.3",
+          "PDFsharp": "6.2.4",
+          "System.Security.Cryptography.Pkcs": "8.0.1"
+        }
+      },
       "Semver": {
         "type": "CentralTransitive",
         "requested": "[3.0.0, )",
@@ -947,6 +976,12 @@
         "dependencies": {
           "Microsoft.Extensions.Primitives": "5.0.1"
         }
+      },
+      "System.Security.Cryptography.Pkcs": {
+        "type": "CentralTransitive",
+        "requested": "[10.0.15, )",
+        "resolved": "10.0.15",
+        "contentHash": "4jEv/lXDuQkh60lPU3hlwASErXdv1ZMKmsxVuBfZWiVKT5Q2QGo58kTa6rN519+PU+m4Hsj1m3yT8fN+Xw0XZw=="
       }
     }
   }

@@ -1,6 +1,6 @@
 # Pilot readiness plan — dental clinic ("P1")
 
-**Status:** plan, awaiting owner approval · **Decision record:** ADR-0007 (Proposed) · **Date:** 2026-12-07
+**Status:** approved by the owner 2026-12-07 — pilot country **India** · **Decision record:** ADR-0007 (Accepted) · **Date:** 2026-12-07
 
 ## Goal
 A small dental clinic (1–3 dentists, one front desk) can run a full working day in HealthOS: book and remind patients, examine and chart, plan and estimate treatment, write prescriptions, bill with the right tax lines, print documents, attach X-rays, and bring in its existing patient list. The pilot runs in a hosted, backed-up environment under supervision.
@@ -11,11 +11,18 @@ A small dental clinic (1–3 dentists, one front desk) can run a full working da
 3. **Security baseline:** automated web vulnerability scan (OWASP ZAP baseline) with no high findings; TLS only; secrets outside the repository.
 4. **Owner sign-off** on the demo and on the legal checklist below. Real patient data stays off until that checklist is done and the owner authorizes it in writing.
 
+## Quality bar (owner requirement: world-class UI, features, customizability, configurability)
+Every slice must meet these before it is reported done:
+- **UI:** consistent with the design system; responsive to phone width; keyboard-accessible with axe checks in tests; clear empty, loading and error states; live previews where the user configures something visible (e.g. documents); no dead or placeholder controls; actions offered only to people who may take them.
+- **Configurability:** clinic-specific choices (prices, tax rates, templates, reminder timing, paper size, branding) are settings or definitions changeable by an administrator without code; defaults suit India.
+- **Customizability:** documents carry the clinic's own branding; message and document texts are editable templates; forms follow the clinic's published definitions.
+- **Integrity:** final records are immutable and corrections are explicit; every action is audited (identifiers only).
+
 ## Slices (each one: code + tests + CI green before the next)
 
 | # | Slice | What is built | Notes / limits |
 |---|---|---|---|
-| P1.1 | **Clinic profile & documents** | Clinic profile (name, address, logo, phone, tax ID, registration numbers per practitioner, footer text) in Configuration; server-side PDF generation for receipt, invoice, visit summary; documents stored immutably in `core.documents` with a fingerprint | PDF library must be permissively licensed (candidate: PdfSharp/MigraDoc, MIT). Decision recorded in an ADR |
+| P1.1 | **Clinic profile & documents** | Organization branding profile in Core (name, address with Indian states and PIN, GSTIN, registration number, logo, brand colour, footer, time zone) with live letterhead preview; server-side PDFs for invoice, receipt and visit summary; originals archived immutably in `core.documents`, later prints marked as copies; paper size A4/A5 setting | PDFsharp/MigraDoc (MIT) chosen by the owner — ADR-0008; Latin-script PDFs only, Devanagari refused with a pointer to the print view |
 | P1.2 | **Prescriptions** | Practitioner writes a prescription in an encounter: drug name, strength, dose, frequency, duration, instructions (free text lines); signed like a note (fresh MFA); printable PDF with practitioner name and registration number; reprints marked "copy" | Written by the clinician only. No drug database, interaction checking or dose suggestions (not in scope; no AI) |
 | P1.3 | **Treatment estimates** | From the dental treatment plan: priced estimate with lines per procedure/tooth, validity date, patient acceptance recorded (staff-attested); accepted estimate turns into invoice lines; price list per clinic (procedure → price) in Configuration | Patient e-signature on tablet is out of scope for P1 |
 | P1.4 | **Billing for real clinics** | Tax lines (rate per line, tax ID on the invoice, tax summary), discounts (line or invoice, with reason and permission), credit notes for refunds (never edit an issued invoice), daily cash summary, CSV export for the accountant | Tax rates are configuration with **no built-in claim of correctness**; the clinic's accountant confirms them (healthcare-service tax treatment differs by country and service) |

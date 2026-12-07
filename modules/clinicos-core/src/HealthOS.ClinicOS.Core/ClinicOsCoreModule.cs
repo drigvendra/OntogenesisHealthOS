@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using HealthOS.Platform.Documents;
 
 namespace HealthOS.ClinicOS.Core;
 
@@ -28,6 +30,9 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         services.AddScoped<BillingService>();
         services.AddScoped<ClinicReports>();
         services.AddScoped<IClinicRecords, ClinicRecords>();
+        services.AddScoped<ClinicDocuments>();
+        services.TryAddSingleton<IPdfRenderer, PdfRenderer>();
+        services.Configure<DocumentOptions>(configuration.GetSection("Documents"));
     }
 
     public override void MapEndpoints(IEndpointRouteBuilder endpoints)
@@ -180,9 +185,36 @@ public sealed class ClinicOsCoreModule : HealthOsModule
                 await b.ReceiptAsync(id, paymentId, ct) is { } r ? Results.Ok(r) : Results.NotFound())
             .RequirePermission(BillingService.Permission);
 
+        // Printed documents (first print is the archived original; later prints are marked as copies)
+        g.MapGet("/invoices/{id:guid}/pdf", async (Guid id, ClinicDocuments docs, CancellationToken ct) => Pdf(await docs.InvoiceAsync(id, ct)))
+            .RequirePermission(BillingService.Permission);
+
+        g.MapGet("/invoices/{id:guid}/payments/{paymentId:guid}/receipt.pdf", async (Guid id, Guid paymentId, ClinicDocuments docs, CancellationToken ct) =>
+                Pdf(await docs.ReceiptAsync(id, paymentId, ct)))
+            .RequirePermission(BillingService.Permission);
+
+        g.MapGet("/encounters/{id:guid}/summary.pdf", async (Guid id, ClaimsPrincipal user, ClinicDocuments docs, CancellationToken ct) =>
+                Pdf(await docs.VisitSummaryAsync(id, user, ct)))
+            .RequirePermission(PatientService.ReadPermission);
+
         // Reports
         g.MapGet("/reports/summary", async (DateOnly? from, DateOnly? to, ClinicReports reports, CancellationToken ct) => ToResult(await reports.SummaryAsync(from, to, ct)))
             .RequirePermission(ClinicReports.Permission);
+    }
+
+    private static IResult Pdf(ClinicResult<GeneratedPdf> r) =>
+        r.Value is { } pdf
+            ? new PdfFileResult(pdf)
+            : ToResult(r);
+
+    private sealed class PdfFileResult(GeneratedPdf pdf) : IResult
+    {
+        public Task ExecuteAsync(HttpContext httpContext)
+        {
+            httpContext.Response.Headers["X-Document-Copy"] = pdf.Original ? "original" : "duplicate";
+            httpContext.Response.Headers.CacheControl = "no-store";
+            return Results.File(pdf.Bytes, "application/pdf", pdf.FileName).ExecuteAsync(httpContext);
+        }
     }
 
     private static IResult ToResult<T>(ClinicResult<T> r, Func<T, string>? createdAt = null)

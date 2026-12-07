@@ -2,11 +2,11 @@
   "$schema": "../../packages/module-sdk/schema/module-manifest.v1.schema.json",
   "id": "core.tenancy",
   "kind": "platform",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "displayName": "Tenancy and organization structure",
   "requiresCore": "^0.1.0",
   "dependencies": [{ "id": "core.audit", "version": "^0.1.0" }],
-  "capabilities": ["tenants", "organizations", "sites", "departments"],
+  "capabilities": ["tenants", "organizations", "sites", "departments", "brand-profile"],
   "permissions": [
     { "code": "core.tenancy.structure.read", "description": "View the tenant's organizations, sites and departments" },
     { "code": "core.tenancy.structure.manage", "description": "Create organizations, sites and departments", "requiresMfa": true },
@@ -16,7 +16,7 @@
   "settings": [{ "key": "core.tenancy.locale.language", "type": "Enum", "description": "Default user-interface language.", "default": "en", "options": ["en", "hi", "de", "fr"], "allowedScopes": ["Global", "Country", "Organization", "Site", "User"], "merge": "FirstRole" }],
   "contracts": {
     "provides": {
-      "api": [{ "name": "core-tenancy-api", "version": "0.1.0" }],
+      "api": [{ "name": "core-tenancy-api", "version": "0.1.1" }],
       "events": []
     }
   },

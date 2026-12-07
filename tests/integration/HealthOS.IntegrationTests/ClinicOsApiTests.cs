@@ -9,6 +9,7 @@ using HealthOS.Core.Identity.Contracts;
 using HealthOS.Core.Identity.Data;
 using HealthOS.Core.Tenancy;
 using HealthOS.Core.Tenancy.Contracts;
+using HealthOS.Platform.Documents;
 using HealthOS.Modules.Sdk.Context;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -329,6 +330,115 @@ public sealed class ClinicOsApiTests(PostgresFixture db) : IAsyncLifetime
 
         var bare = await SetupAsync(template: false);
         Assert.Equal(HttpStatusCode.NotFound, (await _api.As(bare.DoctorA, bare.Tenant).GetAsync("/api/clinicos/patients?q=ab", Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Organization_profile_validates_indian_details_and_brands_archived_pdf_documents()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var c = await SetupAsync();
+        var admin = Doctor(c);
+
+        // Branding: defaults until saved; Indian GSTIN and PIN code are checked; PNG/JPEG logo only.
+        var initial = await Ok<BrandProfile>(await admin.GetAsync("/api/core/tenancy/profile", Ct));
+        Assert.False(initial.Saved);
+        Assert.Equal(("IN", "GSTIN", "Asia/Kolkata"), (initial.CountryCode, initial.TaxIdLabel, initial.TimeZone));
+        var bad = await admin.PutAsJsonAsync("/api/core/tenancy/profile", new { displayName = "Synthetic Smile Dental", countryCode = "IN", taxId = "12345", postalCode = "40001", brandColor = "blue" }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        var problems = await bad.Content.ReadAsStringAsync(Ct);
+        foreach (var field in new[] { "taxId", "postalCode", "brandColor" })
+        {
+            Assert.Contains(field, problems, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(HttpStatusCode.Conflict, (await UploadLogo(admin, Png)).StatusCode);
+        var saved = await Ok<BrandProfile>(await admin.PutAsJsonAsync("/api/core/tenancy/profile", new
+        {
+            displayName = "Synthetic Smile Dental", addressLine1 = "12 Example Road", city = "Mumbai", state = "Maharashtra", postalCode = "400001", countryCode = "IN",
+            phone = "+91 22 0000 0000", taxId = "27aaapl1234c1z5", registrationNumber = "SYN-CLINIC-001", brandColor = "#0f766e", documentFooter = "Synthetic clinic for testing",
+        }, Ct));
+        Assert.Equal(("27AAAPL1234C1Z5", "#0F766E", true), (saved.TaxId, saved.BrandColor, saved.Saved));
+        Assert.Equal(HttpStatusCode.BadRequest, (await UploadLogo(admin, "not an image"u8.ToArray())).StatusCode);
+        Assert.True((await Ok<BrandProfile>(await UploadLogo(admin, Png))).HasLogo);
+        Assert.Equal(Png, await admin.GetByteArrayAsync("/api/core/tenancy/profile/logo", Ct));
+        Assert.Equal(HttpStatusCode.Forbidden, (await Desk(c).PutAsJsonAsync("/api/core/tenancy/profile", new { displayName = "x", countryCode = "IN" }, Ct)).StatusCode);
+
+        // Invoice: only final invoices print; the first print is the archived original, later prints are copies.
+        var (patient, _, enc) = await ReadyEncounterAsync(c);
+        var invoice = await Ok<InvoiceDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/invoices",
+            new { patientId = patient.Id, lines = new[] { new { description = "Consultation", quantity = 1, unitPriceMinor = 50000L } } }, Ct), HttpStatusCode.Created);
+        Assert.Equal(HttpStatusCode.Conflict, (await Desk(c).GetAsync($"/api/clinicos/invoices/{invoice.Id}/pdf", Ct)).StatusCode);
+        await Ok<InvoiceDto>(await Desk(c).PostAsync($"/api/clinicos/invoices/{invoice.Id}/issue", null, Ct));
+        var original = await Desk(c).GetAsync($"/api/clinicos/invoices/{invoice.Id}/pdf", Ct);
+        Assert.Equal(HttpStatusCode.OK, original.StatusCode);
+        Assert.Equal("application/pdf", original.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("original", original.Headers.GetValues("X-Document-Copy").Single());
+        var bytes = await original.Content.ReadAsByteArrayAsync(Ct);
+        Assert.Equal("%PDF-"u8.ToArray(), bytes[..5]);
+        var copy = await Desk(c).GetAsync($"/api/clinicos/invoices/{invoice.Id}/pdf", Ct);
+        Assert.Equal("duplicate", copy.Headers.GetValues("X-Document-Copy").Single());
+
+        // The original is in the document store (classified PHI) with its fingerprint.
+        var library = await (await admin.GetAsync("/api/core/documents/", Ct)).Content.ReadAsStringAsync(Ct);
+        Assert.Contains($"Invoice {invoice.Number}", library, StringComparison.Ordinal);
+        Assert.Contains("phi", library, StringComparison.Ordinal);
+
+        // Receipt and visit summary (only once the note is signed).
+        var receipt = await Ok<ReceiptDto>(await Desk(c).PostAsJsonAsync($"/api/clinicos/invoices/{invoice.Id}/payments", new { amountMinor = 50000, method = "upi" }, Ct), HttpStatusCode.Created);
+        var rpdf = await Desk(c).GetAsync($"/api/clinicos/invoices/{invoice.Id}/payments/{receipt.PaymentId}/receipt.pdf", Ct);
+        Assert.Equal(HttpStatusCode.OK, rpdf.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Doctor(c).GetAsync($"/api/clinicos/encounters/{enc.Id}/summary.pdf", Ct)).StatusCode);
+        await Ok<EncounterDto>(await Doctor(c).PutAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/note", Soap(), Ct));
+        await Ok<EncounterDto>(await Doctor(c, fresh: true).PostAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/note/sign", new { signatureMeaning = "Reviewed" }, Ct));
+        var summary = await Doctor(c).GetAsync($"/api/clinicos/encounters/{enc.Id}/summary.pdf", Ct);
+        Assert.Equal(HttpStatusCode.OK, summary.StatusCode);
+        Assert.Equal("original", summary.Headers.GetValues("X-Document-Copy").Single());
+
+        // The PDF engine cannot print Devanagari: it refuses clearly instead of printing broken text (ADR-0008).
+        var hindi = await Ok<PatientDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/patients",
+            new { givenName = "राम", familyName = "Synthetic", dateOfBirth = "1970-02-02", sex = "male" }, Ct), HttpStatusCode.Created);
+        var hindiInvoice = await Ok<InvoiceDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/invoices",
+            new { patientId = hindi.Id, lines = new[] { new { description = "Consultation", quantity = 1, unitPriceMinor = 100L } } }, Ct), HttpStatusCode.Created);
+        await Ok<InvoiceDto>(await Desk(c).PostAsync($"/api/clinicos/invoices/{hindiInvoice.Id}/issue", null, Ct));
+        var refused = await Desk(c).GetAsync($"/api/clinicos/invoices/{hindiInvoice.Id}/pdf", Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("print view", await refused.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+
+        var audit = await AuditAsync(c.Tenant);
+        Assert.Contains(audit, a => a.Action == "clinicos.document.issued");
+        Assert.Contains(audit, a => a.Action == "clinicos.document.reprinted");
+        Assert.Contains(audit, a => a.Action == "core.tenancy.brand-profile.updated");
+    }
+
+    [Fact]
+    public void Pdf_renderer_produces_documents_and_detects_unsupported_scripts()
+    {
+        var brand = new PrintBrand("Synthetic Smile Dental", ["12 Example Road", "Mumbai, Maharashtra 400001"], TaxIdLabel: "GSTIN", TaxId: "27AAAPL1234C1Z5", Logo: Png, BrandColor: "#0F766E");
+        var doc = new PrintDocument("Invoice", "INV-000001", brand,
+        [
+            new FactsBlock([("Patient", "Asha Synthetic"), ("Date", "7 Dec 2026")]),
+            new TableBlock([new TableColumn("Item", 4), new TableColumn("Amount", 2, Align.Right)], [["Consultation", Money.Format(50000, "INR")]], [("Total", Money.Format(50000, "INR"), true)]),
+            new SignatureBlock("Dr Synthetic", "BDS", DateTimeOffset.UtcNow, "Reviewed", new string('a', 64)),
+        ], PaperSize.A5, DocumentOptions.SyntheticBanner, "Asia/Kolkata");
+        var result = new PdfRenderer().Render(doc);
+        Assert.Null(result.Problem);
+        Assert.Equal("%PDF-"u8.ToArray(), result.Pdf![..5]);
+        Assert.Equal("₹500.00", Money.Format(50000, "INR"));
+        Assert.Equal("₹1,00,000.00", Money.Format(10000000, "INR"));
+        Assert.NotNull(PdfRenderer.UnsupportedText(doc with { Title = "बिल" }));
+        Assert.Null(PdfRenderer.UnsupportedText(doc with { Title = "Facture – José Müller" }));
+    }
+
+    /// <summary>A valid 1×1 PNG.</summary>
+    private static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+
+    private static Task<HttpResponseMessage> UploadLogo(HttpClient c, byte[] bytes)
+    {
+        var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(bytes);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+        form.Add(file, "file", "logo.png");
+        return c.PutAsync("/api/core/tenancy/profile/logo", form, Ct);
     }
 
     private sealed record AuditRow(string Action, string Details);

@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
 import {
   AlertTriangle, Blocks, Bot, Building2, FileCog, FileText, Gauge, GraduationCap, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users,
-  Building, History, ClipboardCheck, FileCheck, HeartPulse, CalendarDays, Stethoscope, ListTodo, Wallet, Toothbrush, Eye,
+  Building, History, ClipboardCheck, FileCheck, HeartPulse, CalendarDays, Stethoscope, ListTodo, Wallet, Toothbrush, Eye, Stamp,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
@@ -27,6 +27,7 @@ import {
 import {
   AppointmentsPage, BillingPage, ClinicHomePage, EncounterPage, FollowUpsPage, InvoicePage, PatientPage, PatientsPage, PractitionersPage, ReceiptPage,
 } from "./pages/Clinic";
+import { BrandingPage } from "./pages/Branding";
 import { DentalChartPage, DentalHomePage, VisionHomePage, VisionRecordPage } from "./pages/Specialty";
 
 export function App() {
@@ -83,6 +84,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
         ? [
             { label: "Organization", href: "/structure", icon: <Building2 /> },
             { label: "Members & roles", href: "/members", icon: <Users /> },
+            { label: "Branding & documents", href: "/organization/branding", icon: <Stamp /> },
           ]
         : [],
     },
@@ -183,6 +185,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
           <>
             <Route path="/structure" element={<StructurePage />} />
             <Route path="/members" element={<MembersPage />} />
+            <Route path="/organization/branding" element={<BrandingPage />} />
             <Route path="/documents" element={<DocumentsPage />} />
             <Route path="/documents/:documentId" element={<DocumentPage />} />
             <Route path="/workflows" element={<WorkflowsPage />} />

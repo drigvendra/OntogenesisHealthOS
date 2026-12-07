@@ -572,3 +572,29 @@ describe("Specialty packs", () => {
     await expectNoAxeViolations(container);
   });
 });
+
+describe("Branding & documents", () => {
+  it("validates the profile on the server and previews the letterhead live", async () => {
+    window.history.pushState({}, "", "/organization/branding");
+    mockApi({
+      "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+      "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+      "/api/core/navigation": () => ({ status: 200, body: [] }),
+      "/api/core/tenancy/profile": (init) => init?.method === "PUT"
+        ? { status: 400, body: { title: "One or more validation errors occurred.", errors: { taxId: ["A GSTIN has 15 characters, e.g. 27AAAAA0000A1Z5."] } } }
+        : { status: 200, body: { displayName: "Sunrise Clinic", legalName: null, addressLine1: null, addressLine2: null, city: null, state: null, postalCode: null,
+            countryCode: "IN", phone: null, email: null, website: null, taxId: null, taxIdLabel: "GSTIN", registrationNumber: null, brandColor: null,
+            documentFooter: null, timeZone: "Asia/Kolkata", hasLogo: false, saved: false, updatedAt: null } },
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByText("Not saved yet")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Name on documents"), { target: { value: "Synthetic Smile Dental" } });
+    expect(screen.getByLabelText("Letterhead preview")).toHaveTextContent("Synthetic Smile Dental");
+    expect(screen.getByLabelText("State / union territory")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("GSTIN (optional)"), { target: { value: "12345" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    expect(await screen.findByText("A GSTIN has 15 characters, e.g. 27AAAAA0000A1Z5.")).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+  });
+});

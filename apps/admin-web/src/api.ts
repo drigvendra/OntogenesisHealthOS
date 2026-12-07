@@ -184,7 +184,10 @@ export const upload = <T>(path: string, form: FormData) => api<T>(path, { method
 /** Downloads a file through the API (the CSRF header rules out plain links). */
 export async function download(path: string, fileName: string): Promise<void> {
   const res = await fetch(path, { headers: { "X-CSRF": "1" }, credentials: "same-origin" });
-  if (!res.ok) throw new ApiError(res.status, defaultMessage(res.status));
+  if (!res.ok) {
+    const body = await res.json().catch(() => null) as { title?: string } | null;
+    throw new ApiError(res.status, body?.title ?? defaultMessage(res.status), {}, body);
+  }
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement("a");
   a.href = url;

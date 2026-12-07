@@ -162,6 +162,19 @@ public sealed class Payment
     public Guid ReceivedBy { get; set; }
 }
 
+public sealed class IssuedDocument
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public required string Kind { get; set; }
+    public Guid SubjectId { get; set; }
+    public Guid PatientId { get; set; }
+    public Guid CoreDocumentId { get; set; }
+    public required string Sha256 { get; set; }
+    public DateTimeOffset IssuedAt { get; set; }
+    public Guid IssuedBy { get; set; }
+}
+
 public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) : ModuleDbContext(options)
 {
     public const string SchemaName = "clinicos";
@@ -178,10 +191,24 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<IssuedDocument> IssuedDocuments => Set<IssuedDocument>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<IssuedDocument>(e =>
+        {
+            e.ToTable("issued_document");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.Kind).HasColumnName("kind");
+            e.Property(x => x.SubjectId).HasColumnName("subject_id");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.CoreDocumentId).HasColumnName("core_document_id");
+            e.Property(x => x.Sha256).HasColumnName("sha256");
+            e.Property(x => x.IssuedAt).HasColumnName("issued_at");
+            e.Property(x => x.IssuedBy).HasColumnName("issued_by");
+        });
         modelBuilder.Entity<Patient>(e =>
         {
             e.ToTable("patient");

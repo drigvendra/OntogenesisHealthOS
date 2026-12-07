@@ -47,13 +47,17 @@ public sealed partial class CoreTenancyModule : HealthOsModule
     {
         services.AddModuleDatabase<TenancyDbContext>(Manifest.Id, TenancyDbContext.SchemaName);
         services.AddScoped<ITenantDirectory, TenantDirectory>();
+        services.AddScoped<BrandProfileService>();
+        services.AddScoped<IBrandProfileProvider>(sp => sp.GetRequiredService<BrandProfileService>());
         services.AddOptions<TenancyOptions>().Bind(configuration.GetSection("Platform"));
     }
 
     public override void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
         MapPlatformEndpoints(endpoints.MapGroup("/api/platform/tenants").WithTags("platform.tenants"));
-        MapTenantEndpoints(endpoints.MapGroup("/api/core/tenancy").WithTags("core.tenancy"));
+        var tenant = endpoints.MapGroup("/api/core/tenancy").WithTags("core.tenancy");
+        MapTenantEndpoints(tenant);
+        BrandProfileService.Map(tenant);
     }
 
     private static void MapPlatformEndpoints(RouteGroupBuilder g)

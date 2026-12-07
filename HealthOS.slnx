@@ -79,6 +79,10 @@
   <Folder Name="/packages/module-sdk/tests/">
     <Project Path="packages/module-sdk/tests/HealthOS.Modules.Sdk.Tests/HealthOS.Modules.Sdk.Tests.csproj" />
   </Folder>
+  <Folder Name="/packages/platform-documents/" />
+  <Folder Name="/packages/platform-documents/src/">
+    <Project Path="packages/platform-documents/src/HealthOS.Platform.Documents/HealthOS.Platform.Documents.csproj" />
+  </Folder>
   <Folder Name="/packages/platform-data/" />
   <Folder Name="/packages/platform-data/src/">
     <Project Path="packages/platform-data/src/HealthOS.Platform.Data/HealthOS.Platform.Data.csproj" />

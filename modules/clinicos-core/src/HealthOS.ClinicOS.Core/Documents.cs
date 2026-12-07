@@ -1,0 +1,210 @@
+using System.Globalization;
+using System.Security.Claims;
+using HealthOS.ClinicOS.Core.Contracts;
+using HealthOS.Core.Documents.Contracts;
+using HealthOS.Core.Tenancy.Contracts;
+using HealthOS.Modules.Sdk.Configuration;
+using HealthOS.Modules.Sdk.Context;
+using HealthOS.Platform.Data;
+using HealthOS.Platform.Documents;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace HealthOS.ClinicOS.Core;
+
+public sealed record GeneratedPdf(byte[] Bytes, string FileName, bool Original);
+
+/// <summary>
+/// Printable clinic documents. The first print of an invoice, receipt or visit summary is the original: it is stored
+/// immutably in core.documents (classified PHI) and recorded here; every later print says "DUPLICATE COPY". Documents
+/// are produced only from final records (issued or void invoices, recorded payments, signed notes), so copies always
+/// match the original. Every print is audited.
+/// </summary>
+public sealed class ClinicDocuments(
+    ClinicDbContext db, BillingService billing, ClinicalService clinical, IBrandProfileProvider brand, IDocumentStore store, IPdfRenderer renderer,
+    ISettingsReader settings, IOptions<DocumentOptions> options, IRequestContext ctx, TimeProvider clock)
+{
+    public const string PaperSetting = "clinicos.documents.paperSize";
+
+    public async Task<ClinicResult<GeneratedPdf>> InvoiceAsync(Guid invoiceId, CancellationToken ct)
+    {
+        if (await billing.GetAsync(invoiceId, ct).ConfigureAwait(false) is not { } inv)
+        {
+            return ClinicResult<GeneratedPdf>.NotFound("Invoice");
+        }
+
+        if (inv.Status == "draft")
+        {
+            return ClinicResult<GeneratedPdf>.Fail(ClinicProblems.Conflict, "Issue the invoice before printing it.");
+        }
+
+        var (b, tz) = await BrandAsync(ct).ConfigureAwait(false);
+        var blocks = new List<PrintBlock>
+        {
+            new FactsBlock([("Invoice no.", inv.Number), ("Date", inv.IssuedAt is { } d ? PdfRenderer.Local(d, tz) : "—"), ("Patient", inv.PatientName), ("Patient ID", inv.Mrn)]),
+            Lines(inv.Lines, inv.Currency, [("Total", Money.Format(inv.TotalMinor, inv.Currency), true), ("Paid", Money.Format(inv.PaidMinor, inv.Currency), false),
+                ("Balance due", Money.Format(inv.Status == "issued" ? inv.BalanceMinor : 0, inv.Currency), true)]),
+        };
+        if (inv.Status == "void")
+        {
+            blocks.Insert(0, new ParagraphBlock($"VOID — {inv.VoidReason}"));
+        }
+
+        return await IssueAsync("invoice", invoiceId, inv.PatientId, $"{inv.Number}.pdf", new PrintDocument("Invoice", inv.Number, b, blocks, await PaperAsync(ct).ConfigureAwait(false), null, tz), ct)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<ClinicResult<GeneratedPdf>> ReceiptAsync(Guid invoiceId, Guid paymentId, CancellationToken ct)
+    {
+        if (await billing.ReceiptAsync(invoiceId, paymentId, ct).ConfigureAwait(false) is not { } r ||
+            await billing.GetAsync(invoiceId, ct).ConfigureAwait(false) is not { } inv)
+        {
+            return ClinicResult<GeneratedPdf>.NotFound("Receipt");
+        }
+
+        var (b, tz) = await BrandAsync(ct).ConfigureAwait(false);
+        var blocks = new List<PrintBlock>
+        {
+            new FactsBlock([("Receipt no.", r.ReceiptNumber), ("Date", PdfRenderer.Local(r.ReceivedAt, tz)), ("Patient", r.PatientName), ("Patient ID", r.Mrn),
+                ("Invoice no.", r.InvoiceNumber), ("Payment", Method(r.Method) + (r.Reference is null ? "" : $" · {r.Reference}"))]),
+            Lines(r.Lines, r.Currency, [("Invoice total", Money.Format(r.InvoiceTotalMinor, r.Currency), false), ("Received with this receipt", Money.Format(r.AmountMinor, r.Currency), true),
+                ("Balance remaining", Money.Format(r.BalanceAfterMinor, r.Currency), false)]),
+            new ParagraphBlock($"Received by {r.ReceivedByName ?? "—"}.", Muted: true),
+        };
+        return await IssueAsync("receipt", paymentId, inv.PatientId, $"{r.ReceiptNumber}.pdf", new PrintDocument("Receipt", r.ReceiptNumber, b, blocks, await PaperAsync(ct).ConfigureAwait(false), null, tz), ct)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<ClinicResult<GeneratedPdf>> VisitSummaryAsync(Guid encounterId, ClaimsPrincipal user, CancellationToken ct)
+    {
+        if (await clinical.GetAsync(encounterId, user, ct).ConfigureAwait(false) is not { } e)
+        {
+            return ClinicResult<GeneratedPdf>.NotFound("Encounter");
+        }
+
+        if (e.Notes.FirstOrDefault(n => n.Status == "signed") is not { } note)
+        {
+            return ClinicResult<GeneratedPdf>.Fail(ClinicProblems.Conflict, "A visit summary can be printed once the note is signed.");
+        }
+
+        if (e.Notes.Any(n => n.Status == "draft"))
+        {
+            return ClinicResult<GeneratedPdf>.Fail(ClinicProblems.Conflict, "An amendment is in progress; sign it before printing the summary.");
+        }
+
+        var patient = await db.Patients.AsNoTracking().SingleAsync(p => p.Id == e.PatientId, ct).ConfigureAwait(false);
+        var practitioner = await db.Practitioners.AsNoTracking().SingleAsync(p => p.Id == e.PractitionerId, ct).ConfigureAwait(false);
+        var (b, tz) = await BrandAsync(ct).ConfigureAwait(false);
+        var age = Age(patient.DateOfBirth, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
+        var blocks = new List<PrintBlock>
+        {
+            new FactsBlock([("Patient", e.PatientName), ("Patient ID", e.Mrn),
+                ("Date of birth", patient.DateOfBirth.ToString("d MMM yyyy", CultureInfo.InvariantCulture) + $" ({age} y)"), ("Sex", patient.Sex),
+                ("Visit", PdfRenderer.Local(e.StartedAt, tz)), ("Practitioner", practitioner.DisplayName + " · " + practitioner.Specialty)]),
+        };
+        foreach (var (label, text) in new[] { ("Presenting complaint (subjective)", note.Subjective), ("Examination (objective)", note.Objective), ("Assessment", note.Assessment), ("Plan", note.Plan) })
+        {
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                blocks.Add(new HeadingBlock(label));
+                blocks.Add(new ParagraphBlock(text));
+            }
+        }
+
+        var followUps = e.FollowUps.Where(f => f.Status == "open").ToList();
+        if (followUps.Count > 0)
+        {
+            blocks.Add(new HeadingBlock("Follow-up"));
+            blocks.Add(new ParagraphBlock(string.Join("\n", followUps.Select(f => $"• {f.Description} — by {f.DueOn.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}"))));
+        }
+
+        if (note.Version > 1)
+        {
+            blocks.Add(new ParagraphBlock($"This summary reflects amendment {note.Version - 1} of the note: {note.AmendmentReason}", Muted: true));
+        }
+
+        blocks.Add(new SignatureBlock(note.SignedByName ?? practitioner.DisplayName,
+            practitioner.RegistrationNumber is null ? practitioner.Specialty : $"{practitioner.Specialty}, reg. no. {practitioner.RegistrationNumber}",
+            note.SignedAt!.Value, note.SignatureMeaning ?? "", note.SignatureSha256));
+
+        // A visit summary is per note version: an amendment produces a new original.
+        return await IssueAsync("visit-summary", note.Id, e.PatientId, $"visit-{e.Mrn}-{e.StartedAt:yyyyMMdd}-v{note.Version}.pdf",
+            new PrintDocument("Visit summary", e.Mrn, b, blocks, await PaperAsync(ct).ConfigureAwait(false), null, tz), ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Renders; the first time archives the original in core.documents, afterwards marks the print as a duplicate copy.</summary>
+    private async Task<ClinicResult<GeneratedPdf>> IssueAsync(string kind, Guid subjectId, Guid patientId, string fileName, PrintDocument doc, CancellationToken ct)
+    {
+        var existing = await db.IssuedDocuments.AsNoTracking().SingleOrDefaultAsync(d => d.Kind == kind && d.SubjectId == subjectId, ct).ConfigureAwait(false);
+        var banner = options.Value.Banner;
+        if (existing is not null)
+        {
+            banner = string.IsNullOrWhiteSpace(banner) ? "DUPLICATE COPY" : banner + " · DUPLICATE COPY";
+        }
+
+        var rendered = renderer.Render(doc with { Banner = string.IsNullOrWhiteSpace(banner) ? null : banner });
+        if (rendered.Pdf is not { } pdf)
+        {
+            return ClinicResult<GeneratedPdf>.Fail(ClinicProblems.Validation, rendered.Problem ?? "The document could not be produced.");
+        }
+
+        var details = new Dictionary<string, object?> { ["kind"] = kind, ["subjectId"] = subjectId };
+        if (existing is not null)
+        {
+            await db.AppendAuditAsync(new AuditRecord("clinicos.document.reprinted", "patient", patientId.ToString(), Details: details), ct).ConfigureAwait(false);
+            return ClinicResult<GeneratedPdf>.Ok(new GeneratedPdf(pdf, fileName, false));
+        }
+
+        UploadResult stored;
+        await using (var content = new MemoryStream(pdf))
+        {
+            stored = await store.CreateAsync($"{doc.Title} {doc.Reference}".Trim(), DocumentClassification.Phi, fileName, content, ct).ConfigureAwait(false);
+        }
+
+        if (stored.Document is not { } coreDoc)
+        {
+            return ClinicResult<GeneratedPdf>.Fail(ClinicProblems.Conflict, stored.Problem ?? "The original could not be archived.");
+        }
+
+        var sha = coreDoc.Versions[0].Sha256;
+        db.IssuedDocuments.Add(new IssuedDocument
+        {
+            Id = Guid.CreateVersion7(clock.GetUtcNow()), TenantId = ctx.TenantId!.Value, Kind = kind, SubjectId = subjectId, PatientId = patientId,
+            CoreDocumentId = coreDoc.Id, Sha256 = sha, IssuedAt = clock.GetUtcNow(), IssuedBy = ctx.UserId!.Value,
+        });
+        details["coreDocumentId"] = coreDoc.Id;
+        details["sha256"] = sha;
+        try
+        {
+            await db.SaveChangesWithAuditAsync(new AuditRecord("clinicos.document.issued", "patient", patientId.ToString(), Details: details), ct).ConfigureAwait(false);
+        }
+        catch (DbUpdateException ex) when (ClinicDb.IsUnique(ex))
+        {
+            // Two first prints at the same moment: the other one is the original; this one is a copy.
+            return await IssueAsync(kind, subjectId, patientId, fileName, doc, ct).ConfigureAwait(false);
+        }
+
+        return ClinicResult<GeneratedPdf>.Ok(new GeneratedPdf(pdf, fileName, true));
+    }
+
+    private async Task<(PrintBrand Brand, string TimeZone)> BrandAsync(CancellationToken ct)
+    {
+        var (p, logo) = await brand.GetAsync(ct).ConfigureAwait(false);
+        var cityLine = string.Join(" ", new[] { string.Join(", ", new[] { p.City, p.State }.Where(s => !string.IsNullOrWhiteSpace(s))), p.PostalCode }
+            .Where(s => !string.IsNullOrWhiteSpace(s)));
+        var address = new[] { p.AddressLine1, p.AddressLine2, cityLine }.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!).ToList();
+        return (new PrintBrand(p.DisplayName, address, p.Phone, p.Email, p.Website, p.TaxIdLabel, p.TaxId, p.RegistrationNumber, logo, p.BrandColor, p.DocumentFooter), p.TimeZone);
+    }
+
+    private async Task<PaperSize> PaperAsync(CancellationToken ct) =>
+        (await settings.GetAsync(PaperSetting, null, ct).ConfigureAwait(false)).Value.GetString() == "A5" ? PaperSize.A5 : PaperSize.A4;
+
+    private static TableBlock Lines(IReadOnlyList<InvoiceLineDto> lines, string currency, IReadOnlyList<(string, string, bool)> totals) =>
+        new([new TableColumn("Description", 5), new TableColumn("Qty", 1, Align.Right), new TableColumn("Unit price", 2, Align.Right), new TableColumn("Amount", 2, Align.Right)],
+            lines.Select(l => (IReadOnlyList<string>)[l.Description, l.Quantity.ToString(CultureInfo.InvariantCulture), Money.Format(l.UnitPriceMinor, currency), Money.Format(l.AmountMinor, currency)]).ToList(),
+            totals);
+
+    private static string Method(string m) => m switch { "upi" => "UPI", "bank-transfer" => "Bank transfer", _ => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(m) };
+
+    private static int Age(DateOnly dob, DateOnly today) => today.Year - dob.Year - (today < dob.AddYears(today.Year - dob.Year) ? 1 : 0);
+}

@@ -102,6 +102,33 @@ public sealed class TenancyDbContext(DbContextOptions<TenancyDbContext> options)
         modelBuilder.Entity<Department>().HasOne<Site>().WithMany()
             .HasForeignKey(d => new { d.TenantId, d.SiteId }).HasPrincipalKey(s => new { s.TenantId, s.Id });
 
+        modelBuilder.Entity<BrandProfileRow>(e =>
+        {
+            e.ToTable("brand_profile");
+            e.HasKey(x => x.TenantId);
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.DisplayName).HasColumnName("display_name");
+            e.Property(x => x.LegalName).HasColumnName("legal_name");
+            e.Property(x => x.AddressLine1).HasColumnName("address_line1");
+            e.Property(x => x.AddressLine2).HasColumnName("address_line2");
+            e.Property(x => x.City).HasColumnName("city");
+            e.Property(x => x.State).HasColumnName("state");
+            e.Property(x => x.PostalCode).HasColumnName("postal_code");
+            e.Property(x => x.CountryCode).HasColumnName("country_code");
+            e.Property(x => x.Phone).HasColumnName("phone");
+            e.Property(x => x.Email).HasColumnName("email");
+            e.Property(x => x.Website).HasColumnName("website");
+            e.Property(x => x.TaxId).HasColumnName("tax_id");
+            e.Property(x => x.RegistrationNumber).HasColumnName("registration_number");
+            e.Property(x => x.BrandColor).HasColumnName("brand_color");
+            e.Property(x => x.DocumentFooter).HasColumnName("document_footer");
+            e.Property(x => x.TimeZone).HasColumnName("time_zone");
+            e.Property(x => x.Logo).HasColumnName("logo");
+            e.Property(x => x.LogoContentType).HasColumnName("logo_content_type");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+        });
+
         modelBuilder.Entity<Department>(e =>
         {
             e.ToTable("department");

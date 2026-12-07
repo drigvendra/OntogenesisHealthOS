@@ -9,10 +9,12 @@
     { "id": "core.audit", "version": "^0.1.0" },
     { "id": "core.configuration", "version": "^0.1.0" },
     { "id": "core.identity", "version": "^0.2.0" },
-    { "id": "core.notifications", "version": "^0.1.0" }
+    { "id": "core.notifications", "version": "^0.1.0" },
+    { "id": "core.tenancy", "version": "^0.1.1" },
+    { "id": "core.documents", "version": "^0.1.0" }
   ],
   "license": { "productCode": "CLINICOS", "feature": "core" },
-  "capabilities": ["patient-registry", "appointments", "encounters", "clinical-notes", "follow-ups", "billing", "clinic-reporting"],
+  "capabilities": ["patient-registry", "appointments", "encounters", "clinical-notes", "follow-ups", "billing", "clinic-reporting", "printed-documents"],
   "permissions": [
     { "code": "clinicos.patients.read", "description": "Find patients and open their records (every opening is logged)" },
     { "code": "clinicos.patients.register", "description": "Register patients and correct their details" },
@@ -27,6 +29,7 @@
   ],
   "settings": [
     { "key": "clinicos.billing.currency", "type": "Enum", "description": "Currency used for invoices and receipts.", "default": "INR", "options": ["INR", "EUR"], "allowedScopes": ["Global", "Country", "Organization"] },
+    { "key": "clinicos.documents.paperSize", "type": "Enum", "description": "Paper size of printed invoices, receipts and visit summaries.", "default": "A4", "options": ["A4", "A5"], "allowedScopes": ["Global", "Country", "Organization", "Site"] },
     { "key": "clinicos.appointments.defaultMinutes", "type": "Integer", "description": "Default appointment length.", "default": 15, "min": 5, "max": 240, "unit": "minutes", "allowedScopes": ["Global", "Industry", "Organization", "Site"] }
   ],
   "ui": { "routes": [{ "path": "/clinic", "app": "admin-web", "permission": "clinicos.patients.read" }] },

@@ -2,14 +2,14 @@ import {
   Alert, Badge, Button, Card, DataTable, EmptyState, HelpPanel, PageHeader, SelectField, StatCard, TextAreaField, TextField,
 } from "@healthos/ui-kit";
 import {
-  ArrowLeft, Banknote, BadgeCheck, CalendarDays, ClipboardPlus, FileText, HeartPulse, ListTodo, LogIn, PenLine, Plus, Printer, Receipt,
+  ArrowLeft, Banknote, BadgeCheck, FileDown, CalendarDays, ClipboardPlus, FileText, HeartPulse, ListTodo, LogIn, PenLine, Plus, Printer, Receipt,
   RotateCcw, Search, Stethoscope, UserPlus, UserRound, Users, Wallet,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import {
-  ApiError, loginUrl, post, put, type Appointment, type ClinicCapabilities, type ClinicSummary, type DuplicateCandidate, type Encounter, type FollowUp,
+  ApiError, download, loginUrl, post, put, type Appointment, type ClinicCapabilities, type ClinicSummary, type DuplicateCandidate, type Encounter, type FollowUp,
   type Invoice, type InvoiceSummary, type Patient, type PatientChart, type PatientSummary, type Practitioner, type Receipt as ReceiptData,
 } from "../api";
 import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
@@ -36,6 +36,25 @@ const ageOf = (dob: string) => {
 };
 
 const apptTone = (s: string) => (s === "completed" ? "success" : s === "checked-in" ? "info" : s === "booked" ? "neutral" : "warning");
+
+/** Downloads a server-generated PDF. The first download is the archived original; later ones are marked as copies. */
+function PdfButton({ path, fileName, label = "Download PDF" }: { path: string; fileName: string; label?: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <span className="inline-flex flex-col gap-2">
+      <Button variant="secondary" icon={<FileDown />} disabled={busy} onClick={() => {
+        setBusy(true);
+        setError(null);
+        // Refusals (e.g. a script the PDF engine cannot print) carry the server's explanation.
+        void download(path, fileName)
+          .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "The PDF could not be produced."))
+          .finally(() => setBusy(false));
+      }}>{label}</Button>
+      {error ? <Alert tone="warning" title={error} /> : null}
+    </span>
+  );
+}
 
 function BackLink({ to, label }: { to: string; label: string }) {
   return <Link to={to} className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-text"><ArrowLeft className="size-4" /> {label}</Link>;
@@ -408,6 +427,7 @@ export function EncounterPage() {
       {e ? (
         <>
           <PageHeader icon={<Stethoscope />} title={`Encounter · ${e.patientName}`}
+            actions={latestSigned && !draft ? <PdfButton path={`${path}/summary.pdf`} fileName={`visit-${e.mrn}.pdf`} label="Visit summary PDF" /> : undefined}
             description={<span className="flex flex-wrap items-center gap-2">{formatDate(e.startedAt)} · {e.practitionerName} · <Badge tone={e.status === "closed" ? "success" : "info"}>{e.status}</Badge></span>} />
           <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
             <div className="space-y-6">
@@ -654,6 +674,7 @@ export function InvoicePage() {
       {i ? (
         <>
           <PageHeader icon={<Receipt />} title={`Invoice ${i.number}`}
+            actions={i.status !== "draft" ? <PdfButton path={`${path}/pdf`} fileName={`${i.number}.pdf`} /> : undefined}
             description={<span className="flex flex-wrap items-center gap-2">{i.patientName} · <Badge tone={i.status === "issued" ? "info" : i.status === "void" ? "neutral" : "warning"}>{i.status}</Badge>
               {i.issuedAt ? <span>issued {formatDate(i.issuedAt)}</span> : null}</span>} />
           {i.status === "void" ? <Alert tone="warning" title="Void">{i.voidReason}</Alert> : null}
@@ -767,7 +788,10 @@ export function ReceiptPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between print:hidden">
         <BackLink to={`/clinic/billing/${invoiceId}`} label="Invoice" />
-        <Button variant="secondary" icon={<Printer />} onClick={() => window.print()}>Print</Button>
+        <span className="flex flex-wrap items-start gap-2">
+          <PdfButton path={`${API}/invoices/${invoiceId}/payments/${paymentId}/receipt.pdf`} fileName={`${d?.receiptNumber ?? "receipt"}.pdf`} />
+          <Button variant="secondary" icon={<Printer />} onClick={() => window.print()}>Print view</Button>
+        </span>
       </div>
       <QueryState error={r.error} isPending={r.isPending} label="receipt" />
       {d ? (
