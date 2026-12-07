@@ -14,6 +14,7 @@ import {
 } from "../api";
 import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
 import { SpecialtyLinks } from "./Specialty";
+import { AllergyCard, PrescriptionSection } from "./Prescriptions";
 
 const API = "/api/clinicos";
 const useCaps = () => useApi<ClinicCapabilities>(`${API}/me`).data;
@@ -230,6 +231,7 @@ export function PatientPage() {
               {caps?.manageBilling ? <InvoicesCard rows={c.invoices} /> : null}
             </div>
             <div className="space-y-6">
+              <AllergyCard patientId={c.patient.id} allergies={c.patient.allergies} invalidate={[path]} canEdit={!!caps?.writeNotes} />
               <SpecialtyLinks patientId={c.patient.id} dental={nav.some((n) => n.moduleId === "specialty.dental")} vision={nav.some((n) => n.moduleId === "specialty.vision")} />
               <ConsentCard patient={c.patient} path={path} canManage={!!caps?.manageConsent} />
               {caps?.manageAppointments ? <BookAppointment patientId={c.patient.id} invalidate={[path]} /> : null}
@@ -438,6 +440,8 @@ export function EncounterPage() {
                   ? <SignNote path={path} invalidate={invalidate} />
                   : <Alert tone="info" title={`Waiting for ${e.practitionerName} to sign`}>Only the encounter's practitioner can sign its note.</Alert>
               ) : null}
+              <PrescriptionSection encounterId={e.id} open={e.status === "open"} prescriptions={e.prescriptions} allergies={e.allergies}
+                canWrite={!!caps?.prescribe} canSign={!!caps?.signNotes} isPractitioner={e.practitionerUserId === me} invalidate={invalidate} />
               {e.notes.filter((n) => n.status === "signed").map((n) => (
                 <Card key={n.id} title={`Note · version ${n.version}`} icon={<FileText />}
                   actions={n.superseded ? <Badge>Superseded by an amendment</Badge> : <Badge tone="success">Signed</Badge>}
@@ -448,6 +452,7 @@ export function EncounterPage() {
               ))}
             </div>
             <div className="space-y-6">
+              <AllergyCard patientId={e.patientId} allergies={e.allergies} invalidate={invalidate} canEdit={!!caps?.writeNotes} />
               {e.status === "open" && caps?.writeNotes ? (
                 <Card title="Finish" icon={<BadgeCheck />}>
                   <p className="mb-3 text-sm text-text-muted">An encounter can be closed once its note is signed.</p>

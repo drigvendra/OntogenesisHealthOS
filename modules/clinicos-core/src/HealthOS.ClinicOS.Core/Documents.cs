@@ -132,6 +132,53 @@ public sealed class ClinicDocuments(
             new PrintDocument("Visit summary", e.Mrn, b, blocks, await PaperAsync(ct).ConfigureAwait(false), null, tz), ct).ConfigureAwait(false);
     }
 
+    public async Task<ClinicResult<GeneratedPdf>> PrescriptionAsync(Guid encounterId, Guid prescriptionId, CancellationToken ct)
+    {
+        var rx = await db.Prescriptions.AsNoTracking().SingleOrDefaultAsync(p => p.Id == prescriptionId && p.EncounterId == encounterId, ct).ConfigureAwait(false);
+        if (rx is null)
+        {
+            return ClinicResult<GeneratedPdf>.NotFound("Prescription");
+        }
+
+        if (rx.Status == "draft")
+        {
+            return ClinicResult<GeneratedPdf>.Fail(ClinicProblems.Conflict, "A prescription can be printed once it is signed.");
+        }
+
+        var patient = await db.Patients.AsNoTracking().SingleAsync(p => p.Id == rx.PatientId, ct).ConfigureAwait(false);
+        var practitioner = await db.Practitioners.AsNoTracking().SingleAsync(p => p.Id == rx.PractitionerId, ct).ConfigureAwait(false);
+        var items = await db.PrescriptionItems.AsNoTracking().Where(i => i.PrescriptionId == rx.Id).OrderBy(i => i.Position).ToListAsync(ct).ConfigureAwait(false);
+        var allergies = await db.Allergies.AsNoTracking().Where(a => a.PatientId == rx.PatientId && a.Status == "active").OrderBy(a => a.Substance).ToListAsync(ct).ConfigureAwait(false);
+        var (b, tz) = await BrandAsync(ct).ConfigureAwait(false);
+        var age = Age(patient.DateOfBirth, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
+        var blocks = new List<PrintBlock>();
+        if (rx.Status == "voided")
+        {
+            blocks.Add(new ParagraphBlock($"VOID — {rx.VoidReason}. Do not dispense."));
+        }
+
+        blocks.Add(new FactsBlock([("Patient", $"{patient.GivenName} {patient.FamilyName}"), ("Patient ID", patient.Mrn), ("Age / sex", $"{age} y / {patient.Sex}"),
+            ("Date", PdfRenderer.Local(rx.SignedAt!.Value, tz)), ("Prescriber", practitioner.DisplayName),
+            ("Allergies", allergies.Count == 0 ? "None recorded" : string.Join(", ", allergies.Select(a => a.Reaction is null ? a.Substance : $"{a.Substance} ({a.Reaction})")))]));
+        blocks.Add(new HeadingBlock("Rx"));
+        blocks.Add(new TableBlock(
+            [new TableColumn("#", 0.4), new TableColumn("Medicine", 4), new TableColumn("Dose", 1.6), new TableColumn("Frequency", 1.4), new TableColumn("When", 1.6),
+             new TableColumn("Duration", 1.4), new TableColumn("Qty", 1)],
+            items.Select(i => (IReadOnlyList<string>)[i.Position.ToString(CultureInfo.InvariantCulture), i.Instructions is null ? i.Medicine : $"{i.Medicine}\n{i.Instructions}",
+                i.Dose, i.Frequency, i.Timing ?? "", i.Duration, i.Quantity ?? ""]).ToList()));
+        if (!string.IsNullOrWhiteSpace(rx.Advice))
+        {
+            blocks.Add(new HeadingBlock("Advice"));
+            blocks.Add(new ParagraphBlock(rx.Advice));
+        }
+
+        blocks.Add(new SignatureBlock(practitioner.DisplayName,
+            practitioner.RegistrationNumber is null ? practitioner.Specialty : $"{practitioner.Specialty}, reg. no. {practitioner.RegistrationNumber}",
+            rx.SignedAt.Value, rx.SignatureMeaning ?? "", rx.SignatureSha256));
+        return await IssueAsync("prescription", rx.Id, rx.PatientId, $"{rx.Number}.pdf",
+            new PrintDocument("Prescription", rx.Number, b, blocks, await PaperAsync(ct).ConfigureAwait(false), null, tz), ct).ConfigureAwait(false);
+    }
+
     /// <summary>Renders; the first time archives the original in core.documents, afterwards marks the print as a duplicate copy.</summary>
     private async Task<ClinicResult<GeneratedPdf>> IssueAsync(string kind, Guid subjectId, Guid patientId, string fileName, PrintDocument doc, CancellationToken ct)
     {

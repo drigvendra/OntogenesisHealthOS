@@ -31,6 +31,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         services.AddScoped<ClinicReports>();
         services.AddScoped<IClinicRecords, ClinicRecords>();
         services.AddScoped<ClinicDocuments>();
+        services.AddScoped<PrescriptionService>();
         services.TryAddSingleton<IPdfRenderer, PdfRenderer>();
         services.Configure<DocumentOptions>(configuration.GetSection("Documents"));
     }
@@ -46,7 +47,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
                     await Has(PatientService.ReadPermission), await Has(PatientService.RegisterPermission), await Has(PatientService.ConsentPermission),
                     await Has(SchedulingService.PractitionersPermission), await Has(SchedulingService.AppointmentsPermission),
                     await Has(ClinicalService.WritePermission), await Has(ClinicalService.SignPermission), await Has(ClinicalService.FollowUpPermission),
-                    await Has(BillingService.Permission), await Has(ClinicReports.Permission)));
+                    await Has(BillingService.Permission), await Has(ClinicReports.Permission), await Has(PrescriptionService.WritePermission)));
             })
             .RequireAuthenticatedUser("Tells the signed-in member which ClinicOS actions they may take; every action is still checked on its own endpoint.");
 
@@ -184,6 +185,43 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         g.MapGet("/invoices/{id:guid}/payments/{paymentId:guid}/receipt", async (Guid id, Guid paymentId, BillingService b, CancellationToken ct) =>
                 await b.ReceiptAsync(id, paymentId, ct) is { } r ? Results.Ok(r) : Results.NotFound())
             .RequirePermission(BillingService.Permission);
+
+        // Allergies
+        g.MapPost("/patients/{id:guid}/allergies", async (Guid id, AllergyRequest req, PrescriptionService rx, CancellationToken ct) =>
+                ToResult(await rx.AddAllergyAsync(id, req, ct)))
+            .RequirePermission(ClinicalService.WritePermission);
+
+        g.MapPost("/patients/{id:guid}/allergies/{allergyId:guid}/entered-in-error", async (Guid id, Guid allergyId, AllergyErrorRequest req, PrescriptionService rx, CancellationToken ct) =>
+                ToResult(await rx.MarkAllergyInErrorAsync(id, allergyId, req, ct)))
+            .RequirePermission(ClinicalService.WritePermission);
+
+        // Prescriptions (written by clinicians; signed only by the encounter's practitioner)
+        g.MapPut("/encounters/{id:guid}/prescription", async (Guid id, SavePrescriptionRequest req, ClaimsPrincipal user, PrescriptionService rx, CancellationToken ct) =>
+                ToResult(await rx.SaveAsync(id, req, user, ct)))
+            .RequirePermission(PrescriptionService.WritePermission);
+
+        g.MapPost("/encounters/{id:guid}/prescription/sign", async (Guid id, SignPrescriptionRequest req, ClaimsPrincipal user, PrescriptionService rx, CancellationToken ct) =>
+                ToResult(await rx.SignAsync(id, req, user, ct)))
+            .RequirePermission(ClinicalService.SignPermission);
+
+        g.MapPost("/encounters/{id:guid}/prescriptions/{prescriptionId:guid}/void", async (Guid id, Guid prescriptionId, VoidPrescriptionRequest req, ClaimsPrincipal user, PrescriptionService rx, CancellationToken ct) =>
+                ToResult(await rx.VoidAsync(id, prescriptionId, req, user, ct)))
+            .RequirePermission(PrescriptionService.WritePermission);
+
+        g.MapGet("/encounters/{id:guid}/prescriptions/{prescriptionId:guid}/pdf", async (Guid id, Guid prescriptionId, ClinicDocuments docs, CancellationToken ct) =>
+                Pdf(await docs.PrescriptionAsync(id, prescriptionId, ct)))
+            .RequirePermission(PatientService.ReadPermission);
+
+        g.MapGet("/prescription-templates", async (PrescriptionService rx, CancellationToken ct) => TypedResults.Ok(await rx.TemplatesAsync(ct)))
+            .RequirePermission(PrescriptionService.WritePermission);
+
+        g.MapPost("/prescription-templates", async (TemplateRequest req, PrescriptionService rx, CancellationToken ct) =>
+                ToResult(await rx.SaveTemplateAsync(req, ct), t => $"/api/clinicos/prescription-templates/{t.Id}"))
+            .RequirePermission(PrescriptionService.WritePermission);
+
+        g.MapPost("/prescription-templates/{id:guid}/retire", async (Guid id, PrescriptionService rx, CancellationToken ct) =>
+                ToResult(await rx.RetireTemplateAsync(id, ct)))
+            .RequirePermission(PrescriptionService.WritePermission);
 
         // Printed documents (first print is the archived original; later prints are marked as copies)
         g.MapGet("/invoices/{id:guid}/pdf", async (Guid id, ClinicDocuments docs, CancellationToken ct) => Pdf(await docs.InvoiceAsync(id, ct)))

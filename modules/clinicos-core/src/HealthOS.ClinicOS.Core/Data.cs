@@ -175,6 +175,74 @@ public sealed class IssuedDocument
     public Guid IssuedBy { get; set; }
 }
 
+public sealed class Allergy
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid PatientId { get; set; }
+    public required string Substance { get; set; }
+    public string? Reaction { get; set; }
+    public required string Severity { get; set; }
+    public required string Status { get; set; }
+    public DateTimeOffset RecordedAt { get; set; }
+    public Guid RecordedBy { get; set; }
+    public DateTimeOffset? ErrorAt { get; set; }
+    public Guid? ErrorBy { get; set; }
+    public string? ErrorReason { get; set; }
+}
+
+public sealed class Prescription
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public required string Number { get; set; }
+    public Guid EncounterId { get; set; }
+    public Guid PatientId { get; set; }
+    public Guid PractitionerId { get; set; }
+    public string? Advice { get; set; }
+    public required string Status { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid CreatedBy { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public DateTimeOffset? SignedAt { get; set; }
+    public Guid? SignedBy { get; set; }
+    public string? SignatureMeaning { get; set; }
+    public bool AllergiesReviewed { get; set; }
+    public string? ContentSha256 { get; set; }
+    public string? SignatureSha256 { get; set; }
+    public DateTimeOffset? VoidedAt { get; set; }
+    public Guid? VoidedBy { get; set; }
+    public string? VoidReason { get; set; }
+}
+
+public sealed class PrescriptionItem
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid PrescriptionId { get; set; }
+    public int Position { get; set; }
+    public required string Medicine { get; set; }
+    public required string Dose { get; set; }
+    public required string Frequency { get; set; }
+    public string? Timing { get; set; }
+    public required string Duration { get; set; }
+    public string? Quantity { get; set; }
+    public string? Instructions { get; set; }
+}
+
+public sealed class PrescriptionTemplate
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public required string Name { get; set; }
+    public required string Items { get; set; }
+    public string? Advice { get; set; }
+    public bool Active { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid CreatedBy { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
 public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) : ModuleDbContext(options)
 {
     public const string SchemaName = "clinicos";
@@ -192,10 +260,82 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<IssuedDocument> IssuedDocuments => Set<IssuedDocument>();
+    public DbSet<Allergy> Allergies => Set<Allergy>();
+    public DbSet<Prescription> Prescriptions => Set<Prescription>();
+    public DbSet<PrescriptionItem> PrescriptionItems => Set<PrescriptionItem>();
+    public DbSet<PrescriptionTemplate> PrescriptionTemplates => Set<PrescriptionTemplate>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<Allergy>(e =>
+        {
+            e.ToTable("allergy");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.Substance).HasColumnName("substance");
+            e.Property(x => x.Reaction).HasColumnName("reaction");
+            e.Property(x => x.Severity).HasColumnName("severity");
+            e.Property(x => x.Status).HasColumnName("status");
+            e.Property(x => x.RecordedAt).HasColumnName("recorded_at");
+            e.Property(x => x.RecordedBy).HasColumnName("recorded_by");
+            e.Property(x => x.ErrorAt).HasColumnName("error_at");
+            e.Property(x => x.ErrorBy).HasColumnName("error_by");
+            e.Property(x => x.ErrorReason).HasColumnName("error_reason");
+        });
+        modelBuilder.Entity<Prescription>(e =>
+        {
+            e.ToTable("prescription");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.Number).HasColumnName("number");
+            e.Property(x => x.EncounterId).HasColumnName("encounter_id");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.PractitionerId).HasColumnName("practitioner_id");
+            e.Property(x => x.Advice).HasColumnName("advice");
+            e.Property(x => x.Status).HasColumnName("status");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.CreatedBy).HasColumnName("created_by");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.Property(x => x.SignedAt).HasColumnName("signed_at");
+            e.Property(x => x.SignedBy).HasColumnName("signed_by");
+            e.Property(x => x.SignatureMeaning).HasColumnName("signature_meaning");
+            e.Property(x => x.AllergiesReviewed).HasColumnName("allergies_reviewed");
+            e.Property(x => x.ContentSha256).HasColumnName("content_sha256");
+            e.Property(x => x.SignatureSha256).HasColumnName("signature_sha256");
+            e.Property(x => x.VoidedAt).HasColumnName("voided_at");
+            e.Property(x => x.VoidedBy).HasColumnName("voided_by");
+            e.Property(x => x.VoidReason).HasColumnName("void_reason");
+        });
+        modelBuilder.Entity<PrescriptionItem>(e =>
+        {
+            e.ToTable("prescription_item");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.PrescriptionId).HasColumnName("prescription_id");
+            e.Property(x => x.Position).HasColumnName("position");
+            e.Property(x => x.Medicine).HasColumnName("medicine");
+            e.Property(x => x.Dose).HasColumnName("dose");
+            e.Property(x => x.Frequency).HasColumnName("frequency");
+            e.Property(x => x.Timing).HasColumnName("timing");
+            e.Property(x => x.Duration).HasColumnName("duration");
+            e.Property(x => x.Quantity).HasColumnName("quantity");
+            e.Property(x => x.Instructions).HasColumnName("instructions");
+        });
+        modelBuilder.Entity<PrescriptionTemplate>(e =>
+        {
+            e.ToTable("prescription_template");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.Name).HasColumnName("name");
+            e.Property(x => x.Items).HasColumnName("items").HasColumnType("jsonb");
+            e.Property(x => x.Advice).HasColumnName("advice");
+            e.Property(x => x.Active).HasColumnName("active");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.CreatedBy).HasColumnName("created_by");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+        });
         modelBuilder.Entity<IssuedDocument>(e =>
         {
             e.ToTable("issued_document");

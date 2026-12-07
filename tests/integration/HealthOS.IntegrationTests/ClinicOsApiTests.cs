@@ -412,6 +412,88 @@ public sealed class ClinicOsApiTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Prescriptions_are_signed_by_the_practitioner_after_allergy_review_and_stay_final()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var c = await SetupAsync();
+        var (patient, _, enc) = await ReadyEncounterAsync(c);
+        var rxPath = $"/api/clinicos/encounters/{enc.Id}/prescription";
+        object Items(string medicine = "Amoxicillin 500 mg capsule") => new
+        {
+            items = new[]
+            {
+                new { medicine, dose = "1 capsule", frequency = "1-1-1", timing = (string?)"After food", duration = "5 days", quantity = "15", instructions = (string?)null },
+                new { medicine = "Paracetamol 650 mg tablet", dose = "1 tablet", frequency = "SOS", timing = (string?)null, duration = "3 days", quantity = "6", instructions = (string?)"Max 3 per day" },
+            },
+            advice = "Synthetic: warm saline rinses after 24 hours.",
+        };
+
+        // Allergies are recorded on the patient and shown with the encounter.
+        Assert.Equal(HttpStatusCode.BadRequest, (await Doctor(c).PostAsJsonAsync($"/api/clinicos/patients/{patient.Id}/allergies", new { substance = "", severity = "bad" }, Ct)).StatusCode);
+        var allergies = await Ok<List<AllergyDto>>(await Doctor(c).PostAsJsonAsync($"/api/clinicos/patients/{patient.Id}/allergies", new { substance = "Penicillin", reaction = "Rash", severity = "moderate" }, Ct));
+        Assert.Equal("active", Assert.Single(allergies).Status);
+
+        // Front desk cannot prescribe; validation names the incomplete medicine.
+        Assert.Equal(HttpStatusCode.Forbidden, (await Desk(c).PutAsJsonAsync(rxPath, Items(), Ct)).StatusCode);
+        var incomplete = await Doctor(c).PutAsJsonAsync(rxPath, new { items = new[] { new { medicine = "Ibuprofen 400 mg", dose = "", frequency = "1-0-1", duration = "3 days" } } }, Ct);
+        Assert.Contains("Medicine 1", await incomplete.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+
+        var saved = await Ok<EncounterDto>(await Doctor(c).PutAsJsonAsync(rxPath, Items(), Ct));
+        var draft = Assert.Single(saved.Prescriptions);
+        Assert.Equal(("RX-000001", "draft", 2), (draft.Number, draft.Status, draft.Items.Count));
+        Assert.Single(saved.Allergies);
+        Assert.Equal(HttpStatusCode.Conflict, (await Doctor(c).GetAsync($"/api/clinicos/encounters/{enc.Id}/prescriptions/{draft.Id}/pdf", Ct)).StatusCode);
+
+        // Signing: only the encounter's practitioner, allergies reviewed, fresh MFA, stated meaning.
+        Assert.Equal(HttpStatusCode.Forbidden, (await Doctor(c, b: true, fresh: true).PostAsJsonAsync($"{rxPath}/sign", new { signatureMeaning = "Prescribed", allergiesReviewed = true }, Ct)).StatusCode);
+        var notReviewed = await Doctor(c, fresh: true).PostAsJsonAsync($"{rxPath}/sign", new { signatureMeaning = "Prescribed", allergiesReviewed = false }, Ct);
+        Assert.Equal(ClinicProblems.AllergiesNotReviewed, await Code(notReviewed));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Doctor(c).PostAsJsonAsync($"{rxPath}/sign", new { signatureMeaning = "Prescribed", allergiesReviewed = true }, Ct)).StatusCode);
+        var signed = Assert.Single((await Ok<EncounterDto>(await Doctor(c, fresh: true).PostAsJsonAsync($"{rxPath}/sign", new { signatureMeaning = "Prescribed", allergiesReviewed = true }, Ct))).Prescriptions);
+        Assert.Equal(("signed", true), (signed.Status, signed.AllergiesReviewed));
+        Assert.Matches("^[0-9a-f]{64}$", signed.SignatureSha256!);
+
+        var pdf = await Doctor(c).GetAsync($"/api/clinicos/encounters/{enc.Id}/prescriptions/{signed.Id}/pdf", Ct);
+        Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+        Assert.Equal("original", pdf.Headers.GetValues("X-Document-Copy").Single());
+
+        // A signed prescription cannot change; a new save starts a second prescription. Only the prescriber can void.
+        var second = await Ok<EncounterDto>(await Doctor(c).PutAsJsonAsync(rxPath, Items("Metronidazole 400 mg tablet"), Ct));
+        Assert.Equal(2, second.Prescriptions.Count);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Doctor(c, b: true).PostAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/prescriptions/{signed.Id}/void", new { reason = "x" }, Ct)).StatusCode);
+        var voided = await Ok<EncounterDto>(await Doctor(c).PostAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/prescriptions/{signed.Id}/void", new { reason = "Synthetic: wrong patient weight" }, Ct));
+        Assert.Equal("voided", voided.Prescriptions.Single(p => p.Id == signed.Id).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await Doctor(c).PostAsJsonAsync($"/api/clinicos/encounters/{enc.Id}/prescriptions/{signed.Id}/void", new { reason = "again" }, Ct)).StatusCode);
+
+        // Templates: clinic-defined starting points with unique names.
+        var template = new
+        {
+            name = "Post-extraction care",
+            items = new[]
+            {
+                new { medicine = "Amoxicillin 500 mg capsule", dose = "1 capsule", frequency = "1-1-1", duration = "5 days" },
+                new { medicine = "Paracetamol 650 mg tablet", dose = "1 tablet", frequency = "SOS", duration = "3 days" },
+            },
+            advice = "Synthetic advice",
+        };
+        Assert.Equal(HttpStatusCode.Created, (await Doctor(c).PostAsJsonAsync("/api/clinicos/prescription-templates", template, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Doctor(c).PostAsJsonAsync("/api/clinicos/prescription-templates", template, Ct)).StatusCode);
+        var templates = await Ok<List<PrescriptionTemplateDto>>(await Doctor(c).GetAsync("/api/clinicos/prescription-templates", Ct));
+        Assert.Equal(2, Assert.Single(templates).Items.Count);
+
+        // The database keeps signed prescriptions final.
+        await using var conn = new NpgsqlConnection(db.AppConnectionString);
+        await conn.OpenAsync(Ct);
+        await PostgresFixture.Exec(conn, $"SET ROLE \"{db.Roles.ForModuleSchema(ClinicDbContext.SchemaName)}\"");
+        await PostgresFixture.Exec(conn, $"SET app.tenant_id = '{c.Tenant}'");
+        async Task<string> Fails(string sql) => (await Assert.ThrowsAsync<PostgresException>(() => PostgresFixture.Exec(conn, sql))).SqlState;
+        Assert.Equal("23514", await Fails($"UPDATE clinicos.prescription SET advice = 'tampered' WHERE id = '{signed.Id}'"));
+        Assert.Equal("23514", await Fails($"UPDATE clinicos.prescription_item SET dose = '10 capsules' WHERE prescription_id = '{signed.Id}'"));
+        Assert.Equal("23514", await Fails($"DELETE FROM clinicos.prescription_item WHERE prescription_id = '{signed.Id}'"));
+        Assert.Equal("42501", await Fails("DELETE FROM clinicos.allergy"));
+    }
+
+    [Fact]
     public void Pdf_renderer_produces_documents_and_detects_unsupported_scripts()
     {
         var brand = new PrintBrand("Synthetic Smile Dental", ["12 Example Road", "Mumbai, Maharashtra 400001"], TaxIdLabel: "GSTIN", TaxId: "27AAAPL1234C1Z5", Logo: Png, BrandColor: "#0F766E");

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -456,7 +456,7 @@ describe("ClinicOS", () => {
 
   const encounter = (status: "draft" | "signed") => ({
     id: "e-1", patientId: "p-1", patientName: "Asha Synthetic", mrn: "P-000001", appointmentId: null, practitionerId: "pr-1", practitionerName: "Dr Synthetic",
-    practitionerUserId: "u-doc", startedAt: "2026-01-01T09:00:00Z", status: "open", closedAt: null, followUps: [],
+    practitionerUserId: "u-doc", startedAt: "2026-01-01T09:00:00Z", status: "open", closedAt: null, followUps: [], prescriptions: [], allergies: [],
     notes: [{ id: "n-1", version: 1, amendsNoteId: null, amendmentReason: null, subjective: "Sore throat", objective: "Afebrile", assessment: "Viral", plan: "Fluids",
       status, authorUserId: "u-doc", authorName: "Dr Synthetic", updatedAt: "2026-01-01T09:10:00Z", signedAt: status === "signed" ? "2026-01-01T09:15:00Z" : null,
       signedBy: status === "signed" ? "u-doc" : null, signedByName: status === "signed" ? "Dr Synthetic" : null, signatureMeaning: status === "signed" ? "Reviewed" : null,
@@ -596,5 +596,39 @@ describe("Branding & documents", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
     expect(await screen.findByText("A GSTIN has 15 characters, e.g. 27AAAAA0000A1Z5.")).toBeInTheDocument();
     await expectNoAxeViolations(container);
+  });
+});
+
+describe("Prescriptions", () => {
+  it("requires the practitioner to confirm the allergy review before signing", async () => {
+    window.history.pushState({}, "", "/clinic/encounters/e-1");
+    const allergy = { id: "a-1", substance: "Penicillin", reaction: "Rash", severity: "moderate", status: "active", recordedAt: "2026-01-01T00:00:00Z", recordedByName: "Dr Synthetic", errorReason: null };
+    let signed: unknown = null;
+    mockApi({
+      "/api/core/identity/me": () => ({ status: 200, body: user({ userId: "u-doc", activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+      "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+      "/api/core/navigation": () => ({ status: 200, body: [] }),
+      "/api/clinicos/me": () => ({ status: 200, body: { readPatients: true, writeNotes: true, signNotes: true, prescribe: true } }),
+      "/api/clinicos/prescription-templates": () => ({ status: 200, body: [] }),
+      "/api/clinicos/encounters/e-1/prescription/sign": (init) => { signed = JSON.parse(String(init?.body)); return { status: 200, body: {} }; },
+      "/api/clinicos/encounters/e-1": () => ({ status: 200, body: {
+        id: "e-1", patientId: "p-1", patientName: "Asha Synthetic", mrn: "P-000001", appointmentId: null, practitionerId: "pr-1", practitionerName: "Dr Synthetic",
+        practitionerUserId: "u-doc", startedAt: "2026-01-01T09:00:00Z", status: "open", closedAt: null, notes: [], followUps: [], allergies: [allergy],
+        prescriptions: [{ id: "rx-1", number: "RX-000001", encounterId: "e-1", patientId: "p-1", status: "draft", advice: null, updatedAt: "2026-01-01T09:00:00Z",
+          items: [{ medicine: "Amoxicillin 500 mg capsule", dose: "1 capsule", frequency: "1-1-1", timing: "After food", duration: "5 days", quantity: "15", instructions: null }],
+          signedAt: null, signedByName: null, signatureMeaning: null, allergiesReviewed: false, signatureSha256: null, voidedAt: null, voidReason: null }],
+      } }),
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByRole("list", { name: "Active allergies" })).toHaveTextContent("Penicillin");
+    expect(screen.getByLabelText("Medicine 1 with strength")).toHaveValue("Amoxicillin 500 mg capsule");
+    const sign = within(screen.getByRole("group", { name: "Sign prescription" })).getByRole("button", { name: "Sign" });
+    expect(sign).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(/I have reviewed the patient's allergies/));
+    expect(sign).toBeEnabled();
+    await expectNoAxeViolations(container);
+    fireEvent.click(sign);
+    await waitFor(() => expect(signed).toEqual({ signatureMeaning: "Prescribed", allergiesReviewed: true }));
   });
 });

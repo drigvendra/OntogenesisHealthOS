@@ -246,7 +246,8 @@ public sealed partial class PatientService(ClinicDbContext db, ClinicNames names
             consents.Add(new ConsentDto(c.Id, c.Kind, c.Status, c.GrantedAt, await names.NameAsync(c.GrantedBy, ct).ConfigureAwait(false), c.WithdrawnAt, c.Note));
         }
 
-        return new PatientDto(p.Id, p.Mrn, p.GivenName, p.FamilyName, p.DateOfBirth, p.Sex, p.Phone, p.Email, p.CreatedAt, consents);
+        return new PatientDto(p.Id, p.Mrn, p.GivenName, p.FamilyName, p.DateOfBirth, p.Sex, p.Phone, p.Email, p.CreatedAt, consents,
+            await PrescriptionService.AllergiesAsync(db, names, p.Id, ct).ConfigureAwait(false));
     }
 
     internal static string? NormalizePhone(string? phone)

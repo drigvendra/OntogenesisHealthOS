@@ -266,7 +266,17 @@ public sealed class PdfRenderer : IPdfRenderer
                     row.BottomPadding = 2;
                     for (var i = 0; i < t.Columns.Count && i < r.Count; i++)
                     {
-                        row.Cells[i].AddParagraph(r[i]).Format.Alignment = Map(t.Columns[i].Align);
+                        // Line breaks within a cell: the first line is the value, further lines are smaller notes.
+                        var lines = r[i].Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+                        var cell = row.Cells[i].AddParagraph(lines[0]);
+                        cell.Format.Alignment = Map(t.Columns[i].Align);
+                        foreach (var extra in lines.Skip(1))
+                        {
+                            cell.AddLineBreak();
+                            var note = cell.AddFormattedText(extra);
+                            note.Font.Size = size - 1.5;
+                            note.Font.Color = muted;
+                        }
                     }
                 }
 

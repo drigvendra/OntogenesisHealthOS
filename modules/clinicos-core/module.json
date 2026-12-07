@@ -14,7 +14,7 @@
     { "id": "core.documents", "version": "^0.1.0" }
   ],
   "license": { "productCode": "CLINICOS", "feature": "core" },
-  "capabilities": ["patient-registry", "appointments", "encounters", "clinical-notes", "follow-ups", "billing", "clinic-reporting", "printed-documents"],
+  "capabilities": ["patient-registry", "appointments", "encounters", "clinical-notes", "follow-ups", "billing", "clinic-reporting", "printed-documents", "prescriptions", "allergies"],
   "permissions": [
     { "code": "clinicos.patients.read", "description": "Find patients and open their records (every opening is logged)" },
     { "code": "clinicos.patients.register", "description": "Register patients and correct their details" },
@@ -22,7 +22,8 @@
     { "code": "clinicos.practitioners.manage", "description": "Maintain the list of practitioners" },
     { "code": "clinicos.appointments.manage", "description": "Book, check in, cancel and complete appointments" },
     { "code": "clinicos.notes.write", "description": "Start encounters and write clinical note drafts" },
-    { "code": "clinicos.notes.sign", "description": "Sign clinical notes (electronic signature)", "requiresESignature": true, "requiresMfa": true },
+    { "code": "clinicos.notes.sign", "description": "Sign clinical notes and prescriptions (electronic signature)", "requiresESignature": true, "requiresMfa": true },
+    { "code": "clinicos.prescriptions.write", "description": "Write prescriptions and manage prescription templates (signing needs clinicos.notes.sign)" },
     { "code": "clinicos.followups.manage", "description": "Create and complete follow-up tasks" },
     { "code": "clinicos.billing.manage", "description": "Create invoices, record payments and issue receipts" },
     { "code": "clinicos.reports.read", "description": "View clinic activity and billing reports" }

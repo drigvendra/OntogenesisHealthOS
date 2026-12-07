@@ -118,7 +118,9 @@ public sealed class ClinicalService(
 
         var followUps = await FollowUpsAsync(db.FollowUps.Where(f => f.EncounterId == id), ct).ConfigureAwait(false);
         return new EncounterDto(e.Id, e.PatientId, p.GivenName + " " + p.FamilyName, p.Mrn, e.AppointmentId, e.PractitionerId, practitioner.DisplayName,
-            practitioner.UserId, e.StartedAt, e.Status, e.ClosedAt, notes, followUps);
+            practitioner.UserId, e.StartedAt, e.Status, e.ClosedAt, notes, followUps,
+            await PrescriptionService.ForEncounterAsync(db, names, id, ct).ConfigureAwait(false),
+            await PrescriptionService.AllergiesAsync(db, names, e.PatientId, ct).ConfigureAwait(false));
     }
 
     /// <summary>Creates or updates the encounter's draft note (the next version).</summary>

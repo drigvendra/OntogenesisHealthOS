@@ -91,12 +91,12 @@ export interface QualitySummary {
 // ClinicOS (synthetic data only)
 export interface ClinicCapabilities {
   readPatients: boolean; register: boolean; manageConsent: boolean; managePractitioners: boolean; manageAppointments: boolean;
-  writeNotes: boolean; signNotes: boolean; manageFollowUps: boolean; manageBilling: boolean; reports: boolean;
+  writeNotes: boolean; signNotes: boolean; manageFollowUps: boolean; manageBilling: boolean; reports: boolean; prescribe: boolean;
 }
 export interface PatientSummary { id: string; mrn: string; givenName: string; familyName: string; dateOfBirth: string; sex: string }
 export interface DuplicateCandidate { id: string; mrn: string; givenName: string; familyName: string; dateOfBirth: string; reasons: string[] }
 export interface Consent { id: string; kind: string; status: "granted" | "withdrawn"; grantedAt: string; grantedByName: string | null; withdrawnAt: string | null; note: string | null }
-export interface Patient extends PatientSummary { phone: string | null; email: string | null; createdAt: string; consents: Consent[] }
+export interface Patient extends PatientSummary { phone: string | null; email: string | null; createdAt: string; consents: Consent[]; allergies: import("./pages/Prescriptions").Allergy[] }
 export interface EncounterSummary { id: string; startedAt: string; practitionerName: string; status: string; noteStatus: string | null }
 export interface InvoiceSummary { id: string; number: string; patientId: string; patientName: string; mrn: string; currency: string; status: string; totalMinor: number; paidMinor: number; balanceMinor: number; createdAt: string }
 export interface Practitioner { id: string; userId: string; displayName: string; specialty: string; registrationNumber: string | null; active: boolean }
@@ -117,6 +117,7 @@ export interface ClinicalNote {
 export interface Encounter {
   id: string; patientId: string; patientName: string; mrn: string; appointmentId: string | null; practitionerId: string; practitionerName: string; practitionerUserId: string;
   startedAt: string; status: "open" | "closed"; closedAt: string | null; notes: ClinicalNote[]; followUps: FollowUp[];
+  prescriptions: import("./pages/Prescriptions").Prescription[]; allergies: import("./pages/Prescriptions").Allergy[];
 }
 export interface InvoiceLine { id: string; description: string; quantity: number; unitPriceMinor: number; amountMinor: number }
 export interface Payment { id: string; receiptNumber: string; amountMinor: number; method: string; reference: string | null; receivedAt: string; receivedByName: string | null }

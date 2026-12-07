@@ -11,6 +11,7 @@ public static class ClinicProblems
     public const string DoubleBooked = "DOUBLE_BOOKED";
     public const string ReauthenticationRequired = "REAUTH_REQUIRED";
     public const string SignatureMeaningRequired = "SIGNATURE_MEANING_REQUIRED";
+    public const string AllergiesNotReviewed = "ALLERGIES_NOT_REVIEWED";
 }
 
 public static class ConsentKinds
@@ -27,9 +28,20 @@ public sealed record DuplicateCandidate(Guid Id, string Mrn, string GivenName, s
 
 public sealed record ConsentDto(Guid Id, string Kind, string Status, DateTimeOffset GrantedAt, string? GrantedByName, DateTimeOffset? WithdrawnAt, string? Note);
 
+public sealed record AllergyDto(Guid Id, string Substance, string? Reaction, string Severity, string Status, DateTimeOffset RecordedAt, string? RecordedByName, string? ErrorReason);
+
 public sealed record PatientDto(
     Guid Id, string Mrn, string GivenName, string FamilyName, DateOnly DateOfBirth, string Sex, string? Phone, string? Email,
-    DateTimeOffset CreatedAt, IReadOnlyList<ConsentDto> Consents);
+    DateTimeOffset CreatedAt, IReadOnlyList<ConsentDto> Consents, IReadOnlyList<AllergyDto> Allergies);
+
+public sealed record PrescriptionItemDto(string Medicine, string Dose, string Frequency, string? Timing, string Duration, string? Quantity, string? Instructions);
+
+public sealed record PrescriptionDto(
+    Guid Id, string Number, Guid EncounterId, Guid PatientId, string Status, IReadOnlyList<PrescriptionItemDto> Items, string? Advice,
+    DateTimeOffset UpdatedAt, DateTimeOffset? SignedAt, string? SignedByName, string? SignatureMeaning, bool AllergiesReviewed, string? SignatureSha256,
+    DateTimeOffset? VoidedAt, string? VoidReason);
+
+public sealed record PrescriptionTemplateDto(Guid Id, string Name, IReadOnlyList<PrescriptionItemDto> Items, string? Advice);
 
 public sealed record EncounterSummary(Guid Id, DateTimeOffset StartedAt, string PractitionerName, string Status, string? NoteStatus);
 
@@ -59,7 +71,8 @@ public sealed record FollowUpDto(
 
 public sealed record EncounterDto(
     Guid Id, Guid PatientId, string PatientName, string Mrn, Guid? AppointmentId, Guid PractitionerId, string PractitionerName, Guid PractitionerUserId,
-    DateTimeOffset StartedAt, string Status, DateTimeOffset? ClosedAt, IReadOnlyList<NoteDto> Notes, IReadOnlyList<FollowUpDto> FollowUps);
+    DateTimeOffset StartedAt, string Status, DateTimeOffset? ClosedAt, IReadOnlyList<NoteDto> Notes, IReadOnlyList<FollowUpDto> FollowUps,
+    IReadOnlyList<PrescriptionDto> Prescriptions, IReadOnlyList<AllergyDto> Allergies);
 
 public sealed record InvoiceLineDto(Guid Id, string Description, int Quantity, long UnitPriceMinor, long AmountMinor);
 
@@ -81,7 +94,7 @@ public sealed record ClinicSummaryDto(
 /// <summary>What the signed-in member may do in ClinicOS (the UI offers only these; each endpoint still checks).</summary>
 public sealed record ClinicCapabilities(
     bool ReadPatients, bool Register, bool ManageConsent, bool ManagePractitioners, bool ManageAppointments, bool WriteNotes, bool SignNotes,
-    bool ManageFollowUps, bool ManageBilling, bool Reports);
+    bool ManageFollowUps, bool ManageBilling, bool Reports, bool Prescribe);
 
 public sealed record PatientRef(Guid Id, string Mrn, string DisplayName, DateOnly DateOfBirth, string Sex);
 
