@@ -147,6 +147,7 @@ public sealed class InvoiceLine
     public int Quantity { get; set; }
     public long UnitPriceMinor { get; set; }
     public long AmountMinor { get; set; }
+    public int Position { get; set; }
 }
 
 public sealed class Payment
@@ -605,6 +606,7 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
             e.Property(x => x.Quantity).HasColumnName("quantity");
             e.Property(x => x.UnitPriceMinor).HasColumnName("unit_price_minor");
             e.Property(x => x.AmountMinor).HasColumnName("amount_minor");
+            e.Property(x => x.Position).HasColumnName("position");
         });
         modelBuilder.Entity<Payment>(e =>
         {

@@ -226,7 +226,7 @@ public sealed class EstimateService(ClinicDbContext db, ClinicNames names, ISett
                     db.InvoiceLines.Add(new InvoiceLine
                     {
                         Id = Guid.CreateVersion7(now), TenantId = est.TenantId, InvoiceId = invoice.Id, Description = l.Tooth is { } t ? $"{l.Description} (tooth {t})" : l.Description,
-                        Quantity = l.Quantity, UnitPriceMinor = l.UnitPriceMinor, AmountMinor = l.AmountMinor,
+                        Quantity = l.Quantity, UnitPriceMinor = l.UnitPriceMinor, AmountMinor = l.AmountMinor, Position = l.Position,
                     });
                 }
 

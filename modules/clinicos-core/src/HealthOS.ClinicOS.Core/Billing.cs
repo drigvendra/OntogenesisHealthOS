@@ -56,9 +56,10 @@ public sealed class BillingService(ClinicDbContext db, ClinicNames names, ISetti
                     PatientId = req.PatientId, EncounterId = req.EncounterId, Currency = currency, Status = "draft", CreatedAt = now, CreatedBy = ctx.UserId!.Value,
                 };
                 db.Invoices.Add(invoice);
+                var position = 0;
                 foreach (var l in lines)
                 {
-                    db.InvoiceLines.Add(NewLine(invoice, l));
+                    db.InvoiceLines.Add(NewLine(invoice, l, ++position));
                 }
             },
             () => db.SaveChangesWithAuditAsync(new AuditRecord("clinicos.invoice.created", "patient", req.PatientId.ToString(),
@@ -83,7 +84,8 @@ public sealed class BillingService(ClinicDbContext db, ClinicNames names, ISetti
             return ClinicResult<InvoiceDto>.Fail(ClinicProblems.Conflict, "Lines can only be added to a draft invoice.");
         }
 
-        db.InvoiceLines.Add(NewLine(invoice, req));
+        var next = await db.InvoiceLines.Where(l => l.InvoiceId == id).Select(l => (int?)l.Position).MaxAsync(ct).ConfigureAwait(false) ?? 0;
+        db.InvoiceLines.Add(NewLine(invoice, req, next + 1));
         await db.SaveChangesWithAuditAsync(new AuditRecord("clinicos.invoice.line-added", "patient", invoice.PatientId.ToString(),
             Details: new Dictionary<string, object?> { ["invoiceId"] = invoice.Id }), ct).ConfigureAwait(false);
         return ClinicResult<InvoiceDto>.Ok((await GetAsync(id, ct).ConfigureAwait(false))!);
@@ -218,7 +220,7 @@ public sealed class BillingService(ClinicDbContext db, ClinicNames names, ISetti
             return null;
         }
 
-        var lines = await db.InvoiceLines.AsNoTracking().Where(l => l.InvoiceId == id).OrderBy(l => l.Id)
+        var lines = await db.InvoiceLines.AsNoTracking().Where(l => l.InvoiceId == id).OrderBy(l => l.Position).ThenBy(l => l.Id)
             .Select(l => new InvoiceLineDto(l.Id, l.Description, l.Quantity, l.UnitPriceMinor, l.AmountMinor)).ToListAsync(ct).ConfigureAwait(false);
         var payments = new List<PaymentDto>();
         foreach (var p in await db.Payments.AsNoTracking().Where(p => p.InvoiceId == id).OrderBy(p => p.ReceivedAt).ToListAsync(ct).ConfigureAwait(false))
@@ -248,8 +250,9 @@ public sealed class BillingService(ClinicDbContext db, ClinicNames names, ISetti
             .Take(500).ToListAsync(ct).ConfigureAwait(false);
     }
 
-    private static InvoiceLine NewLine(Invoice invoice, InvoiceLineRequest l) => new()
+    private static InvoiceLine NewLine(Invoice invoice, InvoiceLineRequest l, int position) => new()
     {
+        Position = position,
         Id = Guid.CreateVersion7(), TenantId = invoice.TenantId, InvoiceId = invoice.Id, Description = l.Description.Trim(), Quantity = l.Quantity,
         UnitPriceMinor = l.UnitPriceMinor, AmountMinor = l.Quantity * l.UnitPriceMinor,
     };
