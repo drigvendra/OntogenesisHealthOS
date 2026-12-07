@@ -14,7 +14,7 @@
     { "id": "core.documents", "version": "^0.1.0" }
   ],
   "license": { "productCode": "CLINICOS", "feature": "core" },
-  "capabilities": ["patient-registry", "appointments", "encounters", "clinical-notes", "follow-ups", "billing", "clinic-reporting", "printed-documents", "prescriptions", "allergies"],
+  "capabilities": ["patient-registry", "appointments", "encounters", "clinical-notes", "follow-ups", "billing", "clinic-reporting", "printed-documents", "prescriptions", "allergies", "price-list", "treatment-estimates"],
   "permissions": [
     { "code": "clinicos.patients.read", "description": "Find patients and open their records (every opening is logged)" },
     { "code": "clinicos.patients.register", "description": "Register patients and correct their details" },
@@ -31,6 +31,7 @@
   "settings": [
     { "key": "clinicos.billing.currency", "type": "Enum", "description": "Currency used for invoices and receipts.", "default": "INR", "options": ["INR", "EUR"], "allowedScopes": ["Global", "Country", "Organization"] },
     { "key": "clinicos.documents.paperSize", "type": "Enum", "description": "Paper size of printed invoices, receipts and visit summaries.", "default": "A4", "options": ["A4", "A5"], "allowedScopes": ["Global", "Country", "Organization", "Site"] },
+    { "key": "clinicos.estimates.validDays", "type": "Integer", "description": "How long a treatment estimate stays valid.", "default": 30, "min": 1, "max": 365, "unit": "days", "allowedScopes": ["Global", "Country", "Organization", "Site"] },
     { "key": "clinicos.appointments.defaultMinutes", "type": "Integer", "description": "Default appointment length.", "default": 15, "min": 5, "max": 240, "unit": "minutes", "allowedScopes": ["Global", "Industry", "Organization", "Site"] }
   ],
   "ui": { "routes": [{ "path": "/clinic", "app": "admin-web", "permission": "clinicos.patients.read" }] },

@@ -108,7 +108,10 @@ export interface FollowUp {
   id: string; patientId: string; patientName: string; encounterId: string | null; description: string; dueOn: string; assignedTo: string | null;
   assignedToName: string | null; status: string; overdue: boolean; completedAt: string | null; outcome: string | null;
 }
-export interface PatientChart { patient: Patient; appointments: Appointment[]; encounters: EncounterSummary[]; followUps: FollowUp[]; invoices: InvoiceSummary[] }
+export interface PatientChart {
+  patient: Patient; appointments: Appointment[]; encounters: EncounterSummary[]; followUps: FollowUp[]; invoices: InvoiceSummary[];
+  estimates: import("./pages/Estimates").EstimateSummary[];
+}
 export interface ClinicalNote {
   id: string; version: number; amendsNoteId: string | null; amendmentReason: string | null; subjective: string; objective: string; assessment: string; plan: string;
   status: "draft" | "signed"; authorUserId: string; authorName: string | null; updatedAt: string; signedAt: string | null; signedBy: string | null; signedByName: string | null;

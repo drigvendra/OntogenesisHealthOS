@@ -50,7 +50,7 @@ public sealed record InvoiceSummary(Guid Id, string Number, Guid PatientId, stri
 
 public sealed record PatientChartDto(
     PatientDto Patient, IReadOnlyList<AppointmentDto> Appointments, IReadOnlyList<EncounterSummary> Encounters,
-    IReadOnlyList<FollowUpDto> FollowUps, IReadOnlyList<InvoiceSummary> Invoices);
+    IReadOnlyList<FollowUpDto> FollowUps, IReadOnlyList<InvoiceSummary> Invoices, IReadOnlyList<EstimateSummary> Estimates);
 
 public sealed record PractitionerDto(Guid Id, Guid UserId, string DisplayName, string Specialty, string? RegistrationNumber, bool Active);
 
@@ -117,3 +117,19 @@ public interface IClinicRecords
     /// <summary>Display names of patients (for lists such as recalls due); identifiers the caller already holds.</summary>
     Task<IReadOnlyDictionary<Guid, PatientRef>> DescribePatientsAsync(IReadOnlyCollection<Guid> patientIds, CancellationToken cancellationToken);
 }
+
+/// <summary>Clinic-level preferences the UI needs (from configuration).</summary>
+public sealed record ClinicPreferences(string Currency, string PaperSize, int EstimateValidDays, int AppointmentMinutes);
+
+public sealed record PriceItemDto(Guid Id, string Code, string Name, string? Category, long PriceMinor, bool Active);
+
+public sealed record EstimateLineDto(Guid Id, Guid? PriceItemId, string Description, int? Tooth, int Quantity, long UnitPriceMinor, long AmountMinor);
+
+/// <summary>Status is the stored lifecycle; <c>Expired</c> is computed (issued and past its validity date).</summary>
+public sealed record EstimateDto(
+    Guid Id, string Number, Guid PatientId, string PatientName, string Mrn, Guid? EncounterId, string Currency, string Status, bool Expired, DateOnly ValidUntil,
+    string? Notes, long TotalMinor, DateTimeOffset CreatedAt, DateTimeOffset? IssuedAt, DateTimeOffset? DecidedAt, string? DecidedByName, string? DecisionMethod,
+    string? DecisionNote, Guid? InvoiceId, string? InvoiceNumber, IReadOnlyList<EstimateLineDto> Lines);
+
+public sealed record EstimateSummary(Guid Id, string Number, Guid PatientId, string PatientName, string Mrn, string Currency, string Status, bool Expired,
+    DateOnly ValidUntil, long TotalMinor, DateTimeOffset CreatedAt, Guid? InvoiceId);

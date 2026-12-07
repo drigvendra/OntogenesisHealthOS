@@ -32,6 +32,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         services.AddScoped<IClinicRecords, ClinicRecords>();
         services.AddScoped<ClinicDocuments>();
         services.AddScoped<PrescriptionService>();
+        services.AddScoped<EstimateService>();
         services.TryAddSingleton<IPdfRenderer, PdfRenderer>();
         services.Configure<DocumentOptions>(configuration.GetSection("Documents"));
     }
@@ -51,6 +52,14 @@ public sealed class ClinicOsCoreModule : HealthOsModule
             })
             .RequireAuthenticatedUser("Tells the signed-in member which ClinicOS actions they may take; every action is still checked on its own endpoint.");
 
+        g.MapGet("/preferences", async (HealthOS.Modules.Sdk.Configuration.ISettingsReader settings, CancellationToken ct) =>
+            {
+                async Task<System.Text.Json.JsonElement> Get(string key) => (await settings.GetAsync(key, null, ct)).Value;
+                return TypedResults.Ok(new ClinicPreferences((await Get(BillingService.CurrencySetting)).GetString() ?? "INR", (await Get(ClinicDocuments.PaperSetting)).GetString() ?? "A4",
+                    (int)(await Get(EstimateService.ValiditySetting)).GetInt64(), (int)(await Get(SchedulingService.DefaultMinutesSetting)).GetInt64()));
+            })
+            .RequirePermission(PatientService.ReadPermission);
+
         // Patients
         g.MapGet("/patients", async (string? q, PatientService patients, CancellationToken ct) => TypedResults.Ok(await patients.SearchAsync(q, ct)))
             .RequirePermission(PatientService.ReadPermission);
@@ -65,7 +74,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
                 ToResult(await patients.RegisterAsync(req, ct), p => $"/api/clinicos/patients/{p.Id}"))
             .RequirePermission(PatientService.RegisterPermission);
 
-        g.MapGet("/patients/{id:guid}", async (Guid id, PatientService patients, SchedulingService scheduling, ClinicalService clinical, BillingService billing, CancellationToken ct) =>
+        g.MapGet("/patients/{id:guid}", async (Guid id, PatientService patients, SchedulingService scheduling, ClinicalService clinical, BillingService billing, EstimateService estimates, CancellationToken ct) =>
             {
                 if (await patients.OpenAsync(id, "chart", ct) is not { } p)
                 {
@@ -73,7 +82,8 @@ public sealed class ClinicOsCoreModule : HealthOsModule
                 }
 
                 return Results.Ok(new PatientChartDto(await patients.ToDtoAsync(p, ct), await scheduling.ListAsync(null, null, null, id, ct),
-                    await clinical.PatientEncountersAsync(id, ct), await clinical.ListFollowUpsAsync(null, false, id, ct), await billing.ListAsync(null, id, ct)));
+                    await clinical.PatientEncountersAsync(id, ct), await clinical.ListFollowUpsAsync(null, false, id, ct), await billing.ListAsync(null, id, ct),
+                    await estimates.ListAsync(null, id, ct)));
             })
             .RequirePermission(PatientService.ReadPermission);
 
@@ -222,6 +232,43 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         g.MapPost("/prescription-templates/{id:guid}/retire", async (Guid id, PrescriptionService rx, CancellationToken ct) =>
                 ToResult(await rx.RetireTemplateAsync(id, ct)))
             .RequirePermission(PrescriptionService.WritePermission);
+
+        // Price list and treatment estimates
+        g.MapGet("/price-list", async (bool? all, EstimateService s, CancellationToken ct) => TypedResults.Ok(await s.PriceListAsync(all == true, ct)))
+            .RequirePermission(PatientService.ReadPermission);
+
+        g.MapPost("/price-list", async (PriceItemRequest req, EstimateService s, CancellationToken ct) =>
+                ToResult(await s.SavePriceItemAsync(null, req, ct), p => $"/api/clinicos/price-list/{p.Id}"))
+            .RequirePermission(EstimateService.Permission);
+
+        g.MapPut("/price-list/{id:guid}", async (Guid id, PriceItemRequest req, EstimateService s, CancellationToken ct) => ToResult(await s.SavePriceItemAsync(id, req, ct)))
+            .RequirePermission(EstimateService.Permission);
+
+        g.MapGet("/estimates", async (string? status, Guid? patientId, EstimateService s, CancellationToken ct) => TypedResults.Ok(await s.ListAsync(status, patientId, ct)))
+            .RequirePermission(EstimateService.Permission);
+
+        g.MapPost("/estimates", async (CreateEstimateRequest req, EstimateService s, CancellationToken ct) =>
+                ToResult(await s.CreateAsync(req, ct), e => $"/api/clinicos/estimates/{e.Id}"))
+            .RequirePermission(EstimateService.Permission);
+
+        g.MapGet("/estimates/{id:guid}", async (Guid id, EstimateService s, CancellationToken ct) =>
+                await s.GetAsync(id, ct) is { } e ? Results.Ok(e) : Results.NotFound())
+            .RequirePermission(EstimateService.Permission);
+
+        g.MapPut("/estimates/{id:guid}", async (Guid id, UpdateEstimateRequest req, EstimateService s, CancellationToken ct) => ToResult(await s.UpdateAsync(id, req, ct)))
+            .RequirePermission(EstimateService.Permission);
+
+        g.MapPost("/estimates/{id:guid}/issue", async (Guid id, EstimateService s, CancellationToken ct) => ToResult(await s.IssueAsync(id, ct)))
+            .RequirePermission(EstimateService.Permission);
+
+        g.MapPost("/estimates/{id:guid}/decision", async (Guid id, EstimateDecisionRequest req, EstimateService s, CancellationToken ct) => ToResult(await s.DecideAsync(id, req, ct)))
+            .RequirePermission(EstimateService.Permission);
+
+        g.MapPost("/estimates/{id:guid}/invoice", async (Guid id, EstimateService s, CancellationToken ct) => ToResult(await s.ConvertAsync(id, ct)))
+            .RequirePermission(EstimateService.Permission);
+
+        g.MapGet("/estimates/{id:guid}/pdf", async (Guid id, ClinicDocuments docs, CancellationToken ct) => Pdf(await docs.EstimateAsync(id, ct)))
+            .RequirePermission(EstimateService.Permission);
 
         // Printed documents (first print is the archived original; later prints are marked as copies)
         g.MapGet("/invoices/{id:guid}/pdf", async (Guid id, ClinicDocuments docs, CancellationToken ct) => Pdf(await docs.InvoiceAsync(id, ct)))

@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
 import {
   AlertTriangle, Blocks, Bot, Building2, FileCog, FileText, Gauge, GraduationCap, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users,
-  Building, History, ClipboardCheck, FileCheck, HeartPulse, CalendarDays, Stethoscope, ListTodo, Wallet, Toothbrush, Eye, Stamp,
+  Building, History, ClipboardCheck, FileCheck, HeartPulse, CalendarDays, Stethoscope, ListTodo, Wallet, Toothbrush, Eye, Stamp, ClipboardList, Tags,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
@@ -28,6 +28,7 @@ import {
   AppointmentsPage, BillingPage, ClinicHomePage, EncounterPage, FollowUpsPage, InvoicePage, PatientPage, PatientsPage, PractitionersPage, ReceiptPage,
 } from "./pages/Clinic";
 import { BrandingPage } from "./pages/Branding";
+import { EstimatePage, EstimatesPage, PriceListPage } from "./pages/Estimates";
 import { DentalChartPage, DentalHomePage, VisionHomePage, VisionRecordPage } from "./pages/Specialty";
 
 export function App() {
@@ -97,6 +98,8 @@ function SignedIn({ user }: { user: CurrentUser }) {
             { label: "Appointments", href: "/clinic/appointments", icon: <CalendarDays /> },
             { label: "Follow-ups", href: "/clinic/follow-ups", icon: <ListTodo /> },
             { label: "Billing", href: "/clinic/billing", icon: <Wallet /> },
+            { label: "Estimates", href: "/clinic/estimates", icon: <ClipboardList /> },
+            { label: "Price list", href: "/clinic/price-list", icon: <Tags /> },
             ...(hasDental ? [{ label: "Dental recalls", href: "/clinic/dental", icon: <Toothbrush /> }] : []),
             ...(hasVision ? [{ label: "Eye follow-ups", href: "/clinic/vision", icon: <Eye /> }] : []),
             { label: "Practitioners", href: "/clinic/practitioners", icon: <Stethoscope /> },
@@ -202,6 +205,9 @@ function SignedIn({ user }: { user: CurrentUser }) {
             <Route path="/clinic/billing/:invoiceId" element={<InvoicePage />} />
             <Route path="/clinic/billing/:invoiceId/receipts/:paymentId" element={<ReceiptPage />} />
             <Route path="/clinic/practitioners" element={<PractitionersPage />} />
+            <Route path="/clinic/price-list" element={<PriceListPage />} />
+            <Route path="/clinic/estimates" element={<EstimatesPage />} />
+            <Route path="/clinic/estimates/:estimateId" element={<EstimatePage />} />
             <Route path="/clinic/dental" element={<DentalHomePage />} />
             <Route path="/clinic/dental/patients/:patientId" element={<DentalChartPage />} />
             <Route path="/clinic/vision" element={<VisionHomePage />} />

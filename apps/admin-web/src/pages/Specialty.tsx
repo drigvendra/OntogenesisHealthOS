@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { post } from "../api";
 import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
+import { NewEstimateButton, type PriceItem } from "./Estimates";
 
 // ---------- types (pack APIs) ----------
 
@@ -145,7 +146,7 @@ export function DentalChartPage() {
                     { header: "Action", cell: (f) => (f.enteredInError ? f.errorReason : <MarkInError path={`${DENTAL}/patients/${c.patientId}/findings/${f.id}/entered-in-error`} invalidate={[path]} />) },
                   ]} />
               </Card>
-              <Card title="Treatment plan" icon={<ListTodo />}>
+              <Card title="Treatment plan" icon={<ListTodo />} actions={<PlanEstimate chart={c} />}>
                 {c.plan.length === 0 ? <p className="text-sm text-text-muted">No planned treatment.</p> : null}
                 <ul className="space-y-3">
                   {c.plan.map((i) => (
@@ -171,6 +172,19 @@ export function DentalChartPage() {
       ) : null}
     </div>
   );
+}
+
+/** Prices the open treatment plan: each item becomes an estimate line, matched to the price list by name. */
+function PlanEstimate({ chart }: { chart: DentalChart }) {
+  const prices = useApi<PriceItem[]>("/api/clinicos/price-list");
+  const open = chart.plan.filter((i) => !i.finished);
+  if (open.length === 0 || !prices.data) return null;
+  const byName = new Map(prices.data.map((p) => [p.name.trim().toLowerCase(), p]));
+  const lines = open.map((i) => {
+    const p = byName.get(i.procedure.trim().toLowerCase());
+    return { priceItemId: p?.id ?? null, description: i.procedure, tooth: i.tooth, quantity: 1, unitPriceMinor: p ? null : 0 };
+  });
+  return <NewEstimateButton patientId={chart.patientId} lines={lines} label="Estimate open treatment" />;
 }
 
 function MarkInError({ path, invalidate }: { path: string; invalidate: string[] }) {

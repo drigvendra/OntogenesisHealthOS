@@ -24,7 +24,7 @@ Every slice must meet these before it is reported done:
 |---|---|---|---|
 | P1.1 | **Clinic profile & documents** | Organization branding profile in Core (name, address with Indian states and PIN, GSTIN, registration number, logo, brand colour, footer, time zone) with live letterhead preview; server-side PDFs for invoice, receipt and visit summary; originals archived immutably in `core.documents`, later prints marked as copies; paper size A4/A5 setting | PDFsharp/MigraDoc (MIT) chosen by the owner — ADR-0008; Latin-script PDFs only, Devanagari refused with a pointer to the print view |
 | P1.2 | **Prescriptions** | Practitioner writes a prescription in an encounter: drug name, strength, dose, frequency, duration, instructions (free text lines); signed like a note (fresh MFA); printable PDF with practitioner name and registration number; reprints marked "copy" | Written by the clinician only. No drug database, interaction checking or dose suggestions (not in scope; no AI) |
-| P1.3 | **Treatment estimates** | From the dental treatment plan: priced estimate with lines per procedure/tooth, validity date, patient acceptance recorded (staff-attested); accepted estimate turns into invoice lines; price list per clinic (procedure → price) in Configuration | Patient e-signature on tablet is out of scope for P1 |
+| P1.3 | **Treatment estimates** | Clinic price list (codes, categories, retire/restore, price changes audited); estimates per patient with lines per treatment/tooth, validity (setting `clinicos.estimates.validDays`), issue (fixed), PDF, patient decision recorded with method, one-time conversion to a draft invoice; dental chart can price the open treatment plan | Patient e-signature on tablet is out of scope for P1 |
 | P1.4 | **Billing for real clinics** | Tax lines (rate per line, tax ID on the invoice, tax summary), discounts (line or invoice, with reason and permission), credit notes for refunds (never edit an issued invoice), daily cash summary, CSV export for the accountant | Tax rates are configuration with **no built-in claim of correctness**; the clinic's accountant confirms them (healthcare-service tax treatment differs by country and service) |
 | P1.5 | **Reminders** | Appointment and recall reminders scheduled automatically (e.g. 24 h before; recall due date), respecting the patient's *communication* consent and opt-out; message templates per clinic; delivery log; `IMessageSender` interface with a **development outbox** (visible in the UI as "not sent — no provider configured") | A real SMS/WhatsApp provider needs the owner's choice, account and (in India) sender/template registration; adapter built only then |
 | P1.6 | **X-ray & image attachments** | Upload images (JPEG/PNG; DICOM files stored and downloadable, not rendered) to a patient, encounter or tooth; thumbnails and an image viewer on the dental chart; classified PHI | Malware scanning still a hook (M4 gap) — must be connected before real files (part of P1.8) |
@@ -33,6 +33,13 @@ Every slice must meet these before it is reported done:
 | P1.9 | **Pilot pack** | Synthetic demo clinic seeding, clinic onboarding guide, front-desk and dentist quick guides, support runbook, feedback channel, privacy notice and consent text **templates** marked "to be reviewed by counsel" | Templates are drafts, not legal advice |
 
 Order: P1.1 → P1.2 → P1.3 → P1.4 → P1.5 → P1.6 → P1.7 → P1.8 → P1.9. P1.1–P1.7 need no owner decisions beyond the PDF library ADR; P1.8 needs the hosting decisions; the real reminder adapter needs the provider decision.
+
+## Progress
+| Slice | Status | Evidence |
+|---|---|---|
+| P1.1 Branding & documents | ✅ done | CI green on 5e7ae26 (main) |
+| P1.2 Allergies & prescriptions | ✅ done | CI green on c05d037 (main); .NET 189/189 |
+| P1.3 Treatment estimates & price list | built, CI pending | price list with codes/categories, estimates (draft → issued → accepted/declined, expiry), estimate PDF, one-time conversion to invoice, "estimate open treatment" from the dental chart |
 
 ## Decisions needed from the owner
 | Decision | Needed for | Recommendation |

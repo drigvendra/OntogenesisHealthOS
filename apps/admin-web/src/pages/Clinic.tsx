@@ -15,6 +15,7 @@ import {
 import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
 import { SpecialtyLinks } from "./Specialty";
 import { AllergyCard, PrescriptionSection } from "./Prescriptions";
+import { EstimateTable, NewEstimateButton } from "./Estimates";
 
 const API = "/api/clinicos";
 const useCaps = () => useApi<ClinicCapabilities>(`${API}/me`).data;
@@ -229,6 +230,11 @@ export function PatientPage() {
               </Card>
               <FollowUpCard rows={c.followUps} invalidate={[path]} canManage={!!caps?.manageFollowUps} />
               {caps?.manageBilling ? <InvoicesCard rows={c.invoices} /> : null}
+              {caps?.manageBilling ? (
+                <Card title="Treatment estimates" icon={<Receipt />} actions={<NewEstimateButton patientId={c.patient.id} />}>
+                  <EstimateTable rows={c.estimates} showPatient={false} />
+                </Card>
+              ) : null}
             </div>
             <div className="space-y-6">
               <AllergyCard patientId={c.patient.id} allergies={c.patient.allergies} invalidate={[path]} canEdit={!!caps?.writeNotes} />

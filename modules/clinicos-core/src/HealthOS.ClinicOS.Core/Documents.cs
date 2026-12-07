@@ -21,7 +21,7 @@ public sealed record GeneratedPdf(byte[] Bytes, string FileName, bool Original);
 /// match the original. Every print is audited.
 /// </summary>
 public sealed class ClinicDocuments(
-    ClinicDbContext db, BillingService billing, ClinicalService clinical, IBrandProfileProvider brand, IDocumentStore store, IPdfRenderer renderer,
+    ClinicDbContext db, BillingService billing, EstimateService estimates, ClinicalService clinical, IBrandProfileProvider brand, IDocumentStore store, IPdfRenderer renderer,
     ISettingsReader settings, IOptions<DocumentOptions> options, IRequestContext ctx, TimeProvider clock)
 {
     public const string PaperSetting = "clinicos.documents.paperSize";
@@ -177,6 +177,39 @@ public sealed class ClinicDocuments(
             rx.SignedAt.Value, rx.SignatureMeaning ?? "", rx.SignatureSha256));
         return await IssueAsync("prescription", rx.Id, rx.PatientId, $"{rx.Number}.pdf",
             new PrintDocument("Prescription", rx.Number, b, blocks, await PaperAsync(ct).ConfigureAwait(false), null, tz), ct).ConfigureAwait(false);
+    }
+
+    public async Task<ClinicResult<GeneratedPdf>> EstimateAsync(Guid estimateId, CancellationToken ct)
+    {
+        if (await estimates.GetAsync(estimateId, ct).ConfigureAwait(false) is not { } est)
+        {
+            return ClinicResult<GeneratedPdf>.NotFound("Estimate");
+        }
+
+        if (est.Status == "draft")
+        {
+            return ClinicResult<GeneratedPdf>.Fail(ClinicProblems.Conflict, "Issue the estimate before printing it.");
+        }
+
+        var (b, tz) = await BrandAsync(ct).ConfigureAwait(false);
+        var blocks = new List<PrintBlock>
+        {
+            new FactsBlock([("Estimate no.", est.Number), ("Date", est.IssuedAt is { } d ? PdfRenderer.Local(d, tz) : "—"), ("Patient", est.PatientName), ("Patient ID", est.Mrn),
+                ("Valid until", est.ValidUntil.ToString("d MMM yyyy", CultureInfo.InvariantCulture)), ("Status", est.Status)]),
+            new TableBlock([new TableColumn("Treatment", 5), new TableColumn("Tooth", 1, Align.Center), new TableColumn("Qty", 1, Align.Right), new TableColumn("Unit price", 2, Align.Right),
+                    new TableColumn("Amount", 2, Align.Right)],
+                est.Lines.Select(l => (IReadOnlyList<string>)[l.Description, l.Tooth?.ToString(CultureInfo.InvariantCulture) ?? "", l.Quantity.ToString(CultureInfo.InvariantCulture),
+                    Money.Format(l.UnitPriceMinor, est.Currency), Money.Format(l.AmountMinor, est.Currency)]).ToList(),
+                [("Estimated total", Money.Format(est.TotalMinor, est.Currency), true)]),
+        };
+        if (!string.IsNullOrWhiteSpace(est.Notes))
+        {
+            blocks.Add(new ParagraphBlock(est.Notes));
+        }
+
+        blocks.Add(new ParagraphBlock("This is an estimate, not a bill. Charges may change if the treatment needed changes; you will be told before any change.", Muted: true));
+        return await IssueAsync("estimate", est.Id, est.PatientId, $"{est.Number}.pdf",
+            new PrintDocument("Treatment estimate", est.Number, b, blocks, await PaperAsync(ct).ConfigureAwait(false), null, tz), ct).ConfigureAwait(false);
     }
 
     /// <summary>Renders; the first time archives the original in core.documents, afterwards marks the print as a duplicate copy.</summary>

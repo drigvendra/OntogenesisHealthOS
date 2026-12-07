@@ -243,6 +243,56 @@ public sealed class PrescriptionTemplate
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
+public sealed class PriceItem
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public required string Code { get; set; }
+    public required string Name { get; set; }
+    public string? Category { get; set; }
+    public long PriceMinor { get; set; }
+    public bool Active { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public Guid UpdatedBy { get; set; }
+}
+
+public sealed class Estimate
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public required string Number { get; set; }
+    public Guid PatientId { get; set; }
+    public Guid? EncounterId { get; set; }
+    public required string Currency { get; set; }
+    public required string Status { get; set; }
+    public DateOnly ValidUntil { get; set; }
+    public string? Notes { get; set; }
+    public long TotalMinor { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid CreatedBy { get; set; }
+    public DateTimeOffset? IssuedAt { get; set; }
+    public Guid? IssuedBy { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+    public Guid? DecidedBy { get; set; }
+    public string? DecisionMethod { get; set; }
+    public string? DecisionNote { get; set; }
+    public Guid? InvoiceId { get; set; }
+}
+
+public sealed class EstimateLine
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid EstimateId { get; set; }
+    public int Position { get; set; }
+    public Guid? PriceItemId { get; set; }
+    public required string Description { get; set; }
+    public short? Tooth { get; set; }
+    public int Quantity { get; set; }
+    public long UnitPriceMinor { get; set; }
+    public long AmountMinor { get; set; }
+}
+
 public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) : ModuleDbContext(options)
 {
     public const string SchemaName = "clinicos";
@@ -260,6 +310,9 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<IssuedDocument> IssuedDocuments => Set<IssuedDocument>();
+    public DbSet<PriceItem> PriceItems => Set<PriceItem>();
+    public DbSet<Estimate> Estimates => Set<Estimate>();
+    public DbSet<EstimateLine> EstimateLines => Set<EstimateLine>();
     public DbSet<Allergy> Allergies => Set<Allergy>();
     public DbSet<Prescription> Prescriptions => Set<Prescription>();
     public DbSet<PrescriptionItem> PrescriptionItems => Set<PrescriptionItem>();
@@ -268,6 +321,56 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<PriceItem>(e =>
+        {
+            e.ToTable("price_item");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.Code).HasColumnName("code");
+            e.Property(x => x.Name).HasColumnName("name");
+            e.Property(x => x.Category).HasColumnName("category");
+            e.Property(x => x.PriceMinor).HasColumnName("price_minor");
+            e.Property(x => x.Active).HasColumnName("active");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+        });
+        modelBuilder.Entity<Estimate>(e =>
+        {
+            e.ToTable("estimate");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.Number).HasColumnName("number");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.EncounterId).HasColumnName("encounter_id");
+            e.Property(x => x.Currency).HasColumnName("currency");
+            e.Property(x => x.Status).HasColumnName("status");
+            e.Property(x => x.ValidUntil).HasColumnName("valid_until");
+            e.Property(x => x.Notes).HasColumnName("notes");
+            e.Property(x => x.TotalMinor).HasColumnName("total_minor");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.CreatedBy).HasColumnName("created_by");
+            e.Property(x => x.IssuedAt).HasColumnName("issued_at");
+            e.Property(x => x.IssuedBy).HasColumnName("issued_by");
+            e.Property(x => x.DecidedAt).HasColumnName("decided_at");
+            e.Property(x => x.DecidedBy).HasColumnName("decided_by");
+            e.Property(x => x.DecisionMethod).HasColumnName("decision_method");
+            e.Property(x => x.DecisionNote).HasColumnName("decision_note");
+            e.Property(x => x.InvoiceId).HasColumnName("invoice_id");
+        });
+        modelBuilder.Entity<EstimateLine>(e =>
+        {
+            e.ToTable("estimate_line");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.EstimateId).HasColumnName("estimate_id");
+            e.Property(x => x.Position).HasColumnName("position");
+            e.Property(x => x.PriceItemId).HasColumnName("price_item_id");
+            e.Property(x => x.Description).HasColumnName("description");
+            e.Property(x => x.Tooth).HasColumnName("tooth");
+            e.Property(x => x.Quantity).HasColumnName("quantity");
+            e.Property(x => x.UnitPriceMinor).HasColumnName("unit_price_minor");
+            e.Property(x => x.AmountMinor).HasColumnName("amount_minor");
+        });
         modelBuilder.Entity<Allergy>(e =>
         {
             e.ToTable("allergy");

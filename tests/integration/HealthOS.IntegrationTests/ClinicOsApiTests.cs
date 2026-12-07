@@ -494,6 +494,79 @@ public sealed class ClinicOsApiTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Estimates_use_the_price_list_are_fixed_when_issued_and_become_one_invoice()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var c = await SetupAsync();
+        var desk = Desk(c);
+        var (patient, _, _) = await ReadyEncounterAsync(c);
+
+        // Price list (front desk manages billing); codes are normalised and unique.
+        var filling = await Ok<PriceItemDto>(await desk.PostAsJsonAsync("/api/clinicos/price-list", new { code = "rest-comp", name = "Composite filling", category = "Restorative", priceMinor = 150000L }, Ct), HttpStatusCode.Created);
+        Assert.Equal("REST-COMP", filling.Code);
+        Assert.Equal(HttpStatusCode.Conflict, (await desk.PostAsJsonAsync("/api/clinicos/price-list", new { code = "REST-COMP", name = "Dup", priceMinor = 1L }, Ct)).StatusCode);
+        var rct = await Ok<PriceItemDto>(await desk.PostAsJsonAsync("/api/clinicos/price-list", new { code = "ENDO-RCT", name = "Root canal treatment (molar)", category = "Endodontics", priceMinor = 650000L }, Ct), HttpStatusCode.Created);
+
+        // Draft estimate: price-list lines take the current price; free lines need a price; teeth use FDI numbers.
+        Assert.Equal(HttpStatusCode.BadRequest, (await desk.PostAsJsonAsync("/api/clinicos/estimates",
+            new { patientId = patient.Id, lines = new object[] { new { priceItemId = filling.Id, tooth = 19, quantity = 1 } } }, Ct)).StatusCode);
+        var est = await Ok<EstimateDto>(await desk.PostAsJsonAsync("/api/clinicos/estimates", new
+        {
+            patientId = patient.Id, validDays = 30, notes = "Synthetic: two visits needed.",
+            lines = new object[]
+            {
+                new { priceItemId = filling.Id, tooth = 46, quantity = 2 },
+                new { priceItemId = rct.Id, tooth = 36, quantity = 1, unitPriceMinor = 600000L },
+                new { description = "Intra-oral X-ray", quantity = 1, unitPriceMinor = 30000L },
+            },
+        }, Ct), HttpStatusCode.Created);
+        Assert.Equal(("EST-000001", "draft", 930000L), (est.Number, est.Status, est.TotalMinor));
+        Assert.Equal(("Composite filling", 46, 300000L), (est.Lines[0].Description, est.Lines[0].Tooth, est.Lines[0].AmountMinor));
+        Assert.Equal(HttpStatusCode.Conflict, (await desk.GetAsync($"/api/clinicos/estimates/{est.Id}/pdf", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await desk.PostAsJsonAsync($"/api/clinicos/estimates/{est.Id}/decision", new { accepted = true, method = "in-person" }, Ct)).StatusCode);
+
+        // Issue: lines and total are fixed even if the price list changes afterwards.
+        var issued = await Ok<EstimateDto>(await desk.PostAsync($"/api/clinicos/estimates/{est.Id}/issue", null, Ct));
+        Assert.Equal("issued", issued.Status);
+        await Ok<PriceItemDto>(await desk.PutAsJsonAsync($"/api/clinicos/price-list/{filling.Id}", new { code = "REST-COMP", name = "Composite filling", category = "Restorative", priceMinor = 175000L }, Ct));
+        Assert.Equal(930000L, (await Ok<EstimateDto>(await desk.GetAsync($"/api/clinicos/estimates/{est.Id}", Ct))).TotalMinor);
+        Assert.Equal(HttpStatusCode.Conflict, (await desk.PutAsJsonAsync($"/api/clinicos/estimates/{est.Id}", new { lines = Array.Empty<object>() }, Ct)).StatusCode);
+        var pdf = await desk.GetAsync($"/api/clinicos/estimates/{est.Id}/pdf", Ct);
+        Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+
+        // Acceptance is recorded with how it was given; then one invoice with the accepted prices.
+        Assert.Equal(HttpStatusCode.BadRequest, (await desk.PostAsJsonAsync($"/api/clinicos/estimates/{est.Id}/decision", new { accepted = true, method = "telepathy" }, Ct)).StatusCode);
+        var accepted = await Ok<EstimateDto>(await desk.PostAsJsonAsync($"/api/clinicos/estimates/{est.Id}/decision", new { accepted = true, method = "in-person", note = "Synthetic: agreed at front desk" }, Ct));
+        Assert.Equal(("accepted", "in-person"), (accepted.Status, accepted.DecisionMethod));
+        Assert.Equal(HttpStatusCode.Conflict, (await desk.PostAsJsonAsync($"/api/clinicos/estimates/{est.Id}/decision", new { accepted = false, method = "phone" }, Ct)).StatusCode);
+        var invoiced = await Ok<EstimateDto>(await desk.PostAsync($"/api/clinicos/estimates/{est.Id}/invoice", null, Ct));
+        Assert.NotNull(invoiced.InvoiceNumber);
+        Assert.Equal(HttpStatusCode.Conflict, (await desk.PostAsync($"/api/clinicos/estimates/{est.Id}/invoice", null, Ct)).StatusCode);
+        var invoice = await Ok<InvoiceDto>(await desk.GetAsync($"/api/clinicos/invoices/{invoiced.InvoiceId}", Ct));
+        Assert.Equal(("draft", 930000L, 3), (invoice.Status, invoice.TotalMinor, invoice.Lines.Count));
+        Assert.Equal("Composite filling (tooth 46)", invoice.Lines[0].Description);
+
+        // A declined estimate cannot be invoiced; the patient chart lists estimates.
+        var other = await Ok<EstimateDto>(await desk.PostAsJsonAsync("/api/clinicos/estimates", new { patientId = patient.Id, lines = new object[] { new { priceItemId = rct.Id, quantity = 1 } } }, Ct), HttpStatusCode.Created);
+        await Ok<EstimateDto>(await desk.PostAsync($"/api/clinicos/estimates/{other.Id}/issue", null, Ct));
+        await Ok<EstimateDto>(await desk.PostAsJsonAsync($"/api/clinicos/estimates/{other.Id}/decision", new { accepted = false, method = "phone" }, Ct));
+        Assert.Equal(HttpStatusCode.Conflict, (await desk.PostAsync($"/api/clinicos/estimates/{other.Id}/invoice", null, Ct)).StatusCode);
+        var chart = await Ok<PatientChartDto>(await Doctor(c).GetAsync($"/api/clinicos/patients/{patient.Id}", Ct));
+        Assert.Equal(2, chart.Estimates.Count);
+
+        // The database keeps issued estimates fixed.
+        await using var conn = new NpgsqlConnection(db.AppConnectionString);
+        await conn.OpenAsync(Ct);
+        await PostgresFixture.Exec(conn, $"SET ROLE \"{db.Roles.ForModuleSchema(ClinicDbContext.SchemaName)}\"");
+        await PostgresFixture.Exec(conn, $"SET app.tenant_id = '{c.Tenant}'");
+        async Task<string> Fails(string sql) => (await Assert.ThrowsAsync<PostgresException>(() => PostgresFixture.Exec(conn, sql))).SqlState;
+        Assert.Equal("23514", await Fails($"UPDATE clinicos.estimate SET total_minor = 1 WHERE id = '{est.Id}'"));
+        Assert.Equal("23514", await Fails($"UPDATE clinicos.estimate_line SET unit_price_minor = 1, amount_minor = 1 WHERE estimate_id = '{est.Id}' AND position = 3"));
+        Assert.Equal("23514", await Fails($"UPDATE clinicos.estimate SET invoice_id = NULL WHERE id = '{est.Id}'"));
+        Assert.Equal("42501", await Fails("DELETE FROM clinicos.price_item"));
+    }
+
+    [Fact]
     public void Pdf_renderer_produces_documents_and_detects_unsupported_scripts()
     {
         var brand = new PrintBrand("Synthetic Smile Dental", ["12 Example Road", "Mumbai, Maharashtra 400001"], TaxIdLabel: "GSTIN", TaxId: "27AAAPL1234C1Z5", Logo: Png, BrandColor: "#0F766E");

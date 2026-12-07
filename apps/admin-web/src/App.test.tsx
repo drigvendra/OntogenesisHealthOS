@@ -632,3 +632,50 @@ describe("Prescriptions", () => {
     await waitFor(() => expect(signed).toEqual({ signatureMeaning: "Prescribed", allergiesReviewed: true }));
   });
 });
+
+describe("Treatment estimates", () => {
+  const base = {
+    "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+    "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+    "/api/core/navigation": () => ({ status: 200, body: [{ moduleId: "clinicos.core", moduleName: "ClinicOS", kind: "product", app: "admin-web", path: "/clinic", readOnly: false }] }),
+    "/api/clinicos/me": () => ({ status: 200, body: { readPatients: true, manageBilling: true } }),
+    "/api/clinicos/preferences": () => ({ status: 200, body: { currency: "INR", paperSize: "A4", estimateValidDays: 30, appointmentMinutes: 15 } }),
+    "/api/clinicos/price-list": () => ({ status: 200, body: [{ id: "pi-1", code: "REST-COMP", name: "Composite filling", category: "Restorative", priceMinor: 150000, active: true }] }),
+  };
+  const draft = {
+    id: "es-1", number: "EST-000001", patientId: "p-1", patientName: "Asha Synthetic", mrn: "P-000001", encounterId: null, currency: "INR", status: "draft", expired: false,
+    validUntil: "2026-02-01", notes: null, totalMinor: 0, createdAt: "2026-01-01T00:00:00Z", issuedAt: null, decidedAt: null, decidedByName: null, decisionMethod: null,
+    decisionNote: null, invoiceId: null, invoiceNumber: null, lines: [],
+  };
+
+  it("fills a line from the price list and totals it live", async () => {
+    window.history.pushState({}, "", "/clinic/estimates/es-1");
+    mockApi({ ...base, "/api/clinicos/estimates/es-1": () => ({ status: 200, body: draft }) });
+    const { container } = renderApp();
+
+    const select = await screen.findByLabelText("Treatment 1");
+    await screen.findByRole("option", { name: "Composite filling" });
+    fireEvent.change(select, { target: { value: "pi-1" } });
+    fireEvent.change(screen.getByLabelText("Qty"), { target: { value: "2" } });
+    expect(screen.getByLabelText("Description")).toHaveValue("Composite filling");
+    expect(screen.getByText(`Estimated total ${new Intl.NumberFormat(undefined, { style: "currency", currency: "INR" }).format(3000)}`)).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+  });
+
+  it("records the patient's decision on an issued estimate", async () => {
+    window.history.pushState({}, "", "/clinic/estimates/es-1");
+    let decided: unknown = null;
+    mockApi({
+      ...base,
+      "/api/clinicos/estimates/es-1": () => ({ status: 200, body: { ...draft, status: "issued", issuedAt: "2026-01-01T00:00:00Z", totalMinor: 150000,
+        lines: [{ id: "l-1", priceItemId: "pi-1", description: "Composite filling", tooth: 46, quantity: 1, unitPriceMinor: 150000, amountMinor: 150000 }] } }),
+      "/api/clinicos/estimates/es-1/decision": (init) => { decided = JSON.parse(String(init?.body)); return { status: 200, body: draft }; },
+    });
+    renderApp();
+
+    expect(await screen.findByText("Awaiting decision")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("How"), { target: { value: "phone" } });
+    fireEvent.click(screen.getByRole("button", { name: "Patient accepts" }));
+    await waitFor(() => expect(decided).toEqual({ accepted: true, method: "phone", note: null }));
+  });
+});
