@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using HealthOS.Core.Identity;
 using HealthOS.Core.Identity.Contracts;
 using HealthOS.Core.Identity.Data;
 using HealthOS.Core.Tenancy;
@@ -177,5 +178,63 @@ public sealed class AccessApiTests(PostgresFixture db) : IAsyncLifetime
         Assert.Equal([t.Id], tenants.Select(x => x.Id));
 
         Assert.True((await (await _api.As(op).GetAsync("/api/core/identity/me", Ct)).Read<CurrentUser>()).IsPlatformOperator);
+    }
+
+    [Fact]
+    public async Task Members_can_be_suspended_and_roles_taken_away_but_an_active_administrator_always_remains()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var op = await NewOperatorAsync();
+        var t = await CreateTenantAsync(op, "r");
+        var other = await CreateTenantAsync(op, "o");
+        var adminA = await NewTenantAdminAsync(op, t.Id);
+        var adminB = await NewTenantAdminAsync(op, t.Id);
+        var outsider = await NewTenantAdminAsync(op, other.Id);
+        var admin = _api.As(adminA, t.Id);
+
+        async Task<Guid> MemberWithRoleAsync(string code, params string[] permissions)
+        {
+            var (id, email) = await NewUserAsync(code);
+            Assert.Equal(HttpStatusCode.Created, (await admin.PostAsJsonAsync("/api/core/identity/members", new { email }, Ct)).StatusCode);
+            var role = await (await admin.PostAsJsonAsync("/api/core/identity/roles", new CreateRoleRequest(code + "-" + Guid.NewGuid().ToString("N")[..6], code, permissions), Ct)).Read<RoleDto>();
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"/api/core/identity/members/{id}/roles", new AssignRoleRequest(role.Id, null), Ct)).StatusCode);
+            return id;
+        }
+
+        var staff = await MemberWithRoleAsync("reader", "core.identity.users.read");
+        var manager = await MemberWithRoleAsync("manager", "core.identity.users.manage", "core.identity.roles.manage");
+        var readerRole = (await (await admin.GetAsync("/api/core/identity/roles", Ct)).Read<List<RoleDto>>()).Single(r => r.Name == "reader");
+        var adminRole = (await (await admin.GetAsync("/api/core/identity/roles", Ct)).Read<List<RoleDto>>()).Single(r => r.Code == AccessControl.TenantAdminRoleCode);
+        async Task<HttpStatusCode> StaffReadsAsync() => (await _api.As(staff, t.Id).GetAsync("/api/core/identity/members", Ct)).StatusCode;
+
+        // Suspension ends access at the next request; reactivation restores it.
+        Assert.Equal(HttpStatusCode.OK, await StaffReadsAsync());
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync($"/api/core/identity/members/{staff}/status", new MemberStatusRequest("suspended"), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, await StaffReadsAsync());
+        var members = await (await admin.GetAsync("/api/core/identity/members", Ct)).Read<List<MemberDto>>();
+        Assert.Equal("suspended", members.Single(m => m.UserId == staff).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync($"/api/core/identity/members/{staff}/status", new MemberStatusRequest("active"), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, await StaffReadsAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/core/identity/members/{staff}/status", new MemberStatusRequest("deleted"), Ct)).StatusCode);
+
+        // Taking a role away removes its permissions.
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/core/identity/members/{staff}/roles/{readerRole.Id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, await StaffReadsAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.DeleteAsync($"/api/core/identity/members/{staff}/roles/{readerRole.Id}", Ct)).StatusCode);
+
+        // Nobody changes their own membership or removes their own administrator role.
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync($"/api/core/identity/members/{adminA}/status", new MemberStatusRequest("suspended"), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"/api/core/identity/members/{adminA}/roles/{adminRole.Id}", Ct)).StatusCode);
+
+        // With administrator B suspended, A is the last active administrator: nobody can suspend A or take the role away.
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync($"/api/core/identity/members/{adminB}/status", new MemberStatusRequest("suspended"), Ct)).StatusCode);
+        var mgr = _api.As(manager, t.Id);
+        Assert.Equal(HttpStatusCode.Conflict, (await mgr.PutAsJsonAsync($"/api/core/identity/members/{adminA}/status", new MemberStatusRequest("suspended"), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await mgr.DeleteAsync($"/api/core/identity/members/{adminA}/roles/{adminRole.Id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await mgr.DeleteAsync($"/api/core/identity/members/{adminB}/roles/{adminRole.Id}", Ct)).StatusCode);
+
+        // Another organization's administrator cannot touch these members.
+        Assert.Equal(HttpStatusCode.NotFound, (await _api.As(outsider, other.Id).PutAsJsonAsync($"/api/core/identity/members/{staff}/status", new MemberStatusRequest("suspended"), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _api.As(outsider, other.Id).DeleteAsync($"/api/core/identity/members/{manager}/roles/{readerRole.Id}", Ct)).StatusCode);
     }
 }

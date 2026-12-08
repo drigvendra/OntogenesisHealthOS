@@ -110,7 +110,7 @@ public sealed record ClinicSummaryDto(
 public sealed record ClinicCapabilities(
     bool ReadPatients, bool Register, bool ManageConsent, bool ManagePractitioners, bool ManageAppointments, bool WriteNotes, bool SignNotes,
     bool ManageFollowUps, bool ManageBilling, bool Reports, bool Prescribe, bool Discount, bool ManageMessages,
-    bool ImportPatients = false, bool MergePatients = false);
+    bool ImportPatients = false, bool MergePatients = false, bool DemoData = false);
 
 public sealed record PatientRef(Guid Id, string Mrn, string DisplayName, DateOnly DateOfBirth, string Sex, Guid? MergedIntoId = null);
 

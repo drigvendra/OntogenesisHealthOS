@@ -26,6 +26,9 @@ public sealed record CreateRoleRequest(string Code, string Name, IReadOnlyList<s
 
 public sealed record AssignRoleRequest(Guid RoleId, Guid? SiteId);
 
+/// <summary>"active" or "suspended". A suspended member keeps their history but cannot sign in to this organization.</summary>
+public sealed record MemberStatusRequest(string Status);
+
 public sealed record AppointTenantAdminRequest(string Email);
 
 public sealed record MemberDto(Guid UserId, string? DisplayName, string? Email, string Status, IReadOnlyList<string> Roles);
@@ -221,6 +224,73 @@ public sealed partial class CoreIdentityModule : HealthOsModule
                 return Results.NoContent();
             })
             .RequirePermission("core.identity.roles.manage");
+
+        // Taking a role away (all its assignments for the member). The organization always keeps an active administrator.
+        g.MapDelete("/members/{userId:guid}/roles/{roleId:guid}", async (Guid userId, Guid roleId, IdentityDbContext db, IRequestContext ctx, CancellationToken ct) =>
+            {
+                var assignments = await db.RoleAssignments.Where(a => a.UserId == userId && a.RoleId == roleId).ToListAsync(ct);
+                if (assignments.Count == 0 || await db.Roles.AsNoTracking().SingleOrDefaultAsync(r => r.Id == roleId, ct) is not { } role)
+                {
+                    return Results.NotFound();
+                }
+
+                if (role.Code == AccessControl.TenantAdminRoleCode && (userId == ctx.UserId || await IsLastActiveAdminAsync(db, userId, ct)))
+                {
+                    return Results.Conflict(new { title = userId == ctx.UserId ? "You cannot remove your own administrator role; ask another administrator." : "The organization must keep at least one active administrator." });
+                }
+
+                db.RoleAssignments.RemoveRange(assignments);
+                await db.SaveChangesWithAuditAsync(new AuditRecord("core.identity.role.unassigned", "user", userId.ToString(),
+                    Details: new Dictionary<string, object?> { ["roleId"] = roleId, ["code"] = role.Code }), ct);
+                return Results.NoContent();
+            })
+            .RequirePermission("core.identity.roles.manage");
+
+        // Suspending a member (someone who left) ends their access at their next request; their records and history stay.
+        g.MapPut("/members/{userId:guid}/status", async (Guid userId, MemberStatusRequest req, IdentityDbContext db, IRequestContext ctx, CancellationToken ct) =>
+            {
+                if (req.Status is not (MembershipStatus.Active or MembershipStatus.Suspended))
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Use 'active' or 'suspended'."] });
+                }
+
+                if (userId == ctx.UserId)
+                {
+                    return Results.Conflict(new { title = "You cannot change your own membership; ask another administrator." });
+                }
+
+                if (await db.Memberships.SingleOrDefaultAsync(m => m.UserId == userId && m.TenantId == ctx.TenantId, ct) is not { } membership)
+                {
+                    return Results.NotFound();
+                }
+
+                if (membership.Status == req.Status)
+                {
+                    return Results.NoContent();
+                }
+
+                if (req.Status == MembershipStatus.Suspended && await IsLastActiveAdminAsync(db, userId, ct))
+                {
+                    return Results.Conflict(new { title = "The organization must keep at least one active administrator." });
+                }
+
+                membership.Status = req.Status;
+                await db.SaveChangesWithAuditAsync(new AuditRecord(req.Status == MembershipStatus.Suspended ? "core.identity.member.suspended" : "core.identity.member.reactivated",
+                    "user", userId.ToString()), ct);
+                return Results.NoContent();
+            })
+            .RequirePermission("core.identity.users.manage");
+    }
+
+    /// <summary>True when the user is the only active member holding the tenant-admin role (the organization would be left without one).</summary>
+    private static async Task<bool> IsLastActiveAdminAsync(IdentityDbContext db, Guid userId, CancellationToken ct)
+    {
+        var admins = await (from a in db.RoleAssignments
+                            join r in db.Roles on a.RoleId equals r.Id
+                            join m in db.Memberships on new { a.TenantId, a.UserId } equals new { m.TenantId, m.UserId }
+                            where r.Code == AccessControl.TenantAdminRoleCode && m.Status == MembershipStatus.Active
+                            select a.UserId).Distinct().ToListAsync(ct);
+        return admins.Count == 1 && admins[0] == userId;
     }
 
     private static void MapPlatformEndpoints(RouteGroupBuilder g)

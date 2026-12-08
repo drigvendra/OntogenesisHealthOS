@@ -1,0 +1,48 @@
+name: Pilot feedback
+description: A problem or suggestion from the pilot clinic (logged by the support person). Never include patient details.
+title: "[Pilot] "
+labels: ["pilot-feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **No patient data here.** No names, dates of birth, phone numbers, screenshots of records or exports.
+        Refer to records by MRN, invoice or appointment number only if needed, and prefer describing the steps.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [Problem, Suggestion, Question, Wording or translation]
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity (see docs/pilot/support-runbook.md)
+      options: [1 - clinic cannot work, 2 - key task blocked, 3 - inconvenience, 4 - idea]
+    validations:
+      required: true
+  - type: input
+    id: role
+    attributes:
+      label: Who reported it (role, not name)
+      placeholder: Front desk / Dentist / Administrator
+  - type: input
+    id: screen
+    attributes:
+      label: Screen
+      placeholder: e.g. Clinic → Calendar
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what was expected
+      description: Steps to reproduce, and the exact message shown, if any.
+    validations:
+      required: true
+  - type: checkboxes
+    id: phi
+    attributes:
+      label: Check
+      options:
+        - label: This report contains no patient-identifying information.
+          required: true

@@ -19,6 +19,7 @@ import { AllergyCard, PrescriptionSection } from "./Prescriptions";
 import { EstimateTable, NewEstimateButton } from "./Estimates";
 import { WorkingHoursEditor } from "./Calendar";
 import { MergedNotice, MergedRecordsCard } from "./Merge";
+import { DemoDataCard } from "./Demo";
 
 const API = "/api/clinicos";
 const useCaps = () => useApi<ClinicCapabilities>(`${API}/me`).data;
@@ -95,6 +96,7 @@ export function ClinicHomePage() {
     <div className="space-y-6">
       <PageHeader icon={<HeartPulse />} title={t("Clinic")} description={t("Today's patients, the work in progress and the last 30 days at a glance. Figures are counted from the records.")} />
       <SyntheticNotice />
+      {caps?.demoData ? <DemoDataCard /> : null}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={<CalendarDays />} label={t("Appointments today")} value={today.data ? today.data.length : "—"} hint={t("{n} checked in and waiting", { n: waiting })} />
         {s ? (

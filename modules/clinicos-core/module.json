@@ -14,7 +14,7 @@
     { "id": "core.documents", "version": "^0.1.0" }
   ],
   "license": { "productCode": "CLINICOS", "feature": "core" },
-  "capabilities": ["patient-registry", "appointments", "encounters", "clinical-notes", "follow-ups", "billing", "clinic-reporting", "printed-documents", "prescriptions", "allergies", "price-list", "treatment-estimates", "patient-reminders", "patient-import", "patient-merge"],
+  "capabilities": ["patient-registry", "appointments", "encounters", "clinical-notes", "follow-ups", "billing", "clinic-reporting", "printed-documents", "prescriptions", "allergies", "price-list", "treatment-estimates", "patient-reminders", "patient-import", "patient-merge", "demo-data"],
   "permissions": [
     { "code": "clinicos.patients.read", "description": "Find patients and open their records (every opening is logged)" },
     { "code": "clinicos.patients.register", "description": "Register patients and correct their details" },
@@ -30,7 +30,8 @@
     { "code": "clinicos.billing.manage", "description": "Create invoices, record payments, issue receipts and credit notes" },
     { "code": "clinicos.billing.discount", "description": "Give discounts on invoice lines (a reason is always recorded)" },
     { "code": "clinicos.messages.manage", "description": "Edit patient reminder templates and run reminders now" },
-    { "code": "clinicos.reports.read", "description": "View clinic activity and billing reports" }
+    { "code": "clinicos.reports.read", "description": "View clinic activity and billing reports" },
+    { "code": "clinicos.demo.seed", "description": "Fill an empty clinic with invented demo patients and appointments (only where the deployment allows demo data)" }
   ],
   "settings": [
     { "key": "clinicos.billing.currency", "type": "Enum", "description": "Currency used for invoices and receipts.", "default": "INR", "options": ["INR", "EUR"], "allowedScopes": ["Global", "Country", "Organization"] },

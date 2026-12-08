@@ -27,6 +27,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         services.AddScoped<PatientService>();
         services.AddScoped<PatientImportService>();
         services.AddScoped<PatientMergeService>();
+        services.AddScoped<DemoDataService>();
         services.AddScoped<SchedulingService>();
         services.AddScoped<WorkingHoursService>();
         services.AddScoped<ClinicalService>();
@@ -49,7 +50,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
     {
         var g = endpoints.MapGroup("/api/clinicos").WithTags("clinicos.core");
 
-        g.MapGet("/me", async (ClaimsPrincipal user, IPermissionEvaluator permissions, CancellationToken ct) =>
+        g.MapGet("/me", async (ClaimsPrincipal user, IPermissionEvaluator permissions, DemoDataService demo, CancellationToken ct) =>
             {
                 async Task<bool> Has(string p) => (await permissions.EvaluateAsync(user, p, ct)).Granted;
                 return TypedResults.Ok(new ClinicCapabilities(
@@ -58,7 +59,8 @@ public sealed class ClinicOsCoreModule : HealthOsModule
                     await Has(ClinicalService.WritePermission), await Has(ClinicalService.SignPermission), await Has(ClinicalService.FollowUpPermission),
                     await Has(BillingService.Permission), await Has(ClinicReports.Permission), await Has(PrescriptionService.WritePermission),
                     await Has(BillingService.DiscountPermission), await Has(MessagingService.ManagePermission),
-                    await Has(PatientService.ImportPermission), await Has(PatientService.MergePermission)));
+                    await Has(PatientService.ImportPermission), await Has(PatientService.MergePermission),
+                    await Has(DemoDataService.Permission) && await demo.AvailableAsync(ct)));
             })
             .RequireAuthenticatedUser("Tells the signed-in member which ClinicOS actions they may take; every action is still checked on its own endpoint.");
 
@@ -95,6 +97,10 @@ public sealed class ClinicOsCoreModule : HealthOsModule
             })
             .RequirePermission(PatientService.ImportPermission)
             .DisableAntiforgery();
+
+        // Demo data: invented patients and a realistic week for trying the system; only on an empty clinic, and only where the deployment allows it.
+        g.MapPost("/demo-data", async (DemoSeedRequest req, ClaimsPrincipal user, DemoDataService demo, CancellationToken ct) => ToResult(await demo.SeedAsync(req, user, ct)))
+            .RequirePermission(DemoDataService.Permission);
 
         // Merging duplicates: preview, merge (the duplicate is linked, nothing is moved), undo; history is visible to readers.
         g.MapGet("/patients/{id:guid}/merge-preview", async (Guid id, Guid mergedId, PatientMergeService s, CancellationToken ct) => ToResult(await s.PreviewAsync(id, mergedId, ct)))

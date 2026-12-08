@@ -23,11 +23,16 @@ public sealed class DentalPackModule : HealthOsModule
         services.AddModuleDatabase<DentalDbContext>(Manifest.Id, DentalDbContext.SchemaName);
         services.AddScoped<DentalService>();
         services.AddScoped<DentalImageService>();
+        services.AddScoped<DentalDemoService>();
     }
 
     public override void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
         var g = endpoints.MapGroup("/api/specialty/dental").WithTags("specialty.dental");
+
+        // Demo data for the patients ClinicOS demo data created (only where the deployment allows it, and only with no dental records yet).
+        g.MapPost("/demo-data", async (DentalDemoRequest req, ClaimsPrincipal user, DentalDemoService s, CancellationToken ct) => ToResult(await s.SeedAsync(req, user, ct)))
+            .RequirePermission(DentalDemoService.Permission);
 
         g.MapGet("/recalls/due", async (int? days, DentalService s, CancellationToken ct) => TypedResults.Ok(await s.DueRecallsAsync(days ?? 30, ct)))
             .RequirePermission(DentalService.ReadPermission);

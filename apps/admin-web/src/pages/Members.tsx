@@ -1,7 +1,7 @@
 import { Badge, Button, Card, DataTable, EmptyState, PageHeader, SelectField, TextField } from "@healthos/ui-kit";
-import { ShieldCheck, UserPlus, Users } from "lucide-react";
+import { ShieldCheck, UserPlus, Users, X } from "lucide-react";
 import { useState } from "react";
-import { post, type Member, type Permission, type Role } from "../api";
+import { api, post, put, type CurrentUser, type Member, type Permission, type Role } from "../api";
 import { QueryState, SubmitError, useApi, useSubmit } from "../common";
 
 const MEMBERS = "/api/core/identity/members";
@@ -11,6 +11,7 @@ const PERMISSIONS = "/api/core/identity/permissions";
 export function MembersPage() {
   const members = useApi<Member[]>(MEMBERS);
   const roles = useApi<Role[]>(ROLES);
+  const me = useApi<CurrentUser>("/api/core/identity/me");
 
   return (
     <div className="space-y-6">
@@ -24,8 +25,8 @@ export function MembersPage() {
             columns={[
               { header: "Name", cell: (m) => m.displayName ?? "—" },
               { header: "Email", cell: (m) => m.email ?? "—" },
-              { header: "Status", cell: (m) => <Badge tone={m.status === "active" ? "success" : "warning"}>{m.status}</Badge> },
-              { header: "Roles", cell: (m) => (m.roles.length ? m.roles.join(", ") : "—") },
+              { header: "Status", cell: (m) => <MemberStatus member={m} self={m.userId === me.data?.userId} /> },
+              { header: "Roles", cell: (m) => (m.roles.length ? <MemberRoles member={m} roles={roles.data ?? []} self={m.userId === me.data?.userId} /> : "—") },
               { header: "Assign role", cell: (m) => (roles.data ? <AssignRole member={m} roles={roles.data} /> : null) },
             ]} />
         ) : null}
@@ -44,6 +45,55 @@ export function MembersPage() {
         ) : null}
         <NewRole />
       </Card>
+    </div>
+  );
+}
+
+const who = (m: Member) => m.displayName ?? m.email ?? "member";
+
+/** Suspending ends the member's access at their next request; their records and history stay. Not offered for yourself. */
+function MemberStatus({ member, self }: { member: Member; self: boolean }) {
+  const [confirming, setConfirming] = useState(false);
+  const s = useSubmit([MEMBERS], member.status === "active" ? "Member suspended" : "Member reactivated");
+  const set = (status: string) => void s.run(null, () => put(`${MEMBERS}/${member.userId}/status`, { status })).then(() => setConfirming(false));
+  return (
+    <div className="space-y-1">
+      <Badge tone={member.status === "active" ? "success" : "warning"}>{member.status}</Badge>
+      {self ? null : member.status === "active" ? (
+        confirming ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span>Suspend {who(member)}? They can no longer sign in to this organization.</span>
+            <Button variant="danger" onClick={() => set("suspended")} disabled={s.busy}>Suspend</Button>
+            <Button variant="secondary" onClick={() => setConfirming(false)}>Cancel</Button>
+          </div>
+        ) : <button type="button" className="block text-xs text-brand-700 hover:underline" onClick={() => setConfirming(true)}>Suspend…</button>
+      ) : <button type="button" className="block text-xs text-brand-700 hover:underline" onClick={() => set("active")} disabled={s.busy}>Reactivate</button>}
+      <SubmitError error={s.error} />
+    </div>
+  );
+}
+
+function MemberRoles({ member, roles, self }: { member: Member; roles: Role[]; self: boolean }) {
+  const s = useSubmit([MEMBERS], "Role removed");
+  return (
+    <div>
+      <ul className="flex flex-wrap gap-1">
+        {member.roles.map((code) => {
+          const role = roles.find((r) => r.code === code);
+          return (
+            <li key={code} className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs">
+              {role?.name ?? code}
+              {role && !(self && code === "tenant-admin") ? (
+                <button type="button" aria-label={`Remove ${role.name} from ${who(member)}`} className="text-text-muted hover:text-danger-600" disabled={s.busy}
+                  onClick={() => void s.run(null, () => api(`${MEMBERS}/${member.userId}/roles/${role.id}`, { method: "DELETE" }))}>
+                  <X className="size-3" aria-hidden="true" />
+                </button>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      <SubmitError error={s.error} />
     </div>
   );
 }

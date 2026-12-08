@@ -17,7 +17,8 @@
   "capabilities": ["odontogram", "dental-treatment-plans", "dental-recalls", "dental-images"],
   "permissions": [
     { "code": "specialty.dental.chart.read", "description": "View dental charts, treatment plans and recalls" },
-    { "code": "specialty.dental.chart.write", "description": "Record tooth-level findings, plan treatments and manage recalls" }
+    { "code": "specialty.dental.chart.write", "description": "Record tooth-level findings, plan treatments and manage recalls" },
+    { "code": "specialty.dental.demo.seed", "description": "Add invented demo findings, plans and recalls to demo patients (only where the deployment allows demo data)" }
   ],
   "settings": [
     { "key": "specialty.dental.recall.defaultMonths", "type": "Integer", "description": "Default interval for a dental recall.", "default": 6, "min": 1, "max": 36, "unit": "months", "allowedScopes": ["Global", "Specialty", "Organization", "Site"] }

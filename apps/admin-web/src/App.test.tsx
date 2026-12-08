@@ -952,3 +952,77 @@ describe("Language", () => {
     await expectNoAxeViolations(container);
   });
 });
+
+describe("Demo data", () => {
+  it("offers demo data on an empty clinic and fills the dental chart too", async () => {
+    window.history.pushState({}, "", "/clinic");
+    const calls: { url: string; body: unknown }[] = [];
+    const record = (url: string, body: unknown) => (init?: RequestInit) => { calls.push({ url, body: JSON.parse(String(init?.body)) }); return { status: 200, body }; };
+    mockApi({
+      "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+      "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+      "/api/core/navigation": () => ({ status: 200, body: [
+        { moduleId: "clinicos.core", moduleName: "ClinicOS", kind: "product", app: "admin-web", path: "/clinic", readOnly: false },
+        { moduleId: "specialty.dental", moduleName: "Dental", kind: "specialty", app: "admin-web", path: "/clinic/dental", readOnly: false }] }),
+      "/api/clinicos/me": () => ({ status: 200, body: { readPatients: true, demoData: true } }),
+      "/api/clinicos/appointments": () => ({ status: 200, body: [] }),
+      "/api/clinicos/demo-data": record("/api/clinicos/demo-data", { practitioners: 1, priceItems: 7, patients: 25, appointments: 30, encounters: 4, invoices: 3,
+        estimates: 1, followUps: 3, patientIds: ["p-1", "p-2"], skipped: [] }),
+      "/api/specialty/dental/demo-data": record("/api/specialty/dental/demo-data", { findings: 9, planItems: 6, recalls: 4, skipped: [] }),
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByText("Try it with demo data")).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Fill with demo data" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Fill with demo data" }));
+
+    expect(await screen.findByText("Demo data added")).toBeInTheDocument();
+    expect(screen.getByText(/25 invented patients, 30 appointments, 4 visits with draft notes and 3 invoices\./)).toBeInTheDocument();
+    expect(screen.getByText(/Dental charts: 9 findings, 6 planned treatments, 4 recalls\./)).toBeInTheDocument();
+    expect(calls).toEqual([
+      { url: "/api/clinicos/demo-data", body: { profile: "dental" } },
+      { url: "/api/specialty/dental/demo-data", body: { patientIds: ["p-1", "p-2"] } },
+    ]);
+  });
+});
+
+describe("Members", () => {
+  it("suspends a member after confirmation and takes a role away, but not from yourself", async () => {
+    window.history.pushState({}, "", "/members");
+    const calls: string[] = [];
+    let staffStatus = "active";
+    let staffRoles = ["front-desk"];
+    mockApi({
+      "/api/core/identity/me": () => ({ status: 200, body: user({ userId: "u-1", activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+      "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+      "/api/core/navigation": () => ({ status: 200, body: [] }),
+      "/api/core/identity/members": () => ({ status: 200, body: [
+        { userId: "u-1", displayName: "Synthetic Admin", email: "admin@example.invalid", status: "active", roles: ["tenant-admin"] },
+        { userId: "u-2", displayName: "Synthetic Reception", email: "desk@example.invalid", status: staffStatus, roles: staffRoles },
+      ] }),
+      "/api/core/identity/roles": () => ({ status: 200, body: [
+        { id: "r-admin", code: "tenant-admin", name: "Tenant administrator", isSystem: true, permissions: [] },
+        { id: "r-desk", code: "front-desk", name: "Front desk", isSystem: false, permissions: ["clinicos.patients.read"] },
+      ] }),
+      "/api/core/identity/permissions": () => ({ status: 200, body: [] }),
+      "/api/core/identity/members/u-2/status": (init) => { calls.push(`status ${String(init?.body)}`); staffStatus = "suspended"; return { status: 204 }; },
+      "/api/core/identity/members/u-2/roles/r-desk": (init) => { calls.push(`${init?.method} r-desk`); staffRoles = []; return { status: 204 }; },
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByText("Synthetic Reception")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove Tenant administrator from Synthetic Admin" })).not.toBeInTheDocument();
+    await expectNoAxeViolations(container);
+
+    fireEvent.click(screen.getByRole("button", { name: "Suspend…" }));
+    expect(screen.getByText(/Suspend Synthetic Reception\? They can no longer sign in/)).toBeInTheDocument();
+    expect(calls).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Suspend" }));
+    expect(await screen.findByRole("button", { name: "Reactivate" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove Front desk from Synthetic Reception" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Remove Front desk from Synthetic Reception" })).not.toBeInTheDocument());
+    expect(calls).toEqual(['status {"status":"suspended"}', "DELETE r-desk"]);
+  });
+});

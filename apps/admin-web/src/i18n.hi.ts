@@ -132,4 +132,25 @@ export const hi: Record<string, string> = {
   "Ready": "तैयार",
   "Possible duplicates": "संभावित डुप्लिकेट",
   "With problems": "समस्याओं वाली",
+
+  // Demo data
+  "Try it with demo data": "डेमो डेटा के साथ आज़माएँ",
+  "This clinic has no patients yet. Fill it with invented patients, a week of appointments, example prices and a few visits, to practise before real patients are entered.":
+    "इस क्लिनिक में अभी कोई मरीज़ नहीं है। असली मरीज़ जोड़ने से पहले अभ्यास के लिए इसे काल्पनिक मरीज़ों, एक सप्ताह के अपॉइंटमेंट, उदाहरण मूल्यों और कुछ परामर्शों से भरें।",
+  "Everything is made up: names, dates of birth and email addresses at example.com. No phone numbers, so no reminder can reach anyone.":
+    "सब कुछ काल्पनिक है: नाम, जन्मतिथि और example.com वाले ईमेल पते। फ़ोन नंबर नहीं हैं, इसलिए कोई रिमाइंडर किसी तक नहीं पहुँच सकता।",
+  "It is added as you, through the normal screens' rules, and recorded in the audit log.":
+    "यह आपके नाम से, सामान्य स्क्रीन के नियमों के अनुसार जोड़ा जाता है और ऑडिट लॉग में दर्ज होता है।",
+  "Only possible while the clinic has no patients, so it never mixes with real records.":
+    "यह केवल तब संभव है जब क्लिनिक में कोई मरीज़ न हो, ताकि यह कभी असली रिकॉर्ड से न मिले।",
+  "Fill with demo data": "डेमो डेटा भरें",
+  "Adding demo data…": "डेमो डेटा जोड़ा जा रहा है…",
+  "Demo data added": "डेमो डेटा जोड़ दिया गया",
+  "{patients} invented patients, {appointments} appointments, {encounters} visits with draft notes and {invoices} invoices.":
+    "{patients} काल्पनिक मरीज़, {appointments} अपॉइंटमेंट, ड्राफ़्ट नोट वाले {encounters} परामर्श और {invoices} बिल।",
+  "Dental charts: {findings} findings, {items} planned treatments, {recalls} recalls.":
+    "दंत चार्ट: {findings} निष्कर्ष, {items} नियोजित उपचार, {recalls} रिकॉल।",
+  "Notes are left unsigned for a clinician to review and sign.": "नोट बिना हस्ताक्षर के छोड़े गए हैं, ताकि चिकित्सक उन्हें जाँचकर हस्ताक्षर करें।",
+  "{n} items could not be added.": "{n} आइटम नहीं जोड़े जा सके।",
+  "Something went wrong. Try again.": "कुछ गलत हो गया। फिर से कोशिश करें।",
 };

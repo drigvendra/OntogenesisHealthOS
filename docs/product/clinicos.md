@@ -42,6 +42,9 @@ Tenant administrators also hold `clinicos.practitioners.manage` and, by default 
 6. Bill the patient: add lines, issue, record a part payment and the rest; print the receipt.
 7. Clinic overview shows the figures; the audit log shows every access to the record.
 
+## Demo data (P1.9)
+Where the deployment allows it (`ClinicOS:DemoData:Enabled`, on in Development, off by default), a clinic with no patients is offered **Fill with demo data** on the Clinic overview (`clinicos.demo.seed`, held by tenant administrators). It creates invented patients (example.com emails, no phone numbers), consents, two allergies and a likely duplicate, practitioners with working hours, an example price list (if none), this week's appointments with today's past slots seen (draft notes left **unsigned**, invoices issued and paid or part-paid) or no-show, an issued estimate and follow-ups — all through the normal services as the signed-in member, so every rule and audit entry applies. With the Dental pack, `specialty.dental.demo.seed` adds findings, treatment plan items and recalls (only while the clinic has no dental records). See `docs/pilot/onboarding-guide.md`.
+
 ## Known limitations
 - No patient portal.
 - The configurable `general-intake` form and the template's `appointment` workflow are published by onboarding but not yet used by these screens (appointments follow ClinicOS's own state rules).
