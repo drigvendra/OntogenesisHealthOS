@@ -78,6 +78,7 @@ function SyntheticNotice() {
 
 export function ClinicHomePage() {
   const caps = useCaps();
+  const t = useT();
   const [{ from, to }] = useState(() => {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
@@ -92,21 +93,21 @@ export function ClinicHomePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<HeartPulse />} title="Clinic" description="Today's patients, the work in progress and the last 30 days at a glance. Figures are counted from the records." />
+      <PageHeader icon={<HeartPulse />} title={t("Clinic")} description={t("Today's patients, the work in progress and the last 30 days at a glance. Figures are counted from the records.")} />
       <SyntheticNotice />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={<CalendarDays />} label="Appointments today" value={today.data ? today.data.length : "—"} hint={`${waiting} checked in and waiting`} />
+        <StatCard icon={<CalendarDays />} label={t("Appointments today")} value={today.data ? today.data.length : "—"} hint={t("{n} checked in and waiting", { n: waiting })} />
         {s ? (
           <>
-            <StatCard icon={<Stethoscope />} label="Encounters (30 days)" value={s.encounters} hint={`${s.unsignedNotesOlderThan24Hours} notes unsigned for over 24 hours`} />
-            <StatCard icon={<ListTodo />} label="Open follow-ups" value={s.openFollowUps} hint={`${s.overdueFollowUps} overdue`} />
-            <StatCard icon={<Wallet />} label="Collected (30 days)" value={money(s.collectedMinor, s.currency)} hint={`${money(s.outstandingMinor, s.currency)} outstanding`} />
+            <StatCard icon={<Stethoscope />} label={t("Encounters (30 days)")} value={s.encounters} hint={t("{n} notes unsigned for over 24 hours", { n: s.unsignedNotesOlderThan24Hours })} />
+            <StatCard icon={<ListTodo />} label={t("Open follow-ups")} value={s.openFollowUps} hint={t("{n} overdue", { n: s.overdueFollowUps })} />
+            <StatCard icon={<Wallet />} label={t("Collected (30 days)")} value={money(s.collectedMinor, s.currency)} hint={t("{amount} outstanding", { amount: money(s.outstandingMinor, s.currency) })} />
           </>
         ) : null}
       </div>
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <Card title="Today" icon={<CalendarDays />} actions={<Link className="text-sm font-medium text-brand-700 hover:underline" to="/clinic/appointments">Full schedule</Link>}>
-          <QueryState error={today.error} isPending={today.isPending} label="appointments" />
+        <Card title={t("Today")} icon={<CalendarDays />} actions={<Link className="text-sm font-medium text-brand-700 hover:underline" to="/clinic/appointments">{t("Full schedule")}</Link>}>
+          <QueryState error={today.error} isPending={today.isPending} label={t("appointments")} />
           {today.data ? <AppointmentTable rows={today.data} caps={caps} /> : null}
         </Card>
         <PatientSearch />
@@ -371,20 +372,22 @@ function WalkIn({ patientId }: { patientId: string }) {
 // ---------- appointments ----------
 
 function AppointmentTable({ rows, caps, showPatient = true }: { rows: Appointment[]; caps: ClinicCapabilities | undefined; showPatient?: boolean }) {
+  const t = useT();
   return (
-    <DataTable caption="Appointments" rows={rows} rowKey={(a) => a.id}
-      empty={<EmptyState icon={<CalendarDays />} title="No appointments" />}
+    <DataTable caption={t("Appointments")} rows={rows} rowKey={(a) => a.id}
+      empty={<EmptyState icon={<CalendarDays />} title={t("No appointments")} />}
       columns={[
-        { header: "Time", cell: (a) => <span>{showPatient ? time(a.startsAt) : formatDate(a.startsAt)}</span> },
-        ...(showPatient ? [{ header: "Patient", cell: (a: Appointment) => <Link className="font-medium text-brand-700 hover:underline" to={`/clinic/patients/${a.patientId}`}>{a.patientName}</Link> }] : []),
-        { header: "Practitioner", cell: (a) => a.practitionerName },
-        { header: "Status", cell: (a) => <Badge tone={apptTone(a.status)}>{a.status}</Badge> },
-        { header: "Actions", cell: (a) => <AppointmentActions a={a} caps={caps} /> },
+        { header: t("Time"), cell: (a) => <span>{showPatient ? time(a.startsAt) : formatDate(a.startsAt)}</span> },
+        ...(showPatient ? [{ header: t("Patient"), cell: (a: Appointment) => <Link className="font-medium text-brand-700 hover:underline" to={`/clinic/patients/${a.patientId}`}>{a.patientName}</Link> }] : []),
+        { header: t("Practitioner"), cell: (a) => a.practitionerName },
+        { header: t("Status"), cell: (a) => <Badge tone={apptTone(a.status)}>{t(a.status)}</Badge> },
+        { header: t("Actions"), cell: (a) => <AppointmentActions a={a} caps={caps} /> },
       ]} />
   );
 }
 
 function AppointmentActions({ a, caps }: { a: Appointment; caps: ClinicCapabilities | undefined }) {
+  const t = useT();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const s = useSubmit([]);
@@ -392,25 +395,25 @@ function AppointmentActions({ a, caps }: { a: Appointment; caps: ClinicCapabilit
   const [reason, setReason] = useState("");
   const act = (action: string, body: unknown = {}) =>
     void s.run(null, () => post(`${API}/appointments/${a.id}/${action}`, body)).then(async (ok) => { if (ok) await qc.invalidateQueries(); });
-  if (a.encounterId) return <Link className="text-sm font-medium text-brand-700 hover:underline" to={`/clinic/encounters/${a.encounterId}`}>Open encounter</Link>;
+  if (a.encounterId) return <Link className="text-sm font-medium text-brand-700 hover:underline" to={`/clinic/encounters/${a.encounterId}`}>{t("Open encounter")}</Link>;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {caps?.manageAppointments && a.status === "booked" ? <Button variant="secondary" icon={<LogIn />} disabled={s.busy} onClick={() => act("check-in")}>Check in</Button> : null}
+      {caps?.manageAppointments && a.status === "booked" ? <Button variant="secondary" icon={<LogIn />} disabled={s.busy} onClick={() => act("check-in")}>{t("Check in")}</Button> : null}
       {caps?.writeNotes && a.status === "checked-in" ? (
         <Button icon={<Stethoscope />} disabled={s.busy} onClick={() => void s.run(null, async () => {
           const enc = await post<Encounter>(`${API}/encounters`, { appointmentId: a.id });
           navigate(`/clinic/encounters/${enc.id}`);
-        })}>Start encounter</Button>
+        })}>{t("Start encounter")}</Button>
       ) : null}
       {caps?.manageAppointments && a.status === "booked" && new Date(a.startsAt) <= new Date()
-        ? <Button variant="ghost" disabled={s.busy} onClick={() => act("no-show")}>No-show</Button> : null}
+        ? <Button variant="ghost" disabled={s.busy} onClick={() => act("no-show")}>{t("No-show")}</Button> : null}
       {caps?.manageAppointments && (a.status === "booked" || a.status === "checked-in") ? (
         cancelling ? (
           <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); act("cancel", { reason }); }}>
-            <TextField label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} required maxLength={500} />
-            <Button type="submit" variant="danger" disabled={s.busy}>Cancel appointment</Button>
+            <TextField label={t("Reason")} value={reason} onChange={(e) => setReason(e.target.value)} required maxLength={500} />
+            <Button type="submit" variant="danger" disabled={s.busy}>{t("Cancel appointment")}</Button>
           </form>
-        ) : <Button variant="ghost" onClick={() => setCancelling(true)}>Cancel…</Button>
+        ) : <Button variant="ghost" onClick={() => setCancelling(true)}>{t("Cancel…")}</Button>
       ) : null}
       <SubmitError error={s.error} />
     </div>

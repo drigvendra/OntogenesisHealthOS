@@ -47,7 +47,7 @@ Tenant administrators also hold `clinicos.practitioners.manage` and, by default 
 - The configurable `general-intake` form and the template's `appointment` workflow are published by onboarding but not yet used by these screens (appointments follow ClinicOS's own state rules).
 - Appointment times are stored in UTC; the calendar and working hours use the clinic's time zone (brand profile), other lists the browser's. One time zone per organization (no per-site zones yet); no recurring appointments; no drag-to-reschedule.
 - Patient import accepts CSV only (save other formats as CSV first); duplicate checks run row by row, so a 5,000-row file takes a while to check.
-- Hindi covers the menus, the patients page, the calendar and the import page so far; other screens are still English. The Hindi text is a draft for native-speaker review. PDFs stay Latin-only (ADR-0008).
+- Hindi covers the menus, the clinic overview, appointment lists, the patients page, the calendar and the import page so far; other screens are still English. The Hindi text is a draft for native-speaker review. PDFs stay Latin-only (ADR-0008).
 - Site/location-scoped roles are not yet used in access decisions.
 - Single currency per organization (`clinicos.billing.currency`: INR or EUR); no insurance claims.
 - No FHIR mapping yet (planned with HealthConnect, M8).

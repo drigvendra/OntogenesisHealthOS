@@ -72,6 +72,38 @@ export const hi: Record<string, string> = {
   "Register anyway": "फिर भी पंजीकरण करें",
   "Register": "पंजीकरण करें",
 
+  // Clinic overview and appointments
+  "Today's patients, the work in progress and the last 30 days at a glance. Figures are counted from the records.":
+    "आज के मरीज़, चल रहा काम और पिछले 30 दिन एक नज़र में। आँकड़े रिकॉर्ड से गिने जाते हैं।",
+  "Appointments today": "आज के अपॉइंटमेंट",
+  "{n} checked in and waiting": "{n} चेक-इन करके प्रतीक्षा में",
+  "Encounters (30 days)": "परामर्श (30 दिन)",
+  "{n} notes unsigned for over 24 hours": "{n} नोट 24 घंटे से अधिक समय से बिना हस्ताक्षर",
+  "Open follow-ups": "खुले फ़ॉलो-अप",
+  "{n} overdue": "{n} समय-सीमा पार",
+  "Collected (30 days)": "प्राप्त राशि (30 दिन)",
+  "{amount} outstanding": "{amount} बकाया",
+  "Today": "आज",
+  "Full schedule": "पूरा शेड्यूल",
+  "appointments": "अपॉइंटमेंट",
+  "No appointments": "कोई अपॉइंटमेंट नहीं",
+  "Time": "समय",
+  "Patient": "मरीज़",
+  "Status": "स्थिति",
+  "Actions": "कार्रवाई",
+  "booked": "बुक",
+  "checked-in": "चेक-इन",
+  "completed": "पूर्ण",
+  "cancelled": "रद्द",
+  "no-show": "नहीं आए",
+  "Open encounter": "परामर्श खोलें",
+  "Check in": "चेक-इन करें",
+  "Start encounter": "परामर्श शुरू करें",
+  "No-show": "नहीं आए",
+  "Reason": "कारण",
+  "Cancel appointment": "अपॉइंटमेंट रद्द करें",
+  "Cancel…": "रद्द करें…",
+
   // Calendar
   "A practitioner's week. Shaded time is outside working hours; choose a free slot to book.":
     "चिकित्सक का सप्ताह। छायांकित समय कार्य-समय से बाहर है; बुक करने के लिए खाली स्लॉट चुनें।",
