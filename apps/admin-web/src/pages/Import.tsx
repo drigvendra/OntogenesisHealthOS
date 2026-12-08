@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api";
 import { SubmitError, useSubmit } from "../common";
+import { useT } from "../i18n";
 
 export interface ImportRow {
   line: number; givenName: string | null; familyName: string | null; dateOfBirth: string | null; sex: string | null; phone: string | null; email: string | null;
@@ -18,6 +19,7 @@ const label = (s: ImportRow["status"]) => (s === "possible-duplicate" ? "possibl
 
 /** Bring an existing patient list in from a spreadsheet: check first, then import. Nothing is saved by the check. */
 export function PatientImportPage() {
+  const t = useT();
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [includeDuplicates, setIncludeDuplicates] = useState(false);
@@ -37,23 +39,23 @@ export function PatientImportPage() {
   const rows = result ? (show === "all" ? result.rows : result.rows.filter((r) => r.status !== "ready" && r.status !== "imported")) : [];
   return (
     <div className="space-y-6">
-      <Link to="/clinic/patients" className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-text"><ArrowLeft className="size-4" /> Patients</Link>
-      <PageHeader icon={<FileSpreadsheet />} title="Import patients"
-        description="Bring your existing patient list in from a spreadsheet saved as CSV. Check the file first; nothing is saved until you import." />
+      <Link to="/clinic/patients" className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-text"><ArrowLeft className="size-4" /> {t("Patients")}</Link>
+      <PageHeader icon={<FileSpreadsheet />} title={t("Import patients")}
+        description={t("Bring your existing patient list in from a spreadsheet saved as CSV. Check the file first; nothing is saved until you import.")} />
       <Alert tone="warning" title="Synthetic data only">This environment is for development and demonstration. Never import real patients.</Alert>
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <Card title="1. Choose the file" icon={<Upload />}>
+        <Card title={t("1. Choose the file")} icon={<Upload />}>
           <div className="space-y-3">
             <label className="block text-sm font-medium">
-              CSV file (up to 2 MB, 5,000 patients)
+              {t("CSV file (up to 2 MB, 5,000 patients)")}
               <input type="file" accept=".csv,text/csv" className="mt-1.5 block w-full text-sm"
                 onChange={(e) => { setFile(e.target.files?.[0] ?? null); setResult(null); }} />
             </label>
-            <Button disabled={!file || s.busy} onClick={() => send(false)}>Check file</Button>
+            <Button disabled={!file || s.busy} onClick={() => send(false)}>{t("Check file")}</Button>
             <SubmitError error={s.error} />
           </div>
         </Card>
-        <Card title="What the file needs">
+        <Card title={t("What the file needs")}>
           <ul className="list-disc space-y-1 pl-5 text-sm">
             <li>A header row. Required columns: <b>given name</b> (or first name), <b>family name</b> (or surname), <b>date of birth</b>.</li>
             <li>Optional: sex (M/F/O), mobile, email.</li>
@@ -61,17 +63,17 @@ export function PatientImportPage() {
             <li>Consent is not imported: record it when the patient next visits.</li>
           </ul>
           <a className="mt-3 inline-block text-sm text-brand-700 hover:underline" download="patients-sample.csv"
-            href={`data:text/csv;charset=utf-8,${encodeURIComponent(SAMPLE)}`}>Download a sample file</a>
+            href={`data:text/csv;charset=utf-8,${encodeURIComponent(SAMPLE)}`}>{t("Download a sample file")}</a>
         </Card>
       </div>
 
       {result ? (
-        <Card title={result.committed ? "Import finished" : "2. Check the result"}>
+        <Card title={result.committed ? t("Import finished") : t("2. Check the result")}>
           <div className="grid gap-3 sm:grid-cols-4">
-            <StatCard icon={<Rows3 />} label="Rows" value={result.total} />
-            {result.committed ? <StatCard icon={<CheckCircle2 />} label="Imported" value={result.imported} /> : <StatCard icon={<CheckCircle2 />} label="Ready" value={result.ready} />}
-            <StatCard icon={<Copy />} label="Possible duplicates" value={result.possibleDuplicates} />
-            <StatCard icon={<AlertTriangle />} label="With problems" value={result.errors} />
+            <StatCard icon={<Rows3 />} label={t("Rows")} value={result.total} />
+            {result.committed ? <StatCard icon={<CheckCircle2 />} label={t("Imported")} value={result.imported} /> : <StatCard icon={<CheckCircle2 />} label={t("Ready")} value={result.ready} />}
+            <StatCard icon={<Copy />} label={t("Possible duplicates")} value={result.possibleDuplicates} />
+            <StatCard icon={<AlertTriangle />} label={t("With problems")} value={result.errors} />
           </div>
           {result.unrecognisedColumns.length > 0 ? (
             <p className="mt-3 text-sm text-text-muted">Columns not imported: {result.unrecognisedColumns.join(", ")}</p>

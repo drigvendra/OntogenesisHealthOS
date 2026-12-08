@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, useToast } from "@healthos/ui-kit";
 import { useState, type FormEvent } from "react";
 import { api, ApiError } from "./api";
+import { currentLocale } from "./i18n";
 
 export function useApi<T>(path: string | null) {
   return useQuery({ queryKey: [path], queryFn: () => api<T>(path!), enabled: path !== null, retry: false });
@@ -47,5 +48,5 @@ export function SubmitError({ error }: { error: ApiError | null }) {
 }
 
 export function formatDate(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleString() : "—";
+  return iso ? new Date(iso).toLocaleString(currentLocale()) : "—";
 }

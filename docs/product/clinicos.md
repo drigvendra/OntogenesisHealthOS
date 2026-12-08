@@ -21,6 +21,9 @@ Registration (duplicate check) → consent → appointment → check-in → enco
 | Clinical audit | Every registration, record opening (`clinicos.patient.viewed`), search, consent change, booking, encounter, note save/sign/amend, follow-up, invoice and payment is audited against the patient — identifiers only, never names or clinical text |
 | Notifications | Follow-up assignment says only "A patient follow-up task is assigned to you" (no patient details, as it may be emailed) |
 | No AI | Nothing in ClinicOS is written, suggested or signed by AI |
+| Spreadsheet import (P1.7) | CSV preview first (nothing saved): every row validated like a registration and checked for duplicates against the register and within the file; import adds only clean rows, possible duplicates only with a recorded reason; consent is never imported; needs `clinicos.patients.import`; one audit event per import (counts only) |
+| Working hours (P1.7) | Weekly sessions per practitioner in clinic local time (breaks are the gaps), time off by date; booking outside them is refused unless a reason is given, which is kept on the appointment and flagged in the audit. A practitioner without sessions has no hours restriction |
+| Patient merge (P1.7) | The duplicate is linked to the surviving record; nothing is moved or rewritten (signed notes, issued invoices and prescriptions stay with the record they were made for). The survivor's chart, consents, allergies (also for the prescription allergy check) and the dental/vision records include the merged records. A merged record takes nothing new (service checks + database trigger); its booked appointments lead to encounters on the survivor. Needs both records active and no open encounter, draft invoice or draft estimate on the duplicate. Undo needs a reason; merge history is append-only (only the undo can be recorded, once) |
 
 ## Permissions (general-clinic template)
 | Role | Permissions |
@@ -28,7 +31,7 @@ Registration (duplicate check) → consent → appointment → check-in → enco
 | Doctor | patients.read, appointments.manage, notes.write, notes.sign (MFA), followups.manage, reports.read |
 | Front desk | patients.read, patients.register, consent.manage, appointments.manage, followups.manage, billing.manage |
 
-Tenant administrators also hold `clinicos.practitioners.manage`. A member becomes a practitioner when an administrator adds them (Clinic → Practitioners).
+Tenant administrators also hold `clinicos.practitioners.manage` and, by default only they, `clinicos.patients.import` and `clinicos.patients.merge`. A member becomes a practitioner when an administrator adds them (Clinic → Practitioners).
 
 ## Demo (Codespaces, synthetic data)
 1. `bash scripts/dev-start.sh`; sign in as `synthetic.admin`, become operator, create a tenant from the **General clinic** template and add `synthetic.admin` and `synthetic.user` as administrators.
@@ -40,10 +43,12 @@ Tenant administrators also hold `clinicos.practitioners.manage`. A member become
 7. Clinic overview shows the figures; the audit log shows every access to the record.
 
 ## Known limitations
-- No merge of duplicate records; no patient portal; no document outputs other than the printable receipt (no PDF generation).
+- No patient portal.
 - The configurable `general-intake` form and the template's `appointment` workflow are published by onboarding but not yet used by these screens (appointments follow ClinicOS's own state rules).
-- Appointment times are stored in UTC and shown in the browser's time zone; no per-site time zones or working hours yet; no recurring appointments or reminders.
+- Appointment times are stored in UTC; the calendar and working hours use the clinic's time zone (brand profile), other lists the browser's. One time zone per organization (no per-site zones yet); no recurring appointments; no drag-to-reschedule.
+- Patient import accepts CSV only (save other formats as CSV first); duplicate checks run row by row, so a 5,000-row file takes a while to check.
+- Hindi covers the menus, the patients page, the calendar and the import page so far; other screens are still English. The Hindi text is a draft for native-speaker review. PDFs stay Latin-only (ADR-0008).
 - Site/location-scoped roles are not yet used in access decisions.
-- Single currency per organization (`clinicos.billing.currency`: INR or EUR); no taxes, discounts, refunds, credit notes or insurance claims.
+- Single currency per organization (`clinicos.billing.currency`: INR or EUR); no insurance claims.
 - No FHIR mapping yet (planned with HealthConnect, M8).
 - These are technical controls only; no claim of compliance with any health-records, privacy or e-signature regulation.

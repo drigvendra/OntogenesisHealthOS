@@ -4,6 +4,7 @@ import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@healthos/ui-kit";
 import { App } from "./App";
+import { setLanguage } from "./i18n";
 
 type Handler = (init?: RequestInit) => { status: number; body?: unknown };
 
@@ -50,6 +51,7 @@ async function expectNoAxeViolations(container: HTMLElement) {
 }
 
 afterEach(() => {
+  setLanguage("en");
   vi.unstubAllGlobals();
   window.history.pushState({}, "", "/");
 });
@@ -925,5 +927,28 @@ describe("Patient merge", () => {
     expect(screen.getByRole("link", { name: "Open P-000001" })).toHaveAttribute("href", "/clinic/patients/p-1");
     expect(screen.queryByText("Book an appointment")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Merge a duplicate" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Language", () => {
+  it("switches the menus and the patients page to Hindi and remembers the choice", async () => {
+    window.history.pushState({}, "", "/clinic/patients");
+    mockApi({
+      "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+      "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+      "/api/core/navigation": () => ({ status: 200, body: [{ moduleId: "clinicos.core", moduleName: "ClinicOS", kind: "product", app: "admin-web", path: "/clinic", readOnly: false }] }),
+      "/api/clinicos/me": () => ({ status: 200, body: { readPatients: true, register: true } }),
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByRole("heading", { name: "Patients" })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "Language" }), { target: { value: "hi" } });
+    expect(await screen.findByRole("heading", { name: "मरीज़" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "कैलेंडर" })).toBeInTheDocument();
+    expect(screen.getByLabelText("जन्मतिथि")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "पंजीकरण करें" })).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe("hi");
+    expect(localStorage.getItem("hos-language")).toBe("hi");
+    await expectNoAxeViolations(container);
   });
 });

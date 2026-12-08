@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { fetchSession, loginUrl, logout, put, type CurrentUser, type NavigationItem, type TenantSummary } from "./api";
 import { useApi } from "./common";
+import { LanguageSwitcher, useT } from "./i18n";
 import { HomePage } from "./pages/Home";
 import { StructurePage } from "./pages/Structure";
 import { MembersPage } from "./pages/Members";
@@ -81,75 +82,76 @@ function SignedIn({ user }: { user: CurrentUser }) {
   const hasDental = (navigation.data ?? []).some((n) => n.moduleId === "specialty.dental");
   const hasVision = (navigation.data ?? []).some((n) => n.moduleId === "specialty.vision");
 
+  const t = useT();
   const sections: NavSection[] = [
-    { items: [{ label: "Home", href: "/", icon: <Gauge /> }] },
+    { items: [{ label: t("Home"), href: "/", icon: <Gauge /> }] },
     {
-      title: "Organization",
+      title: t("Organization"),
       items: inTenant
         ? [
-            { label: "Organization", href: "/structure", icon: <Building2 /> },
-            { label: "Members & roles", href: "/members", icon: <Users /> },
-            { label: "Branding & documents", href: "/organization/branding", icon: <Stamp /> },
+            { label: t("Organization"), href: "/structure", icon: <Building2 /> },
+            { label: t("Members & roles"), href: "/members", icon: <Users /> },
+            { label: t("Branding & documents"), href: "/organization/branding", icon: <Stamp /> },
           ]
         : [],
     },
     {
-      title: "Clinic",
+      title: t("Clinic"),
       items: inTenant && hasClinic
         ? [
-            { label: "Clinic overview", href: "/clinic", icon: <HeartPulse /> },
-            { label: "Patients", href: "/clinic/patients", icon: <Users /> },
-            { label: "Calendar", href: "/clinic/calendar", icon: <CalendarRange /> },
-            { label: "Appointments", href: "/clinic/appointments", icon: <CalendarDays /> },
-            { label: "Follow-ups", href: "/clinic/follow-ups", icon: <ListTodo /> },
-            { label: "Reminders", href: "/clinic/messages", icon: <BellRing /> },
-            { label: "Billing", href: "/clinic/billing", icon: <Wallet /> },
-            { label: "Estimates", href: "/clinic/estimates", icon: <ClipboardList /> },
-            { label: "Price list", href: "/clinic/price-list", icon: <Tags /> },
-            ...(hasDental ? [{ label: "Dental recalls", href: "/clinic/dental", icon: <Toothbrush /> }] : []),
-            ...(hasVision ? [{ label: "Eye follow-ups", href: "/clinic/vision", icon: <Eye /> }] : []),
-            { label: "Practitioners", href: "/clinic/practitioners", icon: <Stethoscope /> },
+            { label: t("Clinic overview"), href: "/clinic", icon: <HeartPulse /> },
+            { label: t("Patients"), href: "/clinic/patients", icon: <Users /> },
+            { label: t("Calendar"), href: "/clinic/calendar", icon: <CalendarRange /> },
+            { label: t("Appointments"), href: "/clinic/appointments", icon: <CalendarDays /> },
+            { label: t("Follow-ups"), href: "/clinic/follow-ups", icon: <ListTodo /> },
+            { label: t("Reminders"), href: "/clinic/messages", icon: <BellRing /> },
+            { label: t("Billing"), href: "/clinic/billing", icon: <Wallet /> },
+            { label: t("Estimates"), href: "/clinic/estimates", icon: <ClipboardList /> },
+            { label: t("Price list"), href: "/clinic/price-list", icon: <Tags /> },
+            ...(hasDental ? [{ label: t("Dental recalls"), href: "/clinic/dental", icon: <Toothbrush /> }] : []),
+            ...(hasVision ? [{ label: t("Eye follow-ups"), href: "/clinic/vision", icon: <Eye /> }] : []),
+            { label: t("Practitioners"), href: "/clinic/practitioners", icon: <Stethoscope /> },
           ]
         : [],
     },
     {
-      title: "Quality",
+      title: t("Quality"),
       items: inTenant && hasQuality
         ? [
-            { label: "Quality overview", href: "/quality", icon: <ClipboardCheck /> },
-            { label: "Controlled documents", href: "/quality/documents", icon: <FileCheck /> },
-            { label: "Training", href: "/quality/training", icon: <GraduationCap /> },
-            { label: "Deviations & CAPA", href: "/quality/deviations", icon: <AlertTriangle /> },
+            { label: t("Quality overview"), href: "/quality", icon: <ClipboardCheck /> },
+            { label: t("Controlled documents"), href: "/quality/documents", icon: <FileCheck /> },
+            { label: t("Training"), href: "/quality/training", icon: <GraduationCap /> },
+            { label: t("Deviations & CAPA"), href: "/quality/deviations", icon: <AlertTriangle /> },
           ]
         : [],
     },
     {
-      title: "Work",
+      title: t("Work"),
       items: inTenant
         ? [
-            { label: "Documents", href: "/documents", icon: <FileText /> },
-            { label: "Workflows", href: "/workflows", icon: <Workflow /> },
-            ...(hasAi ? [{ label: "AI assistant", href: "/ai", icon: <Bot /> }] : []),
+            { label: t("Documents"), href: "/documents", icon: <FileText /> },
+            { label: t("Workflows"), href: "/workflows", icon: <Workflow /> },
+            ...(hasAi ? [{ label: t("AI assistant"), href: "/ai", icon: <Bot /> }] : []),
           ]
         : [],
     },
     {
-      title: "Administration",
+      title: t("Administration"),
       items: inTenant
         ? [
-            { label: "Modules", href: "/modules", icon: <Blocks /> },
-            { label: "Configuration", href: "/configuration", icon: <FileCog /> },
-            { label: "Licenses", href: "/licenses", icon: <KeyRound /> },
-            { label: "Audit log", href: "/audit", icon: <ScrollText /> },
+            { label: t("Modules"), href: "/modules", icon: <Blocks /> },
+            { label: t("Configuration"), href: "/configuration", icon: <FileCog /> },
+            { label: t("Licenses"), href: "/licenses", icon: <KeyRound /> },
+            { label: t("Audit log"), href: "/audit", icon: <ScrollText /> },
           ]
         : [],
     },
     {
-      title: "Platform",
+      title: t("Platform"),
       items: user.isPlatformOperator
         ? [
-            { label: "Tenants", href: "/platform/tenants", icon: <Building /> },
-            { label: "Platform audit", href: "/platform/audit", icon: <History /> },
+            { label: t("Tenants"), href: "/platform/tenants", icon: <Building /> },
+            { label: t("Platform audit"), href: "/platform/audit", icon: <History /> },
           ]
         : [],
     },
@@ -166,11 +168,12 @@ function SignedIn({ user }: { user: CurrentUser }) {
       renderLink={(item, className, content) => (
         <Link to={item.href} aria-current={item.current ? "page" : undefined} className={className}>{content}</Link>
       )}
-      footer={<span>Synthetic data only · development environment</span>}
+      footer={<span>{t("Synthetic data only · development environment")}</span>}
       topBar={
         <>
           <TenantSwitcher user={user} tenants={tenants.data ?? []} />
           {inTenant ? <NotificationBell /> : null}
+          <LanguageSwitcher />
           <ThemeToggle />
           <div className="hidden items-center gap-3 border-l border-border pl-3 sm:flex">
             <Avatar name={name} />
@@ -184,7 +187,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
               </p>
             </div>
           </div>
-          <Button variant="ghost" icon={<LogOut />} onClick={() => void logout()}>Sign out</Button>
+          <Button variant="ghost" icon={<LogOut />} onClick={() => void logout()}>{t("Sign out")}</Button>
         </>
       }
     >
@@ -272,6 +275,7 @@ function TenantSwitcher({ user, tenants }: { user: CurrentUser; tenants: TenantS
 }
 
 function ThemeToggle() {
+  const t = useT();
   const [theme, setTheme] = useState<"light" | "dark" | null>(() => {
     try { return (localStorage.getItem("hos-theme") as "light" | "dark" | null) ?? null; } catch { return null; }
   });
@@ -288,7 +292,7 @@ function ThemeToggle() {
   }
   return (
     <button type="button" onClick={toggle} className="rounded-lg p-2 text-text-muted hover:bg-surface-sunken hover:text-text"
-      aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}>
+      aria-label={isDark ? t("Switch to light theme") : t("Switch to dark theme")}>
       {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
     </button>
   );

@@ -13,6 +13,7 @@ import {
   type Invoice, type InvoiceSummary, type Patient, type PatientChart, type PatientSummary, type Practitioner, type Receipt as ReceiptData,
 } from "../api";
 import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
+import { useT } from "../i18n";
 import { SpecialtyLinks } from "./Specialty";
 import { AllergyCard, PrescriptionSection } from "./Prescriptions";
 import { EstimateTable, NewEstimateButton } from "./Estimates";
@@ -65,9 +66,10 @@ function BackLink({ to, label }: { to: string; label: string }) {
 }
 
 function SyntheticNotice() {
+  const t = useT();
   return (
-    <Alert tone="warning" title="Synthetic data only">
-      This environment is for development and demonstration. Never enter real patients' names, dates of birth or health information.
+    <Alert tone="warning" title={t("Synthetic data only")}>
+      {t("This environment is for development and demonstration. Never enter real patients' names, dates of birth or health information.")}
     </Alert>
   );
 }
@@ -115,23 +117,24 @@ export function ClinicHomePage() {
 
 
 function PatientSearch() {
+  const t = useT();
   const [q, setQ] = useState("");
   const [submitted, setSubmitted] = useState("");
   const results = useApi<PatientSummary[]>(submitted.length >= 2 ? `${API}/patients?q=${encodeURIComponent(submitted)}` : null);
   return (
-    <Card title="Find a patient" icon={<Search />}>
+    <Card title={t("Find a patient")} icon={<Search />}>
       <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); setSubmitted(q.trim()); }}>
-        <div className="flex-1"><TextField label="Name, MRN or date of birth (YYYY-MM-DD)" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <Button type="submit" variant="secondary" icon={<Search />}>Search</Button>
+        <div className="flex-1"><TextField label={t("Name, MRN or date of birth (YYYY-MM-DD)")} value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <Button type="submit" variant="secondary" icon={<Search />}>{t("Search")}</Button>
       </form>
-      <QueryState error={results.error} isPending={results.isPending && submitted.length >= 2} label="patients" />
+      <QueryState error={results.error} isPending={results.isPending && submitted.length >= 2} label={t("patients")} />
       {results.data ? (
         <ul className="mt-4 divide-y divide-border text-sm">
-          {results.data.length === 0 ? <li className="py-2 text-text-muted">No matching patients.</li> : null}
+          {results.data.length === 0 ? <li className="py-2 text-text-muted">{t("No matching patients.")}</li> : null}
           {results.data.map((p) => (
             <li key={p.id} className="py-2">
               <Link className="font-medium text-brand-700 hover:underline" to={`/clinic/patients/${p.id}`}>{p.familyName}, {p.givenName}</Link>
-              <span className="ml-2 text-text-muted">{p.mrn} · born {dateOnly(p.dateOfBirth)}</span>
+              <span className="ml-2 text-text-muted">{p.mrn} · {t("born {date}", { date: dateOnly(p.dateOfBirth) })}</span>
             </li>
           ))}
         </ul>
@@ -144,11 +147,12 @@ function PatientSearch() {
 
 export function PatientsPage() {
   const caps = useCaps();
+  const t = useT();
   return (
     <div className="space-y-6">
-      <BackLink to="/clinic" label="Clinic" />
-      <PageHeader icon={<Users />} title="Patients" description="Search the register or add a new patient. Opening a patient's record is logged in the audit trail."
-        actions={caps?.importPatients ? <Link to="/clinic/patients/import" className="text-sm font-medium text-brand-700 hover:underline">Import from a spreadsheet</Link> : undefined} />
+      <BackLink to="/clinic" label={t("Clinic")} />
+      <PageHeader icon={<Users />} title={t("Patients")} description={t("Search the register or add a new patient. Opening a patient's record is logged in the audit trail.")}
+        actions={caps?.importPatients ? <Link to="/clinic/patients/import" className="text-sm font-medium text-brand-700 hover:underline">{t("Import from a spreadsheet")}</Link> : undefined} />
       <SyntheticNotice />
       <div className="grid gap-6 lg:grid-cols-2">
         <PatientSearch />
@@ -159,14 +163,15 @@ export function PatientsPage() {
 }
 
 function RegisterPatient() {
+  const t = useT();
   const navigate = useNavigate();
   const [f, setF] = useState({ givenName: "", familyName: "", dateOfBirth: "", sex: "unknown", phone: "", email: "" });
   const [reason, setReason] = useState("");
   const [candidates, setCandidates] = useState<DuplicateCandidate[] | null>(null);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => { setF({ ...f, [k]: e.target.value }); setCandidates(null); };
-  const s = useSubmit([], "Patient registered");
+  const s = useSubmit([], t("Patient registered"));
   return (
-    <Card title="Register a patient" icon={<UserPlus />}>
+    <Card title={t("Register a patient")} icon={<UserPlus />}>
       <form className="space-y-3" onSubmit={(e) => void s.run(e, async () => {
         try {
           const created = await post<Patient>(`${API}/patients`, { ...f, phone: f.phone || null, email: f.email || null, duplicateOverrideReason: candidates ? reason : null });
@@ -178,27 +183,27 @@ function RegisterPatient() {
         }
       })}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <TextField label="Given name" value={f.givenName} onChange={set("givenName")} required maxLength={100} />
-          <TextField label="Family name" value={f.familyName} onChange={set("familyName")} required maxLength={100} />
-          <TextField label="Date of birth" type="date" value={f.dateOfBirth} onChange={set("dateOfBirth")} required />
-          <SelectField label="Sex" value={f.sex} onChange={set("sex")}>
-            {["female", "male", "other", "unknown"].map((x) => <option key={x} value={x}>{x}</option>)}
+          <TextField label={t("Given name")} value={f.givenName} onChange={set("givenName")} required maxLength={100} />
+          <TextField label={t("Family name")} value={f.familyName} onChange={set("familyName")} required maxLength={100} />
+          <TextField label={t("Date of birth")} type="date" value={f.dateOfBirth} onChange={set("dateOfBirth")} required />
+          <SelectField label={t("Sex")} value={f.sex} onChange={set("sex")}>
+            {["female", "male", "other", "unknown"].map((x) => <option key={x} value={x}>{t(x)}</option>)}
           </SelectField>
-          <TextField label="Phone (optional)" value={f.phone} onChange={set("phone")} maxLength={32} />
-          <TextField label="Email (optional)" type="email" value={f.email} onChange={set("email")} maxLength={200} />
+          <TextField label={t("Phone (optional)")} value={f.phone} onChange={set("phone")} maxLength={32} />
+          <TextField label={t("Email (optional)")} type="email" value={f.email} onChange={set("email")} maxLength={200} />
         </div>
         {candidates ? (
-          <Alert tone="warning" title="This patient may already be registered">
+          <Alert tone="warning" title={t("This patient may already be registered")}>
             <ul className="mt-2 space-y-1">
               {candidates.map((c) => (
                 <li key={c.id}><Link className="font-medium underline" to={`/clinic/patients/${c.id}`}>{c.familyName}, {c.givenName} ({c.mrn})</Link> — {c.reasons.join(", ")}</li>
               ))}
             </ul>
-            <div className="mt-3"><TextField label="Reason this is a different person" value={reason} onChange={(e) => setReason(e.target.value)} required maxLength={500} /></div>
+            <div className="mt-3"><TextField label={t("Reason this is a different person")} value={reason} onChange={(e) => setReason(e.target.value)} required maxLength={500} /></div>
           </Alert>
         ) : null}
         <SubmitError error={s.error} />
-        <Button type="submit" icon={<UserPlus />} disabled={s.busy}>{candidates ? "Register anyway" : "Register"}</Button>
+        <Button type="submit" icon={<UserPlus />} disabled={s.busy}>{candidates ? t("Register anyway") : t("Register")}</Button>
       </form>
     </Card>
   );

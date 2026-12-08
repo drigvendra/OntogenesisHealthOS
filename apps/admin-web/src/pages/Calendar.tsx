@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { api, ApiError, post, put, type Appointment, type ClinicCapabilities, type PatientSummary } from "../api";
 import { QueryState, SubmitError, useApi, useSubmit } from "../common";
+import { currentLocale, useT } from "../i18n";
 
 export interface Session { weekday: number; starts: string; ends: string }
 export interface TimeOff { id: string; startsOn: string; endsOn: string; reason: string | null }
@@ -40,9 +41,10 @@ export function clinicInstant(date: string, minutes: number, timeZone: string): 
 }
 
 const timeLabel = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-const dayTitle = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const dayTitle = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(currentLocale(), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 export function CalendarPage() {
+  const t = useT();
   const caps = useApi<ClinicCapabilities>(`${API}/me`).data;
   const [anchor, setAnchor] = useState<string | null>(null);
   const [practitionerId, setPractitionerId] = useState("");
@@ -54,24 +56,24 @@ export function CalendarPage() {
 
   return (
     <div className="space-y-6">
-      <Link to="/clinic" className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-text"><ArrowLeft className="size-4" /> Clinic</Link>
-      <PageHeader icon={<CalendarRange />} title="Calendar"
-        description="A practitioner's week. Shaded time is outside working hours; choose a free slot to book." />
-      <QueryState error={all.error} isPending={all.isPending} label="calendar" />
+      <Link to="/clinic" className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-text"><ArrowLeft className="size-4" /> {t("Clinic")}</Link>
+      <PageHeader icon={<CalendarRange />} title={t("Calendar")}
+        description={t("A practitioner's week. Shaded time is outside working hours; choose a free slot to book.")} />
+      <QueryState error={all.error} isPending={all.isPending} label={t("calendar")} />
       {week ? (
         <>
           <div className="flex flex-wrap items-end gap-3">
-            <SelectField label="Practitioner" value={chosen} onChange={(e) => { setPractitionerId(e.target.value); setSlot(null); }}>
+            <SelectField label={t("Practitioner")} value={chosen} onChange={(e) => { setPractitionerId(e.target.value); setSlot(null); }}>
               {week.practitioners.map((p) => <option key={p.id} value={p.id}>{p.displayName} · {p.specialty}</option>)}
             </SelectField>
             <div className="flex items-center gap-1">
-              <Button variant="secondary" icon={<ChevronLeft />} aria-label="Previous week" onClick={() => { setAnchor(addDays(week.weekStart, -7)); setSlot(null); }} />
-              <Button variant="secondary" onClick={() => { setAnchor(null); setSlot(null); }}>This week</Button>
-              <Button variant="secondary" icon={<ChevronRight />} aria-label="Next week" onClick={() => { setAnchor(addDays(week.weekStart, 7)); setSlot(null); }} />
+              <Button variant="secondary" icon={<ChevronLeft />} aria-label={t("Previous week")} onClick={() => { setAnchor(addDays(week.weekStart, -7)); setSlot(null); }} />
+              <Button variant="secondary" onClick={() => { setAnchor(null); setSlot(null); }}>{t("This week")}</Button>
+              <Button variant="secondary" icon={<ChevronRight />} aria-label={t("Next week")} onClick={() => { setAnchor(addDays(week.weekStart, 7)); setSlot(null); }} />
             </div>
-            <p className="text-sm text-text-muted">Week of {dayTitle(week.weekStart)} · times in {week.timeZone}</p>
+            <p className="text-sm text-text-muted">{t("Week of {date} · times in {zone}", { date: dayTitle(week.weekStart), zone: week.timeZone })}</p>
           </div>
-          {week.practitioners.length === 0 ? <Alert tone="info" title="No active practitioners">Add practitioners under Clinic → Practitioners.</Alert> : null}
+          {week.practitioners.length === 0 ? <Alert tone="info" title={t("No active practitioners")}>{t("Add practitioners under Clinic → Practitioners.")}</Alert> : null}
           {practitioner ? (
             <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
               <WeekGrid week={week} practitioner={practitioner} selected={slot}
