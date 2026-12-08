@@ -24,6 +24,8 @@ public sealed partial class PatientService(ClinicDbContext db, ClinicNames names
     public const string ReadPermission = "clinicos.patients.read";
     public const string RegisterPermission = "clinicos.patients.register";
     public const string ConsentPermission = "clinicos.consent.manage";
+    public const string ImportPermission = "clinicos.patients.import";
+    public const string MergePermission = "clinicos.patients.merge";
     private static readonly string[] Sexes = ["female", "male", "other", "unknown"];
 
     [GeneratedRegex(@"^\+?[0-9]{6,15}$")]
@@ -295,6 +297,9 @@ public sealed partial class PatientService(ClinicDbContext db, ClinicNames names
 
         return edits + (a.Length - i) + (b.Length - j) <= 1;
     }
+
+    /// <summary>The registration checks, without saving (used by the spreadsheet import preview).</summary>
+    public string? ValidateForImport(RegisterPatientRequest req) => Validate(req.GivenName, req.FamilyName, req.DateOfBirth, req.Sex, req.Phone, req.Email);
 
     private string? Validate(string? given, string? family, DateOnly? dob, string? sex, string? phone, string? email)
     {

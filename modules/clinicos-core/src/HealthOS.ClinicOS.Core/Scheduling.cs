@@ -12,12 +12,12 @@ public sealed record AddPractitionerRequest(Guid UserId, string Specialty, strin
 
 public sealed record UpdatePractitionerRequest(string Specialty, string? RegistrationNumber, bool Active);
 
-public sealed record BookAppointmentRequest(Guid PatientId, Guid PractitionerId, DateTimeOffset StartsAt, int? Minutes, string? Reason);
+public sealed record BookAppointmentRequest(Guid PatientId, Guid PractitionerId, DateTimeOffset StartsAt, int? Minutes, string? Reason, string? OutsideHoursReason = null);
 
 public sealed record StatusReasonRequest(string? Reason);
 
 /// <summary>Practitioners and appointments. Double booking is prevented by the database (see migration), not only here.</summary>
-public sealed class SchedulingService(ClinicDbContext db, IMemberDirectory members, ISettingsReader settings, IRequestContext ctx, TimeProvider clock)
+public sealed class SchedulingService(ClinicDbContext db, IMemberDirectory members, ISettingsReader settings, WorkingHoursService hours, IRequestContext ctx, TimeProvider clock)
 {
     public const string AppointmentsPermission = "clinicos.appointments.manage";
     public const string PractitionersPermission = "clinicos.practitioners.manage";
@@ -124,17 +124,30 @@ public sealed class SchedulingService(ClinicDbContext db, IMemberDirectory membe
             return ClinicResult<AppointmentDto>.Invalid("Choose an active practitioner.");
         }
 
+        // Outside working hours or on time off: refused unless the booker gives a reason (walk-in, emergency); the reason is kept.
+        var outside = await hours.OutsideHoursAsync(req.PractitionerId, req.StartsAt, req.StartsAt.AddMinutes(minutes), ct).ConfigureAwait(false);
+        var outsideReason = req.OutsideHoursReason?.Trim();
+        if (outside is not null && string.IsNullOrEmpty(outsideReason))
+        {
+            return ClinicResult<AppointmentDto>.Fail(ClinicProblems.OutsideHours, outside + " Give a reason to book anyway.");
+        }
+
+        if (outsideReason?.Length > 300)
+        {
+            return ClinicResult<AppointmentDto>.Invalid("The reason for booking outside hours is limited to 300 characters.");
+        }
+
         var a = new Appointment
         {
             Id = Guid.CreateVersion7(now), TenantId = ctx.TenantId!.Value, PatientId = req.PatientId, PractitionerId = req.PractitionerId,
             StartsAt = req.StartsAt, EndsAt = req.StartsAt.AddMinutes(minutes), Reason = string.IsNullOrWhiteSpace(req.Reason) ? null : req.Reason.Trim(),
-            Status = "booked", CreatedAt = now, CreatedBy = ctx.UserId!.Value, UpdatedAt = now,
+            Status = "booked", OutsideHoursReason = outside is null ? null : outsideReason, CreatedAt = now, CreatedBy = ctx.UserId!.Value, UpdatedAt = now,
         };
         db.Appointments.Add(a);
         try
         {
             await db.SaveChangesWithAuditAsync(new AuditRecord("clinicos.appointment.booked", "patient", a.PatientId.ToString(),
-                Details: new Dictionary<string, object?> { ["appointmentId"] = a.Id, ["practitionerId"] = a.PractitionerId }), ct).ConfigureAwait(false);
+                Details: new Dictionary<string, object?> { ["appointmentId"] = a.Id, ["practitionerId"] = a.PractitionerId, ["outsideHours"] = a.OutsideHoursReason is not null }), ct).ConfigureAwait(false);
         }
         catch (DbUpdateException ex) when (ClinicDb.Is(ex, PostgresErrorCodes.ExclusionViolation))
         {

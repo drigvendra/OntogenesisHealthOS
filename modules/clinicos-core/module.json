@@ -14,10 +14,12 @@
     { "id": "core.documents", "version": "^0.1.0" }
   ],
   "license": { "productCode": "CLINICOS", "feature": "core" },
-  "capabilities": ["patient-registry", "appointments", "encounters", "clinical-notes", "follow-ups", "billing", "clinic-reporting", "printed-documents", "prescriptions", "allergies", "price-list", "treatment-estimates", "patient-reminders"],
+  "capabilities": ["patient-registry", "appointments", "encounters", "clinical-notes", "follow-ups", "billing", "clinic-reporting", "printed-documents", "prescriptions", "allergies", "price-list", "treatment-estimates", "patient-reminders", "patient-import", "patient-merge"],
   "permissions": [
     { "code": "clinicos.patients.read", "description": "Find patients and open their records (every opening is logged)" },
     { "code": "clinicos.patients.register", "description": "Register patients and correct their details" },
+    { "code": "clinicos.patients.import", "description": "Import patient lists from a spreadsheet (CSV), with preview and duplicate check" },
+    { "code": "clinicos.patients.merge", "description": "Merge duplicate patient records and undo merges (every merge is audited)" },
     { "code": "clinicos.consent.manage", "description": "Record and withdraw patient consent" },
     { "code": "clinicos.practitioners.manage", "description": "Maintain the list of practitioners" },
     { "code": "clinicos.appointments.manage", "description": "Book, check in, cancel and complete appointments" },

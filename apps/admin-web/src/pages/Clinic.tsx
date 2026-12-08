@@ -16,6 +16,7 @@ import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../commo
 import { SpecialtyLinks } from "./Specialty";
 import { AllergyCard, PrescriptionSection } from "./Prescriptions";
 import { EstimateTable, NewEstimateButton } from "./Estimates";
+import { WorkingHoursEditor } from "./Calendar";
 
 const API = "/api/clinicos";
 const useCaps = () => useApi<ClinicCapabilities>(`${API}/me`).data;
@@ -145,7 +146,8 @@ export function PatientsPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label="Clinic" />
-      <PageHeader icon={<Users />} title="Patients" description="Search the register or add a new patient. Opening a patient's record is logged in the audit trail." />
+      <PageHeader icon={<Users />} title="Patients" description="Search the register or add a new patient. Opening a patient's record is logged in the audit trail."
+        actions={caps?.importPatients ? <Link to="/clinic/patients/import" className="text-sm font-medium text-brand-700 hover:underline">Import from a spreadsheet</Link> : undefined} />
       <SyntheticNotice />
       <div className="grid gap-6 lg:grid-cols-2">
         <PatientSearch />
@@ -290,6 +292,8 @@ function BookAppointment({ patientId, invalidate }: { patientId: string; invalid
   const [start, setStart] = useState("");
   const [minutes, setMinutes] = useState("");
   const [reason, setReason] = useState("");
+  const [outside, setOutside] = useState<string | null>(null);
+  const [outsideReason, setOutsideReason] = useState("");
   const s = useSubmit(invalidate, "Appointment booked");
   const chosen = practitioner || practitioners.data?.[0]?.id || "";
   if (practitioners.data?.length === 0) {
@@ -297,17 +301,34 @@ function BookAppointment({ patientId, invalidate }: { patientId: string; invalid
   }
   return (
     <Card title="Book an appointment" icon={<CalendarDays />}>
-      <form className="space-y-3" onSubmit={(e) => void s.run(e, () => post(`${API}/appointments`, {
-        patientId, practitionerId: chosen, startsAt: new Date(start).toISOString(), minutes: minutes ? Number(minutes) : null, reason: reason || null,
-      }))}>
-        <SelectField label="Practitioner" value={chosen} onChange={(e) => setPractitioner(e.target.value)}>
+      <form className="space-y-3" onSubmit={(e) => void s.run(e, async () => {
+        try {
+          await post(`${API}/appointments`, {
+            patientId, practitionerId: chosen, startsAt: new Date(start).toISOString(), minutes: minutes ? Number(minutes) : null, reason: reason || null,
+            outsideHoursReason: outside ? outsideReason : null,
+          });
+          setOutside(null);
+          setOutsideReason("");
+        } catch (err) {
+          const body = err instanceof ApiError ? (err.body as { code?: string } | undefined) : undefined;
+          if (body?.code === "OUTSIDE_HOURS" && !outside) { setOutside(err instanceof Error ? err.message : "Outside working hours."); return; }
+          throw err;
+        }
+      })}>
+        <SelectField label="Practitioner" value={chosen} onChange={(e) => { setPractitioner(e.target.value); setOutside(null); }}>
           {(practitioners.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.displayName} · {p.specialty}</option>)}
         </SelectField>
-        <TextField label="Start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} required />
+        <TextField label="Start" type="datetime-local" value={start} onChange={(e) => { setStart(e.target.value); setOutside(null); }} required />
         <TextField label="Length (minutes)" type="number" min={5} max={480} value={minutes} onChange={(e) => setMinutes(e.target.value)} hint="Empty = clinic default" />
         <TextField label="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+        {outside ? (
+          <Alert tone="warning" title="Outside working hours">
+            <p>{outside}</p>
+            <TextField label="Why book anyway?" value={outsideReason} onChange={(e) => setOutsideReason(e.target.value)} maxLength={300} required />
+          </Alert>
+        ) : null}
         <SubmitError error={s.error} />
-        <Button type="submit" icon={<Plus />} disabled={s.busy || !chosen}>Book</Button>
+        <Button type="submit" icon={<Plus />} disabled={s.busy || !chosen || (!!outside && !outsideReason.trim())}>{outside ? "Book anyway" : "Book"}</Button>
       </form>
     </Card>
   );
@@ -725,6 +746,7 @@ function Total({ label, strong, children }: { label: string; strong?: boolean; c
 export function PractitionersPage() {
   const caps = useCaps();
   const list = useApi<Practitioner[]>(`${API}/practitioners?all=true`);
+  const [hoursFor, setHoursFor] = useState<Practitioner | null>(null);
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label="Clinic" />
@@ -739,10 +761,13 @@ export function PractitionersPage() {
                 { header: "Specialty", cell: (p) => p.specialty },
                 { header: "Registration", cell: (p) => p.registrationNumber ?? "—" },
                 { header: "Status", cell: (p) => <Badge tone={p.active ? "success" : "neutral"}>{p.active ? "active" : "inactive"}</Badge> },
+                { header: "Action", cell: (p) => <Button variant="secondary" onClick={() => setHoursFor(p)}>Working hours</Button> },
               ]} />
           ) : null}
         </Card>
-        {caps?.managePractitioners ? <AddPractitioner /> : null}
+        {hoursFor
+          ? <WorkingHoursEditor key={hoursFor.id} practitionerId={hoursFor.id} name={hoursFor.displayName} canEdit={!!caps?.managePractitioners} onClose={() => setHoursFor(null)} />
+          : caps?.managePractitioners ? <AddPractitioner /> : null}
       </div>
     </div>
   );

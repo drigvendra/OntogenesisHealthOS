@@ -788,3 +788,87 @@ describe("Dental images", () => {
     expect(await screen.findByText("This is a DICOM file. Download it and open it in your imaging software.")).toBeInTheDocument();
   });
 });
+
+describe("Patient import", () => {
+  it("checks a spreadsheet first and imports only after confirmation", async () => {
+    window.history.pushState({}, "", "/clinic/patients/import");
+    const row = (line: number, status: string, extra: Record<string, unknown> = {}) => ({ line, givenName: "Asha", familyName: "Example", dateOfBirth: "1985-04-12", sex: "female",
+      phone: null, email: null, status, problems: [], duplicates: [], mrn: null, ...extra });
+    const calls: string[] = [];
+    mockApi({
+      "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+      "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+      "/api/core/navigation": () => ({ status: 200, body: [] }),
+      "/api/clinicos/patients/import": (init) => {
+        const commit = (init?.body as FormData).get("commit") === "true";
+        calls.push(commit ? "commit" : "preview");
+        return commit
+          ? { status: 200, body: { committed: true, total: 3, ready: 0, errors: 1, possibleDuplicates: 1, imported: 1, unrecognisedColumns: [], rows: [row(2, "imported", { mrn: "P-000009" }), row(3, "error", { problems: ["date of birth not recognised"] }), row(4, "possible-duplicate", { duplicates: ["P-000001 Asha Example"] })] } }
+          : { status: 200, body: { committed: false, total: 3, ready: 1, errors: 1, possibleDuplicates: 1, imported: 0, unrecognisedColumns: ["Blood group"], rows: [row(2, "ready"), row(3, "error", { problems: ["date of birth not recognised"] }), row(4, "possible-duplicate", { duplicates: ["P-000001 Asha Example"] })] } };
+      },
+    });
+    const { container } = renderApp();
+
+    const input = await screen.findByLabelText(/CSV file/);
+    fireEvent.change(input, { target: { files: [new File(["given name,family name,dob\n"], "patients.csv", { type: "text/csv" })] } });
+    fireEvent.click(screen.getByRole("button", { name: "Check file" }));
+    expect(await screen.findByText("date of birth not recognised")).toBeInTheDocument();
+    expect(screen.getByText("Columns not imported: Blood group")).toBeInTheDocument();
+    expect(screen.getByText("Looks like P-000001 Asha Example")).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+    expect(calls).toEqual(["preview"]);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /possible duplicate/ }));
+    expect(screen.getByRole("button", { name: "Import 2 patients" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /possible duplicate/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Import 1 patients" }));
+    expect(await screen.findByText("Import finished")).toBeInTheDocument();
+    expect(calls).toEqual(["preview", "commit"]);
+  });
+});
+
+describe("Calendar", () => {
+  const week = {
+    weekStart: "2026-12-07", timeZone: "Asia/Kolkata",
+    days: ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"],
+    practitioners: [{ id: "pr-1", displayName: "Dr Synthetic", specialty: "Dentistry",
+      sessions: [{ weekday: 1, starts: "09:00:00", ends: "13:00:00" }, { weekday: 1, starts: "14:00:00", ends: "18:00:00" }],
+      timeOff: [{ id: "o-1", startsOn: "2026-12-08", endsOn: "2026-12-08", reason: "Conference" }] }],
+    appointments: [{ id: "a-1", patientId: "p-1", patientName: "Meera Synthetic", mrn: "P-000001", practitionerId: "pr-1", practitionerName: "Dr Synthetic",
+      startsAt: "2026-12-07T04:30:00Z", endsAt: "2026-12-07T05:00:00Z", reason: "Scaling", status: "booked", statusReason: null, encounterId: null }],
+  };
+
+  it("shows the week in clinic time with working hours, time off and a booking that needs a reason outside hours", async () => {
+    window.history.pushState({}, "", "/clinic/calendar");
+    const booked: unknown[] = [];
+    mockApi({
+      "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+      "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+      "/api/core/navigation": () => ({ status: 200, body: [] }),
+      "/api/clinicos/me": () => ({ status: 200, body: { manageAppointments: true } }),
+      "/api/clinicos/calendar": () => ({ status: 200, body: week }),
+      "/api/clinicos/patients": () => ({ status: 200, body: [{ id: "p-2", mrn: "P-000002", givenName: "Ravi", familyName: "Synthetic", dateOfBirth: "1990-01-01", sex: "male" }] }),
+      "/api/clinicos/appointments": (init) => {
+        const body = JSON.parse(String(init?.body)) as { outsideHoursReason: string | null };
+        booked.push(body);
+        return body.outsideHoursReason ? { status: 201, body: {} } : { status: 409, body: { title: "Outside the practitioner's hours on Monday (09:00–13:00, 14:00–18:00).", code: "OUTSIDE_HOURS" } };
+      },
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByText("10:00 Meera Synthetic")).toBeInTheDocument();
+    expect(screen.getByText("Time off: Conference")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Mon, 7 Dec 13:00, outside working hours/ })).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+
+    fireEvent.click(screen.getByRole("button", { name: /Mon, 7 Dec 13:00/ }));
+    fireEvent.change(await screen.findByLabelText("Patient"), { target: { value: "Ravi" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Ravi Synthetic/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Book" }));
+    expect(await screen.findByText("Outside working hours")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Why book anyway?"), { target: { value: "Synthetic: emergency" } });
+    fireEvent.click(screen.getByRole("button", { name: "Book anyway" }));
+    await waitFor(() => expect(booked).toHaveLength(2));
+    expect(booked[1]).toMatchObject({ startsAt: "2026-12-07T07:30:00.000Z", outsideHoursReason: "Synthetic: emergency", practitionerId: "pr-1", patientId: "p-2" });
+  });
+});

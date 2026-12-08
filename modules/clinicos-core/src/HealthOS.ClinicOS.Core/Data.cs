@@ -47,6 +47,28 @@ public sealed class Practitioner
     public DateTimeOffset CreatedAt { get; set; }
 }
 
+public sealed class PractitionerSession
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid PractitionerId { get; set; }
+    public short Weekday { get; set; }
+    public TimeOnly Starts { get; set; }
+    public TimeOnly Ends { get; set; }
+}
+
+public sealed class PractitionerTimeOff
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid PractitionerId { get; set; }
+    public DateOnly StartsOn { get; set; }
+    public DateOnly EndsOn { get; set; }
+    public string? Reason { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid CreatedBy { get; set; }
+}
+
 public sealed class Appointment
 {
     public Guid Id { get; set; }
@@ -58,6 +80,7 @@ public sealed class Appointment
     public string? Reason { get; set; }
     public required string Status { get; set; }
     public string? StatusReason { get; set; }
+    public string? OutsideHoursReason { get; set; }
     public DateTimeOffset? CheckedInAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public Guid CreatedBy { get; set; }
@@ -382,6 +405,8 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
     public DbSet<IssuedDocument> IssuedDocuments => Set<IssuedDocument>();
     public DbSet<MessageTemplate> MessageTemplates => Set<MessageTemplate>();
     public DbSet<PatientMessage> PatientMessages => Set<PatientMessage>();
+    public DbSet<PractitionerSession> PractitionerSessions => Set<PractitionerSession>();
+    public DbSet<PractitionerTimeOff> PractitionerTimeOff => Set<PractitionerTimeOff>();
     public DbSet<CreditNote> CreditNotes => Set<CreditNote>();
     public DbSet<CreditNoteLine> CreditNoteLines => Set<CreditNoteLine>();
     public DbSet<PriceItem> PriceItems => Set<PriceItem>();
@@ -395,6 +420,28 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<PractitionerSession>(e =>
+        {
+            e.ToTable("practitioner_session");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.PractitionerId).HasColumnName("practitioner_id");
+            e.Property(x => x.Weekday).HasColumnName("weekday");
+            e.Property(x => x.Starts).HasColumnName("starts");
+            e.Property(x => x.Ends).HasColumnName("ends");
+        });
+        modelBuilder.Entity<PractitionerTimeOff>(e =>
+        {
+            e.ToTable("practitioner_time_off");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.PractitionerId).HasColumnName("practitioner_id");
+            e.Property(x => x.StartsOn).HasColumnName("starts_on");
+            e.Property(x => x.EndsOn).HasColumnName("ends_on");
+            e.Property(x => x.Reason).HasColumnName("reason");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.CreatedBy).HasColumnName("created_by");
+        });
         modelBuilder.Entity<MessageTemplate>(e =>
         {
             e.ToTable("message_template");
@@ -652,6 +699,7 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
             e.Property(x => x.Reason).HasColumnName("reason");
             e.Property(x => x.Status).HasColumnName("status");
             e.Property(x => x.StatusReason).HasColumnName("status_reason");
+            e.Property(x => x.OutsideHoursReason).HasColumnName("outside_hours_reason");
             e.Property(x => x.CheckedInAt).HasColumnName("checked_in_at");
             e.Property(x => x.CreatedAt).HasColumnName("created_at");
             e.Property(x => x.CreatedBy).HasColumnName("created_by");

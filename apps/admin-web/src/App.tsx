@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
 import {
   AlertTriangle, Blocks, Bot, Building2, FileCog, FileText, Gauge, GraduationCap, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users,
-  Building, History, ClipboardCheck, FileCheck, HeartPulse, CalendarDays, Stethoscope, ListTodo, Wallet, Toothbrush, Eye, Stamp, ClipboardList, Tags, BellRing,
+  Building, History, ClipboardCheck, FileCheck, HeartPulse, CalendarDays, CalendarRange, Stethoscope, ListTodo, Wallet, Toothbrush, Eye, Stamp, ClipboardList, Tags, BellRing,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
@@ -29,6 +29,8 @@ import {
 } from "./pages/Clinic";
 import { BillingPage, InvoicePage } from "./pages/Billing";
 import { MessagesPage } from "./pages/Messages";
+import { PatientImportPage } from "./pages/Import";
+import { CalendarPage } from "./pages/Calendar";
 import { BrandingPage } from "./pages/Branding";
 import { EstimatePage, EstimatesPage, PriceListPage } from "./pages/Estimates";
 import { DentalChartPage, DentalHomePage, VisionHomePage, VisionRecordPage } from "./pages/Specialty";
@@ -97,6 +99,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
         ? [
             { label: "Clinic overview", href: "/clinic", icon: <HeartPulse /> },
             { label: "Patients", href: "/clinic/patients", icon: <Users /> },
+            { label: "Calendar", href: "/clinic/calendar", icon: <CalendarRange /> },
             { label: "Appointments", href: "/clinic/appointments", icon: <CalendarDays /> },
             { label: "Follow-ups", href: "/clinic/follow-ups", icon: <ListTodo /> },
             { label: "Reminders", href: "/clinic/messages", icon: <BellRing /> },
@@ -200,8 +203,10 @@ function SignedIn({ user }: { user: CurrentUser }) {
             <Route path="/ai" element={<AssistantPage />} />
             <Route path="/clinic" element={<ClinicHomePage />} />
             <Route path="/clinic/patients" element={<PatientsPage />} />
+            <Route path="/clinic/patients/import" element={<PatientImportPage />} />
             <Route path="/clinic/patients/:patientId" element={<PatientPage />} />
             <Route path="/clinic/appointments" element={<AppointmentsPage />} />
+            <Route path="/clinic/calendar" element={<CalendarPage />} />
             <Route path="/clinic/encounters/:encounterId" element={<EncounterPage />} />
             <Route path="/clinic/follow-ups" element={<FollowUpsPage />} />
             <Route path="/clinic/billing" element={<BillingPage />} />

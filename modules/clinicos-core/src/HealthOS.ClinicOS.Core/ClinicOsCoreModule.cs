@@ -25,7 +25,9 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         services.AddModuleDatabase<ClinicDbContext>(Manifest.Id, ClinicDbContext.SchemaName);
         services.AddScoped<ClinicNames>();
         services.AddScoped<PatientService>();
+        services.AddScoped<PatientImportService>();
         services.AddScoped<SchedulingService>();
+        services.AddScoped<WorkingHoursService>();
         services.AddScoped<ClinicalService>();
         services.AddScoped<BillingService>();
         services.AddScoped<ClinicReports>();
@@ -54,7 +56,8 @@ public sealed class ClinicOsCoreModule : HealthOsModule
                     await Has(SchedulingService.PractitionersPermission), await Has(SchedulingService.AppointmentsPermission),
                     await Has(ClinicalService.WritePermission), await Has(ClinicalService.SignPermission), await Has(ClinicalService.FollowUpPermission),
                     await Has(BillingService.Permission), await Has(ClinicReports.Permission), await Has(PrescriptionService.WritePermission),
-                    await Has(BillingService.DiscountPermission), await Has(MessagingService.ManagePermission)));
+                    await Has(BillingService.DiscountPermission), await Has(MessagingService.ManagePermission),
+                    await Has(PatientService.ImportPermission), await Has(PatientService.MergePermission)));
             })
             .RequireAuthenticatedUser("Tells the signed-in member which ClinicOS actions they may take; every action is still checked on its own endpoint.");
 
@@ -76,6 +79,21 @@ public sealed class ClinicOsCoreModule : HealthOsModule
                     ? Results.Ok(await patients.FindDuplicatesAsync(req.GivenName ?? "", req.FamilyName, dob, req.Phone, req.Email, null, ct))
                     : Results.Ok(Array.Empty<DuplicateCandidate>()))
             .RequirePermission(PatientService.RegisterPermission);
+
+        // Spreadsheet import: commit=false previews (nothing is saved); commit=true imports the rows without problems.
+        g.MapPost("/patients/import", async (HttpRequest request, PatientImportService import, CancellationToken ct) =>
+            {
+                var form = await request.ReadFormAsync(ct);
+                if (form.Files["file"] is not { } file)
+                {
+                    return Results.Problem(title: "Choose a CSV file.", statusCode: StatusCodes.Status400BadRequest);
+                }
+
+                await using var stream = file.OpenReadStream();
+                return ToResult(await import.RunAsync(stream, file.Length, form["commit"] == "true", form["includeDuplicates"] == "true", form["duplicateReason"].ToString(), ct));
+            })
+            .RequirePermission(PatientService.ImportPermission)
+            .DisableAntiforgery();
 
         g.MapPost("/patients", async (RegisterPatientRequest req, PatientService patients, CancellationToken ct) =>
                 ToResult(await patients.RegisterAsync(req, ct), p => $"/api/clinicos/patients/{p.Id}"))
@@ -120,6 +138,26 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         g.MapPut("/practitioners/{id:guid}", async (Guid id, UpdatePractitionerRequest req, SchedulingService s, CancellationToken ct) =>
                 ToResult(await s.UpdatePractitionerAsync(id, req, ct)))
             .RequirePermission(SchedulingService.PractitionersPermission);
+
+        // Working hours and time off; the week calendar.
+        g.MapGet("/practitioners/{id:guid}/hours", async (Guid id, WorkingHoursService s, CancellationToken ct) => ToResult(await s.GetAsync(id, ct)))
+            .RequirePermission(SchedulingService.AppointmentsPermission);
+
+        g.MapPut("/practitioners/{id:guid}/hours", async (Guid id, SetSessionsRequest req, WorkingHoursService s, CancellationToken ct) =>
+                ToResult(await s.SetSessionsAsync(id, req, ct)))
+            .RequirePermission(SchedulingService.PractitionersPermission);
+
+        g.MapPost("/practitioners/{id:guid}/time-off", async (Guid id, AddTimeOffRequest req, WorkingHoursService s, CancellationToken ct) =>
+                ToResult(await s.AddTimeOffAsync(id, req, ct)))
+            .RequirePermission(SchedulingService.PractitionersPermission);
+
+        g.MapDelete("/practitioners/{id:guid}/time-off/{timeOffId:guid}", async (Guid id, Guid timeOffId, WorkingHoursService s, CancellationToken ct) =>
+                ToResult(await s.RemoveTimeOffAsync(id, timeOffId, ct)))
+            .RequirePermission(SchedulingService.PractitionersPermission);
+
+        g.MapGet("/calendar", async (DateOnly? week, Guid? practitionerId, WorkingHoursService s, SchedulingService scheduling, CancellationToken ct) =>
+                TypedResults.Ok(await s.WeekAsync(week, practitionerId, scheduling, ct)))
+            .RequirePermission(PatientService.ReadPermission);
 
         g.MapGet("/appointments", async (DateTimeOffset? from, DateTimeOffset? to, Guid? practitionerId, Guid? patientId, SchedulingService s, CancellationToken ct) =>
                 TypedResults.Ok(await s.ListAsync(from, to, practitionerId, patientId, ct)))

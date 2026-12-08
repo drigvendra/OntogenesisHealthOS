@@ -794,6 +794,136 @@ public sealed class ClinicOsApiTests(PostgresFixture db) : IAsyncLifetime
         return c.PutAsync("/api/core/tenancy/profile/logo", form, Ct);
     }
 
+    private sealed record ImportRowView(int Line, string Status, List<string> Problems, List<string> Duplicates, string? Mrn);
+    private sealed record ImportView(bool Committed, int Total, int Ready, int Errors, int PossibleDuplicates, int Imported, List<ImportRowView> Rows, List<string> UnrecognisedColumns);
+
+    [Fact]
+    public async Task Patient_import_previews_without_saving_then_imports_only_clean_rows()
+    {
+        var c = await SetupAsync();
+        await Ok<PatientDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/patients", NewPatient("Meera", "Existing", "1970-02-03"), Ct), HttpStatusCode.Created);
+        var csv = "﻿First Name;Surname;DOB;Gender;Mobile;Blood group\r\n"
+            + "Ravi;Imported;03/11/1990;M;98000 00002;O+\r\n"
+            + "\"Anil, Jr\";Imported;1991-05-06;male;;\r\n"
+            + "Bad;Date;31/02/1990;F;;\r\n"
+            + "Meera;Existing;1970-02-03;F;;\r\n"
+            + "Ravi;Imported;1990-11-03;M;;\r\n"
+            + "No;Sex;1980-01-01;X;;\r\n"
+            + ";;;;;\r\n";
+
+        Task<HttpResponseMessage> Send(HttpClient client, bool commit, bool includeDuplicates = false, string? reason = null)
+        {
+            var form = new MultipartFormDataContent();
+            var file = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(csv));
+            file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/csv");
+            form.Add(file, "file", "patients.csv");
+            form.Add(new StringContent(commit ? "true" : "false"), "commit");
+            if (includeDuplicates) { form.Add(new StringContent("true"), "includeDuplicates"); }
+            if (reason is not null) { form.Add(new StringContent(reason), "duplicateReason"); }
+            return client.PostAsync("/api/clinicos/patients/import", form, Ct);
+        }
+
+        // Front desk can register patients one by one but bulk import is a separate permission.
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(Desk(c), commit: false)).StatusCode);
+
+        var preview = await Ok<ImportView>(await Send(Doctor(c), commit: false));
+        Assert.False(preview.Committed);
+        Assert.Equal(6, preview.Total);
+        Assert.Equal(["Blood group"], preview.UnrecognisedColumns);
+        Assert.Equal("ready", preview.Rows.Single(r => r.Line == 2).Status);
+        Assert.Equal("ready", preview.Rows.Single(r => r.Line == 3).Status);
+        Assert.Equal("error", preview.Rows.Single(r => r.Line == 4).Status);
+        Assert.Contains(preview.Rows.Single(r => r.Line == 5).Duplicates, d => d.Contains("Meera", StringComparison.Ordinal));
+        Assert.Contains("line 2", preview.Rows.Single(r => r.Line == 6).Duplicates.Single(), StringComparison.Ordinal);
+        Assert.Equal("error", preview.Rows.Single(r => r.Line == 7).Status);
+        Assert.Equal((2, 2, 2), (preview.Ready, preview.Errors, preview.PossibleDuplicates));
+        var registered = await Ok<List<PatientSummary>>(await Doctor(c).GetAsync("/api/clinicos/patients?q=Imported", Ct));
+        Assert.Empty(registered);
+
+        // Including duplicates needs a reason.
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(Doctor(c), commit: true, includeDuplicates: true)).StatusCode);
+
+        var done = await Ok<ImportView>(await Send(Doctor(c), commit: true));
+        Assert.True(done.Committed);
+        Assert.Equal(2, done.Imported);
+        Assert.All(done.Rows.Where(r => r.Line is 2 or 3), r => { Assert.Equal("imported", r.Status); Assert.StartsWith("P", r.Mrn, StringComparison.Ordinal); });
+        registered = await Ok<List<PatientSummary>>(await Doctor(c).GetAsync("/api/clinicos/patients?q=Imported", Ct));
+        Assert.Equal(["Anil, Jr", "Ravi"], registered.Select(p => p.GivenName).Order().ToList());
+        Assert.Equal(new DateOnly(1990, 11, 3), registered.Single(p => p.GivenName == "Ravi").DateOfBirth);
+
+        var audit = await AuditAsync(c.Tenant);
+        var imported = Assert.Single(audit, a => a.Action == "clinicos.patients.imported");
+        Assert.DoesNotContain("Ravi", imported.Details, StringComparison.Ordinal);
+        Assert.Equal(3, audit.Count(a => a.Action == "clinicos.patient.registered"));
+    }
+
+    private sealed record WorkingHoursView(Guid PractitionerId, List<SessionView> Sessions, List<TimeOffView> TimeOff);
+    private sealed record SessionView(int Weekday, TimeOnly Starts, TimeOnly Ends);
+    private sealed record TimeOffView(Guid Id, DateOnly StartsOn, DateOnly EndsOn, string? Reason);
+    private sealed record CalendarPractitionerView(Guid Id, string DisplayName, List<SessionView> Sessions, List<TimeOffView> TimeOff);
+    private sealed record CalendarView(DateOnly WeekStart, string TimeZone, List<DateOnly> Days, List<CalendarPractitionerView> Practitioners, List<AppointmentDto> Appointments);
+
+    [Fact]
+    public async Task Working_hours_and_time_off_guard_booking_and_shape_the_week_calendar()
+    {
+        var c = await SetupAsync();
+        var ist = TimeSpan.FromHours(5.5);
+        var todayIst = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(ist).DateTime);
+        var monday = todayIst.AddDays(7);
+        while (monday.DayOfWeek != DayOfWeek.Monday) { monday = monday.AddDays(1); }
+        DateTimeOffset At(DateOnly d, int h, int m = 0) => new(d.ToDateTime(new TimeOnly(h, m)), ist);
+        var hoursUrl = $"/api/clinicos/practitioners/{c.PractitionerA}/hours";
+        var sessions = new { sessions = new[] {
+            new { weekday = 1, starts = "09:00", ends = "13:00" }, new { weekday = 1, starts = "14:00", ends = "18:00" },
+            new { weekday = 2, starts = "09:00", ends = "13:00" } } };
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await Desk(c).PutAsJsonAsync(hoursUrl, sessions, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Doctor(c).PutAsJsonAsync(hoursUrl,
+            new { sessions = new[] { new { weekday = 1, starts = "09:00", ends = "13:00" }, new { weekday = 1, starts = "12:00", ends = "15:00" } } }, Ct)).StatusCode);
+        var set = await Ok<WorkingHoursView>(await Doctor(c).PutAsJsonAsync(hoursUrl, sessions, Ct));
+        Assert.Equal(3, set.Sessions.Count);
+
+        var patient = await Ok<PatientDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/patients", NewPatient(family: "Hours", reason: "Synthetic test patient"), Ct), HttpStatusCode.Created);
+        object Book(DateTimeOffset at, string? reason = null) => new { patientId = patient.Id, practitionerId = c.PractitionerA, startsAt = at, minutes = 30, outsideHoursReason = reason };
+
+        await Ok<AppointmentDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/appointments", Book(At(monday, 10)), Ct), HttpStatusCode.Created);
+        var lunch = await Desk(c).PostAsJsonAsync("/api/clinicos/appointments", Book(At(monday, 12, 45)), Ct);
+        Assert.Equal(HttpStatusCode.Conflict, lunch.StatusCode);
+        Assert.Equal("OUTSIDE_HOURS", await Code(lunch));
+        var sunday = await Desk(c).PostAsJsonAsync("/api/clinicos/appointments", Book(At(monday.AddDays(6), 10)), Ct);
+        Assert.Equal("OUTSIDE_HOURS", await Code(sunday));
+        var urgent = await Ok<AppointmentDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/appointments", Book(At(monday, 13, 15), "Synthetic: severe pain, seen in lunch break"), Ct), HttpStatusCode.Created);
+
+        var off = await Ok<WorkingHoursView>(await Doctor(c).PostAsJsonAsync($"/api/clinicos/practitioners/{c.PractitionerA}/time-off",
+            new { startsOn = monday.AddDays(1), endsOn = monday.AddDays(1), reason = "Conference" }, Ct));
+        Assert.Equal("OUTSIDE_HOURS", await Code(await Desk(c).PostAsJsonAsync("/api/clinicos/appointments", Book(At(monday.AddDays(1), 10)), Ct)));
+
+        // Practitioner B has no hours set: no restriction.
+        await Ok<AppointmentDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/appointments",
+            new { patientId = patient.Id, practitionerId = c.PractitionerB, startsAt = At(monday.AddDays(6), 10), minutes = 15 }, Ct), HttpStatusCode.Created);
+
+        var week = await Ok<CalendarView>(await Desk(c).GetAsync($"/api/clinicos/calendar?week={monday.AddDays(3):yyyy-MM-dd}", Ct));
+        Assert.Equal(monday, week.WeekStart);
+        Assert.Equal(7, week.Days.Count);
+        Assert.Equal("Asia/Kolkata", week.TimeZone);
+        var a = week.Practitioners.Single(p => p.Id == c.PractitionerA);
+        Assert.Equal(3, a.Sessions.Count);
+        Assert.Single(a.TimeOff);
+        Assert.Equal(3, week.Appointments.Count);
+        Assert.Contains(week.Appointments, x => x.Id == urgent.Id);
+        var onlyA = await Ok<CalendarView>(await Desk(c).GetAsync($"/api/clinicos/calendar?week={monday:yyyy-MM-dd}&practitionerId={c.PractitionerA}", Ct));
+        Assert.Equal(2, onlyA.Appointments.Count);
+
+        Assert.Equal(HttpStatusCode.OK, (await Doctor(c).DeleteAsync($"/api/clinicos/practitioners/{c.PractitionerA}/time-off/{off.TimeOff.Single().Id}", Ct)).StatusCode);
+        await Ok<AppointmentDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/appointments", Book(At(monday.AddDays(1), 10)), Ct), HttpStatusCode.Created);
+
+        // Another clinic cannot see or change these hours.
+        var other = await SetupAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await Doctor(other).GetAsync(hoursUrl, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Doctor(other).PutAsJsonAsync(hoursUrl, new { sessions = Array.Empty<object>() }, Ct)).StatusCode);
+        Assert.Empty((await Ok<CalendarView>(await Doctor(other).GetAsync($"/api/clinicos/calendar?week={monday:yyyy-MM-dd}", Ct))).Appointments);
+    }
+
     private sealed record AuditRow(string Action, string Details);
 
     private async Task<List<AuditRow>> AuditAsync(Guid tenantId)

@@ -9,6 +9,7 @@ public static class ClinicProblems
     public const string PossibleDuplicate = "POSSIBLE_DUPLICATE";
     public const string ConsentRequired = "CONSENT_REQUIRED";
     public const string DoubleBooked = "DOUBLE_BOOKED";
+    public const string OutsideHours = "OUTSIDE_HOURS";
     public const string ReauthenticationRequired = "REAUTH_REQUIRED";
     public const string SignatureMeaningRequired = "SIGNATURE_MEANING_REQUIRED";
     public const string AllergiesNotReviewed = "ALLERGIES_NOT_REVIEWED";
@@ -103,7 +104,8 @@ public sealed record ClinicSummaryDto(
 /// <summary>What the signed-in member may do in ClinicOS (the UI offers only these; each endpoint still checks).</summary>
 public sealed record ClinicCapabilities(
     bool ReadPatients, bool Register, bool ManageConsent, bool ManagePractitioners, bool ManageAppointments, bool WriteNotes, bool SignNotes,
-    bool ManageFollowUps, bool ManageBilling, bool Reports, bool Prescribe, bool Discount, bool ManageMessages);
+    bool ManageFollowUps, bool ManageBilling, bool Reports, bool Prescribe, bool Discount, bool ManageMessages,
+    bool ImportPatients = false, bool MergePatients = false);
 
 public sealed record PatientRef(Guid Id, string Mrn, string DisplayName, DateOnly DateOfBirth, string Sex);
 
