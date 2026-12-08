@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
 import {
   AlertTriangle, Blocks, Bot, Building2, FileCog, FileText, Gauge, GraduationCap, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users,
-  Building, History, ClipboardCheck, FileCheck, HeartPulse, CalendarDays, Stethoscope, ListTodo, Wallet, Toothbrush, Eye, Stamp, ClipboardList, Tags,
+  Building, History, ClipboardCheck, FileCheck, HeartPulse, CalendarDays, Stethoscope, ListTodo, Wallet, Toothbrush, Eye, Stamp, ClipboardList, Tags, BellRing,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
@@ -28,6 +28,7 @@ import {
   AppointmentsPage, ClinicHomePage, EncounterPage, FollowUpsPage, PatientPage, PatientsPage, PractitionersPage, ReceiptPage,
 } from "./pages/Clinic";
 import { BillingPage, InvoicePage } from "./pages/Billing";
+import { MessagesPage } from "./pages/Messages";
 import { BrandingPage } from "./pages/Branding";
 import { EstimatePage, EstimatesPage, PriceListPage } from "./pages/Estimates";
 import { DentalChartPage, DentalHomePage, VisionHomePage, VisionRecordPage } from "./pages/Specialty";
@@ -98,6 +99,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
             { label: "Patients", href: "/clinic/patients", icon: <Users /> },
             { label: "Appointments", href: "/clinic/appointments", icon: <CalendarDays /> },
             { label: "Follow-ups", href: "/clinic/follow-ups", icon: <ListTodo /> },
+            { label: "Reminders", href: "/clinic/messages", icon: <BellRing /> },
             { label: "Billing", href: "/clinic/billing", icon: <Wallet /> },
             { label: "Estimates", href: "/clinic/estimates", icon: <ClipboardList /> },
             { label: "Price list", href: "/clinic/price-list", icon: <Tags /> },
@@ -207,6 +209,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
             <Route path="/clinic/billing/:invoiceId/receipts/:paymentId" element={<ReceiptPage />} />
             <Route path="/clinic/practitioners" element={<PractitionersPage />} />
             <Route path="/clinic/price-list" element={<PriceListPage />} />
+            <Route path="/clinic/messages" element={<MessagesPage />} />
             <Route path="/clinic/estimates" element={<EstimatesPage />} />
             <Route path="/clinic/estimates/:estimateId" element={<EstimatePage />} />
             <Route path="/clinic/dental" element={<DentalHomePage />} />

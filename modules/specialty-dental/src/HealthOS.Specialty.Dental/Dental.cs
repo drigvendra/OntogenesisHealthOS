@@ -155,7 +155,7 @@ public sealed record CloseRecallRequest(bool Cancelled);
 /// entered in error. Recording clinical data needs the patient's treatment consent.
 /// </summary>
 public sealed class DentalService(
-    DentalDbContext db, IClinicRecords clinic, IWorkflowEngine workflows, IDefinitionProvider definitions, ISettingsReader settings,
+    DentalDbContext db, IClinicRecords clinic, IPatientMessaging messaging, IWorkflowEngine workflows, IDefinitionProvider definitions, ISettingsReader settings,
     IMemberDirectory members, IRequestContext ctx, TimeProvider clock)
 {
     public const string ReadPermission = "specialty.dental.chart.read";
@@ -271,13 +271,19 @@ public sealed class DentalService(
             FormVersion = version, RecordedAt = now, RecordedBy = ctx.UserId!.Value,
         };
         db.Findings.Add(finding);
+        Recall? recallFromFinding = null;
         if (values.TryGetValue("recallMonths", out var rm) && rm.ValueKind == JsonValueKind.Number)
         {
-            db.Recalls.Add(NewRecall(patientId, Today().AddMonths(rm.GetInt32()), $"Review tooth {tooth} ({finding.Condition})"));
+            recallFromFinding = NewRecall(patientId, Today().AddMonths(rm.GetInt32()), $"Review tooth {tooth} ({finding.Condition})");
+            db.Recalls.Add(recallFromFinding);
         }
 
         await db.SaveChangesWithAuditAsync(new AuditRecord("specialty.dental.finding.recorded", "patient", patientId.ToString(),
             Details: new Dictionary<string, object?> { ["findingId"] = finding.Id, ["tooth"] = tooth, ["formVersion"] = version }), ct).ConfigureAwait(false);
+        if (recallFromFinding is not null)
+        {
+            await messaging.QueueForDayAsync(patientId, MessageKinds.RecallReminder, recallFromFinding.Id, recallFromFinding.DueOn, ct).ConfigureAwait(false);
+        }
         return await ChartAsync(patientId, user, ct).ConfigureAwait(false);
     }
 
@@ -377,6 +383,7 @@ public sealed class DentalService(
         db.Recalls.Add(recall);
         await db.SaveChangesWithAuditAsync(new AuditRecord("specialty.dental.recall.created", "patient", patientId.ToString(),
             Details: new Dictionary<string, object?> { ["recallId"] = recall.Id }), ct).ConfigureAwait(false);
+        await messaging.QueueForDayAsync(patientId, MessageKinds.RecallReminder, recall.Id, recall.DueOn, ct).ConfigureAwait(false);
         return await ChartAsync(patientId, user, ct).ConfigureAwait(false);
     }
 
@@ -395,6 +402,7 @@ public sealed class DentalService(
         (r.Status, r.ClosedAt, r.ClosedBy) = (req.Cancelled ? "cancelled" : "done", clock.GetUtcNow(), ctx.UserId!.Value);
         await db.SaveChangesWithAuditAsync(new AuditRecord($"specialty.dental.recall.{r.Status}", "patient", patientId.ToString(),
             Details: new Dictionary<string, object?> { ["recallId"] = r.Id }), ct).ConfigureAwait(false);
+        await messaging.CancelAsync(MessageKinds.RecallReminder, r.Id, $"Recall {r.Status}", ct).ConfigureAwait(false);
         return await ChartAsync(patientId, user, ct).ConfigureAwait(false);
     }
 

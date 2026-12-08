@@ -14,7 +14,7 @@
     { "id": "core.documents", "version": "^0.1.0" }
   ],
   "license": { "productCode": "CLINICOS", "feature": "core" },
-  "capabilities": ["patient-registry", "appointments", "encounters", "clinical-notes", "follow-ups", "billing", "clinic-reporting", "printed-documents", "prescriptions", "allergies", "price-list", "treatment-estimates"],
+  "capabilities": ["patient-registry", "appointments", "encounters", "clinical-notes", "follow-ups", "billing", "clinic-reporting", "printed-documents", "prescriptions", "allergies", "price-list", "treatment-estimates", "patient-reminders"],
   "permissions": [
     { "code": "clinicos.patients.read", "description": "Find patients and open their records (every opening is logged)" },
     { "code": "clinicos.patients.register", "description": "Register patients and correct their details" },
@@ -27,11 +27,17 @@
     { "code": "clinicos.followups.manage", "description": "Create and complete follow-up tasks" },
     { "code": "clinicos.billing.manage", "description": "Create invoices, record payments, issue receipts and credit notes" },
     { "code": "clinicos.billing.discount", "description": "Give discounts on invoice lines (a reason is always recorded)" },
+    { "code": "clinicos.messages.manage", "description": "Edit patient reminder templates and run reminders now" },
     { "code": "clinicos.reports.read", "description": "View clinic activity and billing reports" }
   ],
   "settings": [
     { "key": "clinicos.billing.currency", "type": "Enum", "description": "Currency used for invoices and receipts.", "default": "INR", "options": ["INR", "EUR"], "allowedScopes": ["Global", "Country", "Organization"] },
     { "key": "clinicos.billing.taxMode", "type": "Enum", "description": "none: plain invoices without tax; gst: tax invoices with GST per line (rates and SAC codes from the price list; confirm them with your accountant).", "default": "none", "options": ["none", "gst"], "allowedScopes": ["Global", "Country", "Organization"] },
+    { "key": "clinicos.reminders.enabled", "type": "Boolean", "description": "Send appointment and recall reminders to patients who have consented to be contacted.", "default": true, "allowedScopes": ["Global", "Country", "Organization", "Site"] },
+    { "key": "clinicos.reminders.channel", "type": "Enum", "description": "How reminders are delivered (needs a configured provider).", "default": "sms", "options": ["sms", "whatsapp"], "allowedScopes": ["Global", "Country", "Organization", "Site"] },
+    { "key": "clinicos.reminders.language", "type": "Enum", "description": "Language of reminder messages.", "default": "en", "options": ["en", "hi"], "allowedScopes": ["Global", "Country", "Organization", "Site"] },
+    { "key": "clinicos.reminders.appointmentHoursBefore", "type": "Integer", "description": "How long before an appointment the reminder goes out.", "default": 24, "min": 1, "max": 168, "unit": "hours", "allowedScopes": ["Global", "Country", "Organization", "Site"] },
+    { "key": "clinicos.reminders.recallDaysBefore", "type": "Integer", "description": "How many days before a recall is due the reminder goes out.", "default": 3, "min": 0, "max": 60, "unit": "days", "allowedScopes": ["Global", "Country", "Organization", "Site"] },
     { "key": "clinicos.documents.paperSize", "type": "Enum", "description": "Paper size of printed invoices, receipts and visit summaries.", "default": "A4", "options": ["A4", "A5"], "allowedScopes": ["Global", "Country", "Organization", "Site"] },
     { "key": "clinicos.estimates.validDays", "type": "Integer", "description": "How long a treatment estimate stays valid.", "default": 30, "min": 1, "max": 365, "unit": "days", "allowedScopes": ["Global", "Country", "Organization", "Site"] },
     { "key": "clinicos.appointments.defaultMinutes", "type": "Integer", "description": "Default appointment length.", "default": 15, "min": 5, "max": 240, "unit": "minutes", "allowedScopes": ["Global", "Industry", "Organization", "Site"] }

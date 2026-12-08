@@ -33,6 +33,11 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         services.AddScoped<ClinicDocuments>();
         services.AddScoped<PrescriptionService>();
         services.AddScoped<EstimateService>();
+        services.AddScoped<MessagingService>();
+        services.AddScoped<IPatientMessaging>(sp => sp.GetRequiredService<MessagingService>());
+        services.TryAddSingleton<IPatientMessageSender, DevelopmentOutboxSender>();
+        services.AddSingleton<ReminderWorker>();
+        services.AddHostedService(sp => sp.GetRequiredService<ReminderWorker>());
         services.TryAddSingleton<IPdfRenderer, PdfRenderer>();
         services.Configure<DocumentOptions>(configuration.GetSection("Documents"));
     }
@@ -49,7 +54,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
                     await Has(SchedulingService.PractitionersPermission), await Has(SchedulingService.AppointmentsPermission),
                     await Has(ClinicalService.WritePermission), await Has(ClinicalService.SignPermission), await Has(ClinicalService.FollowUpPermission),
                     await Has(BillingService.Permission), await Has(ClinicReports.Permission), await Has(PrescriptionService.WritePermission),
-                    await Has(BillingService.DiscountPermission)));
+                    await Has(BillingService.DiscountPermission), await Has(MessagingService.ManagePermission)));
             })
             .RequireAuthenticatedUser("Tells the signed-in member which ClinicOS actions they may take; every action is still checked on its own endpoint.");
 
@@ -246,6 +251,25 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         g.MapPost("/prescription-templates/{id:guid}/retire", async (Guid id, PrescriptionService rx, CancellationToken ct) =>
                 ToResult(await rx.RetireTemplateAsync(id, ct)))
             .RequirePermission(PrescriptionService.WritePermission);
+
+        // Patient reminders (outbox; delivered only through a configured provider)
+        g.MapGet("/messages", async (string? status, Guid? patientId, MessagingService m, CancellationToken ct) => TypedResults.Ok(await m.ListAsync(status, patientId, ct)))
+            .RequirePermission(MessagingService.ViewPermission);
+
+        g.MapGet("/messages/status", async (MessagingService m, CancellationToken ct) => TypedResults.Ok(await m.StatusAsync(ct)))
+            .RequirePermission(MessagingService.ViewPermission);
+
+        g.MapPost("/messages/run", async (MessagingService m, CancellationToken ct) => TypedResults.Ok(await m.RunAsync(ct)))
+            .RequirePermission(MessagingService.ManagePermission);
+
+        g.MapGet("/message-templates", async (MessagingService m, CancellationToken ct) => TypedResults.Ok(await m.TemplatesAsync(ct)))
+            .RequirePermission(MessagingService.ViewPermission);
+
+        g.MapPut("/message-templates", async (MessageTemplateRequest req, MessagingService m, CancellationToken ct) => ToResult(await m.SaveTemplateAsync(req, ct)))
+            .RequirePermission(MessagingService.ManagePermission);
+
+        g.MapPost("/message-templates/preview", async (MessagePreviewRequest req, MessagingService m, CancellationToken ct) => ToResult(await m.PreviewAsync(req, ct)))
+            .RequirePermission(MessagingService.ViewPermission);
 
         // Price list and treatment estimates
         g.MapGet("/price-list", async (bool? all, EstimateService s, CancellationToken ct) => TypedResults.Ok(await s.PriceListAsync(all == true, ct)))

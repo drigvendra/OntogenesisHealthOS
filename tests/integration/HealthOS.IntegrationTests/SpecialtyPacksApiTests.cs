@@ -208,8 +208,13 @@ public sealed class SpecialtyPacksApiTests(PostgresFixture db) : IAsyncLifetime
         var due = await h.GetFromJsonAsync<List<RecallDto>>("/api/specialty/dental/recalls/due?days=365", Json, Ct);
         var recall = Assert.Single(due!);
         Assert.NotNull(recall.Mrn);
+        // The recall queued a patient reminder in ClinicOS (sent before the due date, through the clinic's provider).
+        var reminder = Assert.Single(await h.GetFromJsonAsync<List<PatientMessageDto>>($"/api/clinicos/messages?patientId={p}", Json, Ct) ?? []);
+        Assert.Equal((MessageKinds.RecallReminder, "queued", recall.Id), (reminder.Kind, reminder.Status, reminder.SubjectId));
+        Assert.Equal(recall.DueOn.AddDays(-3), DateOnly.FromDateTime(reminder.ScheduledFor.ToOffset(TimeSpan.FromHours(5.5)).DateTime));
         chart = await Ok<DentalChartDto>(await h.PostAsJsonAsync($"/api/specialty/dental/patients/{p}/recalls/{recall.Id}/close", new { cancelled = false }, Ct));
         Assert.Equal("done", chart.Recalls.Single().Status);
+        Assert.Equal("cancelled", (await h.GetFromJsonAsync<List<PatientMessageDto>>($"/api/clinicos/messages?patientId={p}", Json, Ct))!.Single().Status);
 
         // The database keeps findings permanent.
         await using var conn = new NpgsqlConnection(db.AppConnectionString);

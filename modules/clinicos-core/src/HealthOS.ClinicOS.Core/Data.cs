@@ -331,6 +331,38 @@ public sealed class CreditNoteLine
     public long TaxMinor { get; set; }
 }
 
+public sealed class MessageTemplate
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public required string Kind { get; set; }
+    public required string Language { get; set; }
+    public required string Body { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public Guid UpdatedBy { get; set; }
+}
+
+public sealed class PatientMessage
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid PatientId { get; set; }
+    public required string Kind { get; set; }
+    public Guid SubjectId { get; set; }
+    public DateTimeOffset ScheduledFor { get; set; }
+    public DateTimeOffset EventAt { get; set; }
+    public required string Status { get; set; }
+    public string? StatusReason { get; set; }
+    public string? Channel { get; set; }
+    public string? Recipient { get; set; }
+    public string? Body { get; set; }
+    public string? Provider { get; set; }
+    public string? ProviderMessageId { get; set; }
+    public int Attempts { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? ProcessedAt { get; set; }
+}
+
 public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) : ModuleDbContext(options)
 {
     public const string SchemaName = "clinicos";
@@ -348,6 +380,8 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<IssuedDocument> IssuedDocuments => Set<IssuedDocument>();
+    public DbSet<MessageTemplate> MessageTemplates => Set<MessageTemplate>();
+    public DbSet<PatientMessage> PatientMessages => Set<PatientMessage>();
     public DbSet<CreditNote> CreditNotes => Set<CreditNote>();
     public DbSet<CreditNoteLine> CreditNoteLines => Set<CreditNoteLine>();
     public DbSet<PriceItem> PriceItems => Set<PriceItem>();
@@ -361,6 +395,38 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<MessageTemplate>(e =>
+        {
+            e.ToTable("message_template");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.Kind).HasColumnName("kind");
+            e.Property(x => x.Language).HasColumnName("language");
+            e.Property(x => x.Body).HasColumnName("body");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+        });
+        modelBuilder.Entity<PatientMessage>(e =>
+        {
+            e.ToTable("patient_message");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.Kind).HasColumnName("kind");
+            e.Property(x => x.SubjectId).HasColumnName("subject_id");
+            e.Property(x => x.ScheduledFor).HasColumnName("scheduled_for");
+            e.Property(x => x.EventAt).HasColumnName("event_at");
+            e.Property(x => x.Status).HasColumnName("status");
+            e.Property(x => x.StatusReason).HasColumnName("status_reason");
+            e.Property(x => x.Channel).HasColumnName("channel");
+            e.Property(x => x.Recipient).HasColumnName("recipient");
+            e.Property(x => x.Body).HasColumnName("body");
+            e.Property(x => x.Provider).HasColumnName("provider");
+            e.Property(x => x.ProviderMessageId).HasColumnName("provider_message_id");
+            e.Property(x => x.Attempts).HasColumnName("attempts");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.ProcessedAt).HasColumnName("processed_at");
+        });
         modelBuilder.Entity<CreditNote>(e =>
         {
             e.ToTable("credit_note");

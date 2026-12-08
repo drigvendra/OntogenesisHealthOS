@@ -103,7 +103,7 @@ public sealed record ClinicSummaryDto(
 /// <summary>What the signed-in member may do in ClinicOS (the UI offers only these; each endpoint still checks).</summary>
 public sealed record ClinicCapabilities(
     bool ReadPatients, bool Register, bool ManageConsent, bool ManagePractitioners, bool ManageAppointments, bool WriteNotes, bool SignNotes,
-    bool ManageFollowUps, bool ManageBilling, bool Reports, bool Prescribe, bool Discount);
+    bool ManageFollowUps, bool ManageBilling, bool Reports, bool Prescribe, bool Discount, bool ManageMessages);
 
 public sealed record PatientRef(Guid Id, string Mrn, string DisplayName, DateOnly DateOfBirth, string Sex);
 
@@ -148,3 +148,34 @@ public sealed record EstimateDto(
 
 public sealed record EstimateSummary(Guid Id, string Number, Guid PatientId, string PatientName, string Mrn, string Currency, string Status, bool Expired,
     DateOnly ValidUntil, long TotalMinor, DateTimeOffset CreatedAt, Guid? InvoiceId);
+
+public static class MessageKinds
+{
+    public const string AppointmentReminder = "appointment-reminder";
+    public const string RecallReminder = "recall-reminder";
+    public static readonly IReadOnlyList<string> All = [AppointmentReminder, RecallReminder];
+}
+
+public sealed record PatientMessageDto(
+    Guid Id, Guid PatientId, string? PatientName, string Kind, Guid SubjectId, DateTimeOffset ScheduledFor, DateTimeOffset EventAt, string Status,
+    string? StatusReason, string? Channel, string? Recipient, string? Body, string? Provider, int Attempts, DateTimeOffset CreatedAt, DateTimeOffset? ProcessedAt);
+
+public sealed record MessageTemplateDto(string Kind, string Language, string Body, bool Custom, IReadOnlyList<string> Placeholders);
+
+/// <summary>Messaging status for the clinic: whether reminders are on, and whether a delivery provider is configured.</summary>
+public sealed record MessagingStatusDto(bool Enabled, string Channel, string Language, string Provider, bool ProviderConfigured, int AppointmentHoursBefore, int RecallDaysBefore);
+
+/// <summary>
+/// Patient reminders for specialty packs (e.g. dental recalls). One message per kind and subject; queuing the same subject
+/// again only moves its time while it is still queued. Delivery, consent checks and templates are ClinicOS's job.
+/// </summary>
+public interface IPatientMessaging
+{
+    /// <param name="eventAt">When the thing being reminded about happens (e.g. the recall due date at 10:00 local).</param>
+    Task QueueAsync(Guid patientId, string kind, Guid subjectId, DateTimeOffset eventAt, CancellationToken cancellationToken);
+
+    /// <summary>Queues a reminder for something due on a calendar day (placed at 10:00 in the clinic's time zone).</summary>
+    Task QueueForDayAsync(Guid patientId, string kind, Guid subjectId, DateOnly day, CancellationToken cancellationToken);
+
+    Task CancelAsync(string kind, Guid subjectId, string reason, CancellationToken cancellationToken);
+}

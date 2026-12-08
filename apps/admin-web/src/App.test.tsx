@@ -726,3 +726,32 @@ describe("Billing", () => {
     await expectNoAxeViolations(container);
   });
 });
+
+describe("Patient reminders", () => {
+  it("says plainly that nothing is sent without a provider and previews template wording", async () => {
+    window.history.pushState({}, "", "/clinic/messages");
+    mockApi({
+      "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+      "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+      "/api/core/navigation": () => ({ status: 200, body: [] }),
+      "/api/clinicos/me": () => ({ status: 200, body: { manageMessages: true } }),
+      "/api/clinicos/messages/status": () => ({ status: 200, body: { enabled: true, channel: "sms", language: "en", provider: "development-outbox", providerConfigured: false, appointmentHoursBefore: 24, recallDaysBefore: 3 } }),
+      "/api/clinicos/messages": () => ({ status: 200, body: [{ id: "m-1", patientId: "p-1", patientName: "Meera Synthetic", kind: "appointment-reminder", subjectId: "a-1",
+        scheduledFor: "2026-01-01T00:00:00Z", eventAt: "2026-01-02T05:00:00Z", status: "not-sent", statusReason: "No messaging provider is configured; the message was not sent.",
+        channel: "sms", recipient: "••••••••1311", body: "Hello Meera, this is a reminder…", provider: "development-outbox", attempts: 1, createdAt: "2026-01-01T00:00:00Z", processedAt: "2026-01-01T00:00:00Z" }] }),
+      "/api/clinicos/message-templates": () => ({ status: 200, body: [
+        { kind: "appointment-reminder", language: "en", body: "Hello {firstName}", custom: false, placeholders: ["firstName", "clinicName"] },
+        { kind: "appointment-reminder", language: "hi", body: "नमस्ते {firstName}", custom: false, placeholders: ["firstName", "clinicName"] },
+      ] }),
+      "/api/clinicos/message-templates/preview": () => ({ status: 200, body: "Hello Asha" }),
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByText("No messaging provider is configured — reminders are not sent")).toBeInTheDocument();
+    expect(await screen.findByText("not sent")).toBeInTheDocument();
+    expect(await screen.findByText("Hello Asha")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "{clinicName}" }));
+    expect(screen.getByLabelText("Message")).toHaveValue("Hello {firstName}{clinicName}");
+    await expectNoAxeViolations(container);
+  });
+});

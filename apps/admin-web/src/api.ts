@@ -91,7 +91,7 @@ export interface QualitySummary {
 // ClinicOS (synthetic data only)
 export interface ClinicCapabilities {
   readPatients: boolean; register: boolean; manageConsent: boolean; managePractitioners: boolean; manageAppointments: boolean;
-  writeNotes: boolean; signNotes: boolean; manageFollowUps: boolean; manageBilling: boolean; reports: boolean; prescribe: boolean; discount: boolean;
+  writeNotes: boolean; signNotes: boolean; manageFollowUps: boolean; manageBilling: boolean; reports: boolean; prescribe: boolean; discount: boolean; manageMessages: boolean;
 }
 export interface PatientSummary { id: string; mrn: string; givenName: string; familyName: string; dateOfBirth: string; sex: string }
 export interface DuplicateCandidate { id: string; mrn: string; givenName: string; familyName: string; dateOfBirth: string; reasons: string[] }

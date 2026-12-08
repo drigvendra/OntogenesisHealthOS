@@ -10,6 +10,7 @@ using HealthOS.Core.Identity.Data;
 using HealthOS.Core.Tenancy;
 using HealthOS.Core.Tenancy.Contracts;
 using HealthOS.Platform.Documents;
+using Microsoft.AspNetCore.TestHost;
 using HealthOS.Modules.Sdk.Context;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -667,6 +668,98 @@ public sealed class ClinicOsApiTests(PostgresFixture db) : IAsyncLifetime
         Assert.Equal("42501", await Fails($"UPDATE clinicos.invoice_line SET tax_minor = 1 WHERE invoice_id = '{invoice.Id}' AND position = 2"));
         Assert.Equal("23514", await Fails($"DELETE FROM clinicos.invoice_line WHERE invoice_id = '{invoice.Id}'"));
         Assert.Equal("42501", await Fails("DELETE FROM clinicos.credit_note"));
+    }
+
+    [Fact]
+    public async Task Reminders_need_consent_use_clinic_templates_and_are_not_sent_without_a_provider()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var c = await SetupAsync();
+        var admin = Doctor(c);
+        await Ok<BrandProfile>(await admin.PutAsJsonAsync("/api/core/tenancy/profile", new { displayName = "Synthetic Smile Dental", countryCode = "IN", phone = "+91 22 0000 0000" }, Ct));
+
+        async Task<PatientDto> Patient(string given, string dob, bool communication)
+        {
+            var p = await Ok<PatientDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/patients",
+                new { givenName = given, familyName = "Synthetic", dateOfBirth = dob, sex = "female", phone = "+91 90000 1" + dob[^4..].Replace("-", "", StringComparison.Ordinal), duplicateOverrideReason = "Synthetic test patient" }, Ct), HttpStatusCode.Created);
+            await Ok<PatientDto>(await Desk(c).PostAsJsonAsync($"/api/clinicos/patients/{p.Id}/consents", new { kind = "treatment" }, Ct));
+            if (communication)
+            {
+                await Ok<PatientDto>(await Desk(c).PostAsJsonAsync($"/api/clinicos/patients/{p.Id}/consents", new { kind = "communication" }, Ct));
+            }
+
+            return p;
+        }
+
+        async Task<AppointmentDto> Book(PatientDto p, double hours) => await Ok<AppointmentDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/appointments",
+            new { patientId = p.Id, practitionerId = c.PractitionerA, startsAt = DateTimeOffset.UtcNow.AddHours(hours), minutes = 15 }, Ct), HttpStatusCode.Created);
+
+        var consenting = await Patient("Meera", "1980-03-11", true);
+        var silent = await Patient("Kavya", "1981-04-12", false);
+        var later = await Patient("Nisha", "1982-05-13", true);
+        var a1 = await Book(consenting, 10);
+        await Book(silent, 12);
+        await Book(later, 60);
+
+        var status = await Ok<MessagingStatusDto>(await Desk(c).GetAsync("/api/clinicos/messages/status", Ct));
+        Assert.Equal(("development-outbox", false, true, 24), (status.Provider, status.ProviderConfigured, status.Enabled, status.AppointmentHoursBefore));
+        Assert.Equal(HttpStatusCode.Forbidden, (await Desk(c).PostAsync("/api/clinicos/messages/run", null, Ct)).StatusCode);
+        await admin.PostAsync("/api/clinicos/messages/run", null, Ct);
+
+        var messages = await Ok<List<PatientMessageDto>>(await Desk(c).GetAsync("/api/clinicos/messages", Ct));
+        Assert.Equal(2, messages.Count);
+        var sent = messages.Single(m => m.PatientId == consenting.Id);
+        Assert.Equal(("not-sent", MessageKinds.AppointmentReminder, a1.Id, "development-outbox"), (sent.Status, sent.Kind, sent.SubjectId, sent.Provider));
+        Assert.StartsWith("Hello Meera, this is a reminder of your appointment at Synthetic Smile Dental on ", sent.Body, StringComparison.Ordinal);
+        Assert.Contains("+91 22 0000 0000", sent.Body, StringComparison.Ordinal);
+        Assert.StartsWith("•", sent.Recipient, StringComparison.Ordinal);
+        var skipped = messages.Single(m => m.PatientId == silent.Id);
+        Assert.Equal("skipped", skipped.Status);
+        Assert.Contains("consent", skipped.StatusReason, StringComparison.Ordinal);
+        Assert.Null(skipped.Body);
+        // Running again does not send twice.
+        await admin.PostAsync("/api/clinicos/messages/run", null, Ct);
+        Assert.Equal(2, (await Ok<List<PatientMessageDto>>(await Desk(c).GetAsync("/api/clinicos/messages", Ct))).Count);
+
+        // Templates: only known placeholders; previews use sample values; Hindi is supported.
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync("/api/clinicos/message-templates", new { kind = "appointment-reminder", language = "en", body = "Hi {patientDob}" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Desk(c).PutAsJsonAsync("/api/clinicos/message-templates", new { kind = "appointment-reminder", language = "en", body = "Hi {firstName}" }, Ct)).StatusCode);
+        await Ok<MessageTemplateDto>(await admin.PutAsJsonAsync("/api/clinicos/message-templates", new { kind = "appointment-reminder", language = "en", body = "{clinicName}: see you {date} at {time}, {firstName}." }, Ct));
+        var templates = await Ok<List<MessageTemplateDto>>(await Desk(c).GetAsync("/api/clinicos/message-templates", Ct));
+        Assert.True(templates.Single(t => t.Kind == "appointment-reminder" && t.Language == "en").Custom);
+        Assert.Contains("नमस्ते", templates.Single(t => t.Kind == "appointment-reminder" && t.Language == "hi").Body, StringComparison.Ordinal);
+        var preview = await Desk(c).PostAsJsonAsync("/api/clinicos/message-templates/preview", new { kind = "recall-reminder", language = "hi", body = "नमस्ते {firstName}, {clinicName}" }, Ct);
+        Assert.Contains("नमस्ते Asha, Synthetic Smile Dental", await preview.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+
+        // A configured provider sends (stand-in for a real SMS adapter, which needs the owner's provider choice).
+        var outbox = new CapturingSender();
+        await using var withProvider = new ApiHost(db) { Customize = b => b.ConfigureTestServices(s => s.AddSingleton<IPatientMessageSender>(outbox)) };
+        var fresh = await Patient("Ritu", "1983-06-14", true);
+        var a2 = await Book(fresh, 5);
+        await withProvider.As(c.DoctorA, c.Tenant).PostAsync("/api/clinicos/messages/run", null, Ct);
+        var delivered = (await Ok<List<PatientMessageDto>>(await Desk(c).GetAsync($"/api/clinicos/messages?patientId={fresh.Id}", Ct))).Single();
+        Assert.Equal(("sent", "synthetic-provider"), (delivered.Status, delivered.Provider));
+        var (channel, phone, body) = Assert.Single(outbox.Messages);
+        Assert.Equal("sms", channel);
+        Assert.Equal(fresh.Phone, phone);
+        Assert.StartsWith("Synthetic Smile Dental: see you ", body, StringComparison.Ordinal);
+        Assert.EndsWith(", Ritu.", body, StringComparison.Ordinal);
+        Assert.Equal(a2.Id, delivered.SubjectId);
+    }
+
+    private sealed class CapturingSender : IPatientMessageSender
+    {
+        public List<(string Channel, string Phone, string Body)> Messages { get; } = [];
+
+        public string Name => "synthetic-provider";
+
+        public bool Configured => true;
+
+        public Task<SendOutcome> SendAsync(string channel, string phone, string body, CancellationToken cancellationToken)
+        {
+            Messages.Add((channel, phone, body));
+            return Task.FromResult(new SendOutcome(true, "syn-" + Messages.Count, null));
+        }
     }
 
     [Fact]
