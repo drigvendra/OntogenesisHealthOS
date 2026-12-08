@@ -38,6 +38,11 @@ public sealed class DentalImageService(DentalDbContext db, IClinicRecords clinic
             return DentalResult<DentalImageDto>.Fail(DentalProblems.NotFound, "Patient not found.");
         }
 
+        if (patient.MergedIntoId is not null)
+        {
+            return DentalResult<DentalImageDto>.Fail(ClinicProblems.PatientMerged, "This record was merged into another patient record. Open that record to add anything new.");
+        }
+
         if (encounterId is { } eid && (await clinic.GetEncounterAsync(eid, ct).ConfigureAwait(false))?.PatientId != patientId)
         {
             return DentalResult<DentalImageDto>.Fail(DentalProblems.Validation, "The encounter does not belong to this patient.");
@@ -77,7 +82,8 @@ public sealed class DentalImageService(DentalDbContext db, IClinicRecords clinic
     {
         var names = new Dictionary<Guid, string?>();
         var result = new List<DentalImageDto>();
-        foreach (var i in await db.Images.AsNoTracking().Where(i => i.PatientId == patientId).OrderByDescending(i => i.TakenOn).ThenByDescending(i => i.UploadedAt).ToListAsync(ct).ConfigureAwait(false))
+        var group = await clinic.PatientRecordIdsAsync(patientId, ct).ConfigureAwait(false);
+        foreach (var i in await db.Images.AsNoTracking().Where(i => group.Contains(i.PatientId)).OrderByDescending(i => i.TakenOn).ThenByDescending(i => i.UploadedAt).ToListAsync(ct).ConfigureAwait(false))
         {
             if (!names.TryGetValue(i.UploadedBy, out var name))
             {
@@ -94,7 +100,8 @@ public sealed class DentalImageService(DentalDbContext db, IClinicRecords clinic
     /// <summary>Opens an image's file (audited). Null when not found.</summary>
     public async Task<(Stream Content, string ContentType, string FileName)?> OpenAsync(Guid patientId, Guid imageId, CancellationToken ct)
     {
-        if (await db.Images.AsNoTracking().SingleOrDefaultAsync(i => i.Id == imageId && i.PatientId == patientId, ct).ConfigureAwait(false) is not { } image ||
+        var group = await clinic.PatientRecordIdsAsync(patientId, ct).ConfigureAwait(false);
+        if (await db.Images.AsNoTracking().SingleOrDefaultAsync(i => i.Id == imageId && group.Contains(i.PatientId), ct).ConfigureAwait(false) is not { } image ||
             await store.OpenAsync(image.CoreDocumentId, null, ct).ConfigureAwait(false) is not { } opened)
         {
             return null;
@@ -112,7 +119,8 @@ public sealed class DentalImageService(DentalDbContext db, IClinicRecords clinic
             return DentalResult<IReadOnlyList<DentalImageDto>>.Fail(DentalProblems.Validation, "Give the reason (up to 300 characters).");
         }
 
-        if (await db.Images.SingleOrDefaultAsync(i => i.Id == imageId && i.PatientId == patientId, ct).ConfigureAwait(false) is not { } image)
+        var group = await clinic.PatientRecordIdsAsync(patientId, ct).ConfigureAwait(false);
+        if (await db.Images.SingleOrDefaultAsync(i => i.Id == imageId && group.Contains(i.PatientId), ct).ConfigureAwait(false) is not { } image)
         {
             return DentalResult<IReadOnlyList<DentalImageDto>>.Fail(DentalProblems.NotFound, "Image not found.");
         }

@@ -42,7 +42,7 @@ public sealed partial class PatientService(ClinicDbContext db, ClinicNames names
             return [];
         }
 
-        var query = db.Patients.AsNoTracking();
+        var query = db.Patients.AsNoTracking().Where(p => p.MergedIntoId == null);
         if (DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dob))
         {
             query = query.Where(p => p.DateOfBirth == dob);
@@ -67,7 +67,7 @@ public sealed partial class PatientService(ClinicDbContext db, ClinicNames names
         var phoneN = NormalizePhone(phone);
         var emailN = email?.Trim().ToLowerInvariant();
         var rows = await db.Patients.AsNoTracking()
-            .Where(p => (excluding == null || p.Id != excluding) && (p.DateOfBirth == dob || (phoneN != null && p.Phone == phoneN) || (emailN != null && p.Email == emailN)))
+            .Where(p => p.MergedIntoId == null && (excluding == null || p.Id != excluding) && (p.DateOfBirth == dob || (phoneN != null && p.Phone == phoneN) || (emailN != null && p.Email == emailN)))
             .Take(200).ToListAsync(ct).ConfigureAwait(false);
 
         var family = Fold(familyName);
@@ -148,6 +148,11 @@ public sealed partial class PatientService(ClinicDbContext db, ClinicNames names
             return ClinicResult<PatientDto>.NotFound("Patient");
         }
 
+        if (p.MergedIntoId is not null)
+        {
+            return ClinicResult<PatientDto>.Fail(ClinicProblems.PatientMerged, PatientGroups.MergedMessage);
+        }
+
         var changed = new List<string>();
         void Set<TV>(string field, TV current, TV next, Action<TV> apply)
         {
@@ -197,6 +202,11 @@ public sealed partial class PatientService(ClinicDbContext db, ClinicNames names
             return ClinicResult<PatientDto>.NotFound("Patient");
         }
 
+        if (patient.MergedIntoId is not null)
+        {
+            return ClinicResult<PatientDto>.Fail(ClinicProblems.PatientMerged, PatientGroups.MergedMessage);
+        }
+
         var consent = new Consent
         {
             Id = Guid.CreateVersion7(clock.GetUtcNow()), TenantId = patient.TenantId, PatientId = patientId, Kind = req.Kind, Status = "granted",
@@ -218,7 +228,8 @@ public sealed partial class PatientService(ClinicDbContext db, ClinicNames names
 
     public async Task<ClinicResult<PatientDto>> WithdrawConsentAsync(Guid patientId, Guid consentId, CancellationToken ct)
     {
-        if (await db.Consents.SingleOrDefaultAsync(c => c.Id == consentId && c.PatientId == patientId, ct).ConfigureAwait(false) is not { } c)
+        var group = await PatientGroups.IdsAsync(db, patientId, ct).ConfigureAwait(false);
+        if (await db.Consents.SingleOrDefaultAsync(c => c.Id == consentId && group.Contains(c.PatientId), ct).ConfigureAwait(false) is not { } c)
         {
             return ClinicResult<PatientDto>.NotFound("Consent");
         }
@@ -237,19 +248,29 @@ public sealed partial class PatientService(ClinicDbContext db, ClinicNames names
         return ClinicResult<PatientDto>.Ok(await ToDtoAsync(patient, ct).ConfigureAwait(false));
     }
 
-    public Task<bool> HasConsentAsync(Guid patientId, string kind, CancellationToken ct) =>
-        db.Consents.AnyAsync(c => c.PatientId == patientId && c.Kind == kind && c.Status == "granted", ct);
+    public async Task<bool> HasConsentAsync(Guid patientId, string kind, CancellationToken ct)
+    {
+        var ids = await PatientGroups.IdsAsync(db, patientId, ct).ConfigureAwait(false);
+        return await db.Consents.AnyAsync(c => ids.Contains(c.PatientId) && c.Kind == kind && c.Status == "granted", ct).ConfigureAwait(false);
+    }
 
     public async Task<PatientDto> ToDtoAsync(Patient p, CancellationToken ct)
     {
         var consents = new List<ConsentDto>();
-        foreach (var c in await db.Consents.AsNoTracking().Where(c => c.PatientId == p.Id).OrderByDescending(c => c.GrantedAt).ToListAsync(ct).ConfigureAwait(false))
+        var ids = await PatientGroups.IdsAsync(db, p.Id, ct).ConfigureAwait(false);
+        foreach (var c in await db.Consents.AsNoTracking().Where(c => ids.Contains(c.PatientId)).OrderByDescending(c => c.GrantedAt).ToListAsync(ct).ConfigureAwait(false))
         {
             consents.Add(new ConsentDto(c.Id, c.Kind, c.Status, c.GrantedAt, await names.NameAsync(c.GrantedBy, ct).ConfigureAwait(false), c.WithdrawnAt, c.Note));
         }
 
+        var mergedInto = p.MergedIntoId is { } into ? await db.Patients.AsNoTracking().Where(x => x.Id == into).Select(x => x.Mrn).SingleAsync(ct).ConfigureAwait(false) : null;
+        var merged = await (from m in db.PatientMerges.AsNoTracking()
+                            join x in db.Patients on m.MergedId equals x.Id
+                            where m.SurvivorId == p.Id && m.UndoneAt == null
+                            orderby m.MergedAt
+                            select new MergedRecordRef(m.Id, x.Id, x.Mrn, x.GivenName + " " + x.FamilyName, m.MergedAt, m.Reason)).ToListAsync(ct).ConfigureAwait(false);
         return new PatientDto(p.Id, p.Mrn, p.GivenName, p.FamilyName, p.DateOfBirth, p.Sex, p.Phone, p.Email, p.CreatedAt, consents,
-            await PrescriptionService.AllergiesAsync(db, names, p.Id, ct).ConfigureAwait(false));
+            await PrescriptionService.AllergiesAsync(db, names, p.Id, ct).ConfigureAwait(false), p.MergedIntoId, mergedInto, merged);
     }
 
     internal static string? NormalizePhone(string? phone)

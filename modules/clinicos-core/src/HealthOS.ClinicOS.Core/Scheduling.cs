@@ -91,7 +91,7 @@ public sealed class SchedulingService(ClinicDbContext db, IMemberDirectory membe
         if (to is { } t) { q = q.Where(a => a.StartsAt < t); }
 
         if (practitionerId is { } pr) { q = q.Where(a => a.PractitionerId == pr); }
-        if (patientId is { } pa) { q = q.Where(a => a.PatientId == pa); }
+        if (patientId is { } pa) { var ids = await PatientGroups.IdsAsync(db, pa, ct).ConfigureAwait(false); q = q.Where(a => ids.Contains(a.PatientId)); }
         return await ProjectAsync(q.OrderBy(a => a.StartsAt).Take(500), ct).ConfigureAwait(false);
     }
 
@@ -117,6 +117,11 @@ public sealed class SchedulingService(ClinicDbContext db, IMemberDirectory membe
         if (!await db.Patients.AnyAsync(p => p.Id == req.PatientId, ct).ConfigureAwait(false))
         {
             return ClinicResult<AppointmentDto>.NotFound("Patient");
+        }
+
+        if (await PatientGroups.IsMergedAsync(db, req.PatientId, ct).ConfigureAwait(false))
+        {
+            return ClinicResult<AppointmentDto>.Fail(ClinicProblems.PatientMerged, PatientGroups.MergedMessage);
         }
 
         if (!await db.Practitioners.AnyAsync(p => p.Id == req.PractitionerId && p.Active, ct).ConfigureAwait(false))

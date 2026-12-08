@@ -10,6 +10,7 @@ public static class ClinicProblems
     public const string ConsentRequired = "CONSENT_REQUIRED";
     public const string DoubleBooked = "DOUBLE_BOOKED";
     public const string OutsideHours = "OUTSIDE_HOURS";
+    public const string PatientMerged = "PATIENT_MERGED";
     public const string ReauthenticationRequired = "REAUTH_REQUIRED";
     public const string SignatureMeaningRequired = "SIGNATURE_MEANING_REQUIRED";
     public const string AllergiesNotReviewed = "ALLERGIES_NOT_REVIEWED";
@@ -33,7 +34,11 @@ public sealed record AllergyDto(Guid Id, string Substance, string? Reaction, str
 
 public sealed record PatientDto(
     Guid Id, string Mrn, string GivenName, string FamilyName, DateOnly DateOfBirth, string Sex, string? Phone, string? Email,
-    DateTimeOffset CreatedAt, IReadOnlyList<ConsentDto> Consents, IReadOnlyList<AllergyDto> Allergies);
+    DateTimeOffset CreatedAt, IReadOnlyList<ConsentDto> Consents, IReadOnlyList<AllergyDto> Allergies,
+    Guid? MergedIntoId = null, string? MergedIntoMrn = null, IReadOnlyList<MergedRecordRef>? MergedRecords = null);
+
+/// <summary>A duplicate record merged into this one: its history is shown with this record; the merge can be undone.</summary>
+public sealed record MergedRecordRef(Guid MergeId, Guid PatientId, string Mrn, string Name, DateTimeOffset MergedAt, string Reason);
 
 public sealed record PrescriptionItemDto(string Medicine, string Dose, string Frequency, string? Timing, string Duration, string? Quantity, string? Instructions);
 
@@ -107,7 +112,7 @@ public sealed record ClinicCapabilities(
     bool ManageFollowUps, bool ManageBilling, bool Reports, bool Prescribe, bool Discount, bool ManageMessages,
     bool ImportPatients = false, bool MergePatients = false);
 
-public sealed record PatientRef(Guid Id, string Mrn, string DisplayName, DateOnly DateOfBirth, string Sex);
+public sealed record PatientRef(Guid Id, string Mrn, string DisplayName, DateOnly DateOfBirth, string Sex, Guid? MergedIntoId = null);
 
 public sealed record EncounterRef(Guid Id, Guid PatientId, string Status, Guid PractitionerUserId);
 
@@ -124,6 +129,12 @@ public interface IClinicRecords
 
     /// <summary>True when the patient's consent to treatment is currently recorded.</summary>
     Task<bool> HasTreatmentConsentAsync(Guid patientId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The patient's own id plus the ids of duplicate records merged into it (their history belongs to this patient).
+    /// Specialty packs read records for all of these ids; new records are written to the patient's own id only.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> PatientRecordIdsAsync(Guid patientId, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Guid>>([patientId]);
 
     /// <summary>Display names of patients (for lists such as recalls due); identifiers the caller already holds.</summary>
     Task<IReadOnlyDictionary<Guid, PatientRef>> DescribePatientsAsync(IReadOnlyCollection<Guid> patientIds, CancellationToken cancellationToken);

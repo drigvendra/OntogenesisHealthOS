@@ -85,6 +85,11 @@ public sealed class EstimateService(ClinicDbContext db, ClinicNames names, ISett
             return ClinicResult<EstimateDto>.NotFound("Patient");
         }
 
+        if (await PatientGroups.IsMergedAsync(db, req.PatientId, ct).ConfigureAwait(false))
+        {
+            return ClinicResult<EstimateDto>.Fail(ClinicProblems.PatientMerged, PatientGroups.MergedMessage);
+        }
+
         if (req.EncounterId is { } eid && !await db.Encounters.AnyAsync(e => e.Id == eid && e.PatientId == req.PatientId, ct).ConfigureAwait(false))
         {
             return ClinicResult<EstimateDto>.Invalid("The encounter does not belong to this patient.");
@@ -220,10 +225,12 @@ public sealed class EstimateService(ClinicDbContext db, ClinicNames names, ISett
         await ClinicDb.RetryOnNumberClashAsync(db,
             async () =>
             {
+                // An estimate made on a record that has since been merged is invoiced to the surviving record.
+                var billTo = await PatientGroups.SurvivorAsync(db, est.PatientId, ct).ConfigureAwait(false);
                 invoice = new Invoice
                 {
                     Id = Guid.CreateVersion7(now), TenantId = est.TenantId, Number = await ClinicDb.NextNumberAsync(db.Invoices.Select(i => i.Number), "INV", ct).ConfigureAwait(false),
-                    PatientId = est.PatientId, EncounterId = est.EncounterId, Currency = est.Currency, Status = "draft", TaxMode = taxMode, CreatedAt = now, CreatedBy = ctx.UserId!.Value,
+                    PatientId = billTo, EncounterId = billTo == est.PatientId ? est.EncounterId : null, Currency = est.Currency, Status = "draft", TaxMode = taxMode, CreatedAt = now, CreatedBy = ctx.UserId!.Value,
                 };
                 db.Invoices.Add(invoice);
                 foreach (var l in lines)
@@ -277,7 +284,7 @@ public sealed class EstimateService(ClinicDbContext db, ClinicNames names, ISett
     {
         var q = db.Estimates.AsNoTracking();
         if (!string.IsNullOrEmpty(status)) { q = q.Where(e => e.Status == status); }
-        if (patientId is { } pid) { q = q.Where(e => e.PatientId == pid); }
+        if (patientId is { } pid) { var ids = await PatientGroups.IdsAsync(db, pid, ct).ConfigureAwait(false); q = q.Where(e => ids.Contains(e.PatientId)); }
         var today = Today();
         return await (from e in q
                       join p in db.Patients on e.PatientId equals p.Id

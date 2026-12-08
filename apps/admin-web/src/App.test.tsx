@@ -858,10 +858,10 @@ describe("Calendar", () => {
 
     expect(await screen.findByText("10:00 Meera Synthetic")).toBeInTheDocument();
     expect(screen.getByText("Time off: Conference")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Mon, 7 Dec 13:00, outside working hours/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Mon.* 13:00, outside working hours$/ })).toBeInTheDocument();
     await expectNoAxeViolations(container);
 
-    fireEvent.click(screen.getByRole("button", { name: /Mon, 7 Dec 13:00/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Mon.* 13:00, outside working hours$/ }));
     fireEvent.change(await screen.findByLabelText("Patient"), { target: { value: "Ravi" } });
     fireEvent.click(await screen.findByRole("button", { name: /Ravi Synthetic/ }));
     fireEvent.click(screen.getByRole("button", { name: "Book" }));
@@ -870,5 +870,60 @@ describe("Calendar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Book anyway" }));
     await waitFor(() => expect(booked).toHaveLength(2));
     expect(booked[1]).toMatchObject({ startsAt: "2026-12-07T07:30:00.000Z", outsideHoursReason: "Synthetic: emergency", practitionerId: "pr-1", patientId: "p-2" });
+  });
+});
+
+describe("Patient merge", () => {
+  const patient = (id: string, mrn: string, over: Record<string, unknown> = {}) => ({ id, mrn, givenName: "Kavya", familyName: "Synthetic", dateOfBirth: "1979-09-09", sex: "female",
+    phone: null, email: null, createdAt: "2026-01-01T00:00:00Z", consents: [], allergies: [], mergedIntoId: null, mergedIntoMrn: null, mergedRecords: [], ...over });
+  const chart = (p: ReturnType<typeof patient>) => ({ patient: p, appointments: [], encounters: [], followUps: [], invoices: [], estimates: [] });
+  const routes = () => ({
+    "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+    "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+    "/api/core/navigation": () => ({ status: 200, body: [] }),
+    "/api/clinicos/me": () => ({ status: 200, body: { readPatients: true, mergePatients: true, manageAppointments: true } }),
+  });
+
+  it("compares the duplicate side by side and merges only with a reason", async () => {
+    window.history.pushState({}, "", "/clinic/patients/p-1");
+    const merged: unknown[] = [];
+    mockApi({
+      ...routes(),
+      "/api/clinicos/practitioners": () => ({ status: 200, body: [] }),
+      "/api/clinicos/patients/p-1": () => ({ status: 200, body: chart(patient("p-1", "P-000001")) }),
+      "/api/clinicos/patients": () => ({ status: 200, body: [patient("p-1", "P-000001"), patient("p-2", "P-000002", { dateOfBirth: "1979-09-08" })] }),
+      "/api/clinicos/patients/p-1/merge-preview": () => ({ status: 200, body: {
+        survivor: patient("p-1", "P-000001"), merged: patient("p-2", "P-000002", { dateOfBirth: "1979-09-08" }), differences: ["date of birth"],
+        mergedRecordCounts: { appointments: 2, invoices: 1 }, problems: [] } }),
+      "/api/clinicos/patients/p-1/merge": (init) => { merged.push(JSON.parse(String(init?.body))); return { status: 200, body: {} }; },
+    });
+    const { container } = renderApp();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Merge a duplicate" }));
+    const dialog = await screen.findByRole("dialog", { name: "Merge a duplicate record" });
+    fireEvent.click(await within(dialog).findByRole("button", { name: /P-000002/ }));
+    expect(within(dialog).queryByRole("button", { name: /P-000001 · born/ })).not.toBeInTheDocument();
+    expect(await within(dialog).findByText(/Different: date of birth/)).toBeInTheDocument();
+    expect(within(dialog).getByText("2 appointments")).toBeInTheDocument();
+    const submit = within(dialog).getByRole("button", { name: "Merge P-000002 into P-000001" });
+    expect(submit).toBeDisabled();
+    await expectNoAxeViolations(container);
+    fireEvent.change(within(dialog).getByLabelText("Reason for the merge"), { target: { value: "Synthetic: registered twice" } });
+    fireEvent.click(submit);
+    await waitFor(() => expect(merged).toEqual([{ mergedId: "p-2", reason: "Synthetic: registered twice" }]));
+  });
+
+  it("marks a merged record read-only and links to the surviving record", async () => {
+    window.history.pushState({}, "", "/clinic/patients/p-2");
+    mockApi({
+      ...routes(),
+      "/api/clinicos/patients/p-2": () => ({ status: 200, body: chart(patient("p-2", "P-000002", { mergedIntoId: "p-1", mergedIntoMrn: "P-000001" })) }),
+    });
+    renderApp();
+
+    expect(await screen.findByText("This record was merged into P-000001")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open P-000001" })).toHaveAttribute("href", "/clinic/patients/p-1");
+    expect(screen.queryByText("Book an appointment")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Merge a duplicate" })).not.toBeInTheDocument();
   });
 });

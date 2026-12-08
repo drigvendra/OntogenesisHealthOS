@@ -136,7 +136,8 @@ public sealed partial class MessagingService(
         var patient = await db.Patients.AsNoTracking().SingleAsync(p => p.Id == m.PatientId, ct).ConfigureAwait(false);
         var stillRelevant = m.Kind != MessageKinds.AppointmentReminder
             || await db.Appointments.AnyAsync(a => a.Id == m.SubjectId && a.Status == "booked", ct).ConfigureAwait(false);
-        var consent = await db.Consents.AnyAsync(c => c.PatientId == m.PatientId && c.Kind == ConsentKinds.Communication && c.Status == "granted", ct).ConfigureAwait(false);
+        var group = await PatientGroups.IdsAsync(db, m.PatientId, ct).ConfigureAwait(false);
+        var consent = await db.Consents.AnyAsync(c => group.Contains(c.PatientId) && c.Kind == ConsentKinds.Communication && c.Status == "granted", ct).ConfigureAwait(false);
         string? skip = !stillRelevant ? "The appointment is no longer booked."
             : m.EventAt < now ? "The event has already passed."
             : !consent ? "The patient has not given consent to be contacted (communication)."
@@ -190,7 +191,7 @@ public sealed partial class MessagingService(
     {
         var q = db.PatientMessages.AsNoTracking();
         if (!string.IsNullOrEmpty(status)) { q = q.Where(m => m.Status == status); }
-        if (patientId is { } pid) { q = q.Where(m => m.PatientId == pid); }
+        if (patientId is { } pid) { var ids = await PatientGroups.IdsAsync(db, pid, ct).ConfigureAwait(false); q = q.Where(m => ids.Contains(m.PatientId)); }
         return await (from m in q
                       join p in db.Patients on m.PatientId equals p.Id
                       orderby m.ScheduledFor descending

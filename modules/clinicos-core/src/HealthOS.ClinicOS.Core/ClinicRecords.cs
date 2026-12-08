@@ -17,9 +17,12 @@ internal sealed class ClinicRecords(ClinicDbContext db, PatientService patients)
     public Task<bool> HasTreatmentConsentAsync(Guid patientId, CancellationToken cancellationToken) =>
         patients.HasConsentAsync(patientId, ConsentKinds.Treatment, cancellationToken);
 
+    public async Task<IReadOnlyList<Guid>> PatientRecordIdsAsync(Guid patientId, CancellationToken cancellationToken) =>
+        await PatientGroups.IdsAsync(db, patientId, cancellationToken).ConfigureAwait(false);
+
     public async Task<IReadOnlyDictionary<Guid, PatientRef>> DescribePatientsAsync(IReadOnlyCollection<Guid> patientIds, CancellationToken cancellationToken) =>
         (await db.Patients.AsNoTracking().Where(p => patientIds.Contains(p.Id)).ToListAsync(cancellationToken).ConfigureAwait(false))
         .ToDictionary(p => p.Id, Ref);
 
-    private static PatientRef Ref(Patient p) => new(p.Id, p.Mrn, p.GivenName + " " + p.FamilyName, p.DateOfBirth, p.Sex);
+    private static PatientRef Ref(Patient p) => new(p.Id, p.Mrn, p.GivenName + " " + p.FamilyName, p.DateOfBirth, p.Sex, p.MergedIntoId);
 }

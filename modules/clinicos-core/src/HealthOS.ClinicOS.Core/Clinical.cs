@@ -52,7 +52,8 @@ public sealed class ClinicalService(
                 return ClinicResult<EncounterDto>.Fail(ClinicProblems.Conflict, "Check the patient in before starting the encounter.");
             }
 
-            (patientId, practitionerId) = (appointment.PatientId, appointment.PractitionerId);
+            // An appointment booked on a record that has since been merged: the encounter goes to the surviving record.
+            (patientId, practitionerId) = (await PatientGroups.SurvivorAsync(db, appointment.PatientId, ct).ConfigureAwait(false), appointment.PractitionerId);
         }
         else if (req is { PatientId: { } pid, PractitionerId: { } prid })
         {
@@ -60,6 +61,11 @@ public sealed class ClinicalService(
             if (!await db.Patients.AnyAsync(p => p.Id == pid, ct).ConfigureAwait(false))
             {
                 return ClinicResult<EncounterDto>.NotFound("Patient");
+            }
+
+            if (await PatientGroups.IsMergedAsync(db, pid, ct).ConfigureAwait(false))
+            {
+                return ClinicResult<EncounterDto>.Fail(ClinicProblems.PatientMerged, PatientGroups.MergedMessage);
             }
         }
         else
@@ -292,14 +298,17 @@ public sealed class ClinicalService(
         return ClinicResult<EncounterDto>.Ok((await GetAsync(encounterId, user, ct).ConfigureAwait(false))!);
     }
 
-    public async Task<IReadOnlyList<EncounterSummary>> PatientEncountersAsync(Guid patientId, CancellationToken ct) =>
-        await (from e in db.Encounters.AsNoTracking()
+    public async Task<IReadOnlyList<EncounterSummary>> PatientEncountersAsync(Guid patientId, CancellationToken ct)
+    {
+        var ids = await PatientGroups.IdsAsync(db, patientId, ct).ConfigureAwait(false);
+        return await (from e in db.Encounters.AsNoTracking()
                join pr in db.Practitioners on e.PractitionerId equals pr.Id
-               where e.PatientId == patientId
+               where ids.Contains(e.PatientId)
                orderby e.StartedAt descending
                select new EncounterSummary(e.Id, e.StartedAt, pr.DisplayName, e.Status,
                    db.Notes.Where(n => n.EncounterId == e.Id).OrderByDescending(n => n.Version).Select(n => n.Status).FirstOrDefault()))
             .Take(200).ToListAsync(ct).ConfigureAwait(false);
+    }
 
     // ---------- follow-ups ----------
 
@@ -314,6 +323,11 @@ public sealed class ClinicalService(
         if (!await db.Patients.AnyAsync(p => p.Id == req.PatientId, ct).ConfigureAwait(false))
         {
             return ClinicResult<FollowUpDto>.NotFound("Patient");
+        }
+
+        if (await PatientGroups.IsMergedAsync(db, req.PatientId, ct).ConfigureAwait(false))
+        {
+            return ClinicResult<FollowUpDto>.Fail(ClinicProblems.PatientMerged, PatientGroups.MergedMessage);
         }
 
         if (req.EncounterId is { } eid && !await db.Encounters.AnyAsync(e => e.Id == eid && e.PatientId == req.PatientId, ct).ConfigureAwait(false))
@@ -370,13 +384,13 @@ public sealed class ClinicalService(
         return ClinicResult<FollowUpDto>.Ok((await FollowUpsAsync(db.FollowUps.Where(x => x.Id == f.Id), ct).ConfigureAwait(false))[0]);
     }
 
-    public Task<List<FollowUpDto>> ListFollowUpsAsync(string? status, bool mine, Guid? patientId, CancellationToken ct)
+    public async Task<List<FollowUpDto>> ListFollowUpsAsync(string? status, bool mine, Guid? patientId, CancellationToken ct)
     {
         var q = db.FollowUps.AsQueryable();
         if (!string.IsNullOrEmpty(status)) { q = q.Where(f => f.Status == status); }
         if (mine) { q = q.Where(f => f.AssignedTo == ctx.UserId); }
-        if (patientId is { } p) { q = q.Where(f => f.PatientId == p); }
-        return FollowUpsAsync(q, ct);
+        if (patientId is { } p) { var ids = await PatientGroups.IdsAsync(db, p, ct).ConfigureAwait(false); q = q.Where(f => ids.Contains(f.PatientId)); }
+        return await FollowUpsAsync(q, ct).ConfigureAwait(false);
     }
 
     internal async Task<List<FollowUpDto>> FollowUpsAsync(IQueryable<FollowUp> q, CancellationToken ct)

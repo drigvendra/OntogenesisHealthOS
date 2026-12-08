@@ -242,7 +242,8 @@ public sealed class DentalService(
             return DentalResult<DentalChartDto>.Fail(DentalProblems.NotFound, "Patient not found.");
         }
 
-        var findings = await db.Findings.AsNoTracking().Where(f => f.PatientId == patientId).OrderByDescending(f => f.RecordedAt).ToListAsync(ct).ConfigureAwait(false);
+        var group = await clinic.PatientRecordIdsAsync(patientId, ct).ConfigureAwait(false);
+        var findings = await db.Findings.AsNoTracking().Where(f => group.Contains(f.PatientId)).OrderByDescending(f => f.RecordedAt).ToListAsync(ct).ConfigureAwait(false);
         var teeth = findings.Where(f => f.EnteredInErrorAt is null).GroupBy(f => f.Tooth)
             .Select(g => g.First()).OrderBy(f => f.Tooth).Select(f => new ToothState(f.Tooth, f.Condition, f.Surfaces, f.RecordedAt)).ToList();
         var names = new Dictionary<Guid, string?>();
@@ -259,14 +260,14 @@ public sealed class DentalService(
         }
 
         var plan = new List<TreatmentItemDto>();
-        foreach (var item in await db.Items.AsNoTracking().Where(i => i.PatientId == patientId).OrderByDescending(i => i.CreatedAt).ToListAsync(ct).ConfigureAwait(false))
+        foreach (var item in await db.Items.AsNoTracking().Where(i => group.Contains(i.PatientId)).OrderByDescending(i => i.CreatedAt).ToListAsync(ct).ConfigureAwait(false))
         {
             plan.Add(await ItemDtoAsync(item, user, ct).ConfigureAwait(false));
         }
 
         var (form, version) = await FormAsync(ct).ConfigureAwait(false);
         var today = Today();
-        var recalls = (await db.Recalls.AsNoTracking().Where(r => r.PatientId == patientId).OrderByDescending(r => r.DueOn).ToListAsync(ct).ConfigureAwait(false))
+        var recalls = (await db.Recalls.AsNoTracking().Where(r => group.Contains(r.PatientId)).OrderByDescending(r => r.DueOn).ToListAsync(ct).ConfigureAwait(false))
             .Select(r => new RecallDto(r.Id, r.PatientId, patient.DisplayName, patient.Mrn, r.DueOn, r.Reason, r.Status, r.Status == "open" && r.DueOn < today)).ToList();
         return DentalResult<DentalChartDto>.Ok(new DentalChartDto(patient.Id, patient.DisplayName, patient.Mrn, teeth, findingDtos, plan, recalls,
             new FindingFormInfo(version is null ? "built-in" : "published", version,
@@ -338,7 +339,8 @@ public sealed class DentalService(
             return DentalResult<DentalChartDto>.Fail(DentalProblems.Validation, "Give the reason (up to 500 characters).");
         }
 
-        if (await db.Findings.SingleOrDefaultAsync(f => f.Id == findingId && f.PatientId == patientId, ct).ConfigureAwait(false) is not { } f)
+        var group = await clinic.PatientRecordIdsAsync(patientId, ct).ConfigureAwait(false);
+        if (await db.Findings.SingleOrDefaultAsync(f => f.Id == findingId && group.Contains(f.PatientId), ct).ConfigureAwait(false) is not { } f)
         {
             return DentalResult<DentalChartDto>.Fail(DentalProblems.NotFound, "Finding not found.");
         }
@@ -392,7 +394,8 @@ public sealed class DentalService(
 
     public async Task<DentalResult<DentalChartDto>> StageAsync(Guid patientId, Guid itemId, string transitionId, StageRequest req, ClaimsPrincipal user, CancellationToken ct)
     {
-        if (await db.Items.SingleOrDefaultAsync(i => i.Id == itemId && i.PatientId == patientId, ct).ConfigureAwait(false) is not { } item)
+        var group = await clinic.PatientRecordIdsAsync(patientId, ct).ConfigureAwait(false);
+        if (await db.Items.SingleOrDefaultAsync(i => i.Id == itemId && group.Contains(i.PatientId), ct).ConfigureAwait(false) is not { } item)
         {
             return DentalResult<DentalChartDto>.Fail(DentalProblems.NotFound, "Treatment item not found.");
         }
@@ -433,7 +436,8 @@ public sealed class DentalService(
 
     public async Task<DentalResult<DentalChartDto>> CloseRecallAsync(Guid patientId, Guid recallId, CloseRecallRequest req, ClaimsPrincipal user, CancellationToken ct)
     {
-        if (await db.Recalls.SingleOrDefaultAsync(r => r.Id == recallId && r.PatientId == patientId, ct).ConfigureAwait(false) is not { } r)
+        var group = await clinic.PatientRecordIdsAsync(patientId, ct).ConfigureAwait(false);
+        if (await db.Recalls.SingleOrDefaultAsync(r => r.Id == recallId && group.Contains(r.PatientId), ct).ConfigureAwait(false) is not { } r)
         {
             return DentalResult<DentalChartDto>.Fail(DentalProblems.NotFound, "Recall not found.");
         }
@@ -470,9 +474,14 @@ public sealed class DentalService(
 
     private async Task<(string Code, string Message)?> RequirePatientAsync(Guid patientId, Guid? encounterId, CancellationToken ct)
     {
-        if (await clinic.OpenPatientAsync(patientId, "dental-record", ct).ConfigureAwait(false) is null)
+        if (await clinic.OpenPatientAsync(patientId, "dental-record", ct).ConfigureAwait(false) is not { } patient)
         {
             return (DentalProblems.NotFound, "Patient not found.");
+        }
+
+        if (patient.MergedIntoId is not null)
+        {
+            return (ClinicProblems.PatientMerged, "This record was merged into another patient record. Open that record to add anything new.");
         }
 
         if (encounterId is { } eid && (await clinic.GetEncounterAsync(eid, ct).ConfigureAwait(false))?.PatientId != patientId)

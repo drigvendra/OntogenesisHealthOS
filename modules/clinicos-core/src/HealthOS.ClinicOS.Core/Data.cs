@@ -15,6 +15,7 @@ public sealed class Patient
     public string? Phone { get; set; }
     public string? Email { get; set; }
     public string? DuplicateOverrideReason { get; set; }
+    public Guid? MergedIntoId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public Guid CreatedBy { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -45,6 +46,20 @@ public sealed class Practitioner
     public string? RegistrationNumber { get; set; }
     public bool Active { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+public sealed class PatientMerge
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid SurvivorId { get; set; }
+    public Guid MergedId { get; set; }
+    public required string Reason { get; set; }
+    public DateTimeOffset MergedAt { get; set; }
+    public Guid MergedBy { get; set; }
+    public DateTimeOffset? UndoneAt { get; set; }
+    public Guid? UndoneBy { get; set; }
+    public string? UndoReason { get; set; }
 }
 
 public sealed class PractitionerSession
@@ -405,6 +420,7 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
     public DbSet<IssuedDocument> IssuedDocuments => Set<IssuedDocument>();
     public DbSet<MessageTemplate> MessageTemplates => Set<MessageTemplate>();
     public DbSet<PatientMessage> PatientMessages => Set<PatientMessage>();
+    public DbSet<PatientMerge> PatientMerges => Set<PatientMerge>();
     public DbSet<PractitionerSession> PractitionerSessions => Set<PractitionerSession>();
     public DbSet<PractitionerTimeOff> PractitionerTimeOff => Set<PractitionerTimeOff>();
     public DbSet<CreditNote> CreditNotes => Set<CreditNote>();
@@ -420,6 +436,20 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<PatientMerge>(e =>
+        {
+            e.ToTable("patient_merge");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.SurvivorId).HasColumnName("survivor_id");
+            e.Property(x => x.MergedId).HasColumnName("merged_id");
+            e.Property(x => x.Reason).HasColumnName("reason");
+            e.Property(x => x.MergedAt).HasColumnName("merged_at");
+            e.Property(x => x.MergedBy).HasColumnName("merged_by");
+            e.Property(x => x.UndoneAt).HasColumnName("undone_at");
+            e.Property(x => x.UndoneBy).HasColumnName("undone_by");
+            e.Property(x => x.UndoReason).HasColumnName("undo_reason");
+        });
         modelBuilder.Entity<PractitionerSession>(e =>
         {
             e.ToTable("practitioner_session");
@@ -656,6 +686,7 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
             e.Property(x => x.Phone).HasColumnName("phone");
             e.Property(x => x.Email).HasColumnName("email");
             e.Property(x => x.DuplicateOverrideReason).HasColumnName("duplicate_override_reason");
+            e.Property(x => x.MergedIntoId).HasColumnName("merged_into_id");
             e.Property(x => x.CreatedAt).HasColumnName("created_at");
             e.Property(x => x.CreatedBy).HasColumnName("created_by");
             e.Property(x => x.UpdatedAt).HasColumnName("updated_at");

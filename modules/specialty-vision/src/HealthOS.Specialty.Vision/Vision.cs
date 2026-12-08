@@ -209,7 +209,8 @@ public sealed partial class VisionService(
         }
 
         var reference = await IopReferenceAsync(ct).ConfigureAwait(false);
-        var exams = await db.Exams.AsNoTracking().Where(e => e.PatientId == patientId).OrderByDescending(e => e.ExaminedAt).ToListAsync(ct).ConfigureAwait(false);
+        var group = await clinic.PatientRecordIdsAsync(patientId, ct).ConfigureAwait(false);
+        var exams = await db.Exams.AsNoTracking().Where(e => group.Contains(e.PatientId)).OrderByDescending(e => e.ExaminedAt).ToListAsync(ct).ConfigureAwait(false);
         var ids = exams.Select(e => e.Id).ToList();
         var measurements = (await db.Measurements.AsNoTracking().Where(m => ids.Contains(m.ExamId)).ToListAsync(ct).ConfigureAwait(false)).ToLookup(m => m.ExamId);
         var corrected = exams.Where(e => e.CorrectsExamId is not null).Select(e => e.CorrectsExamId!.Value).ToHashSet();
@@ -232,8 +233,8 @@ public sealed partial class VisionService(
                 corrected.Contains(e.Id), Dto(m.SingleOrDefault(x => x.Eye == Eyes.Right), reference), Dto(m.SingleOrDefault(x => x.Eye == Eyes.Left), reference)));
         }
 
-        var procedures = await db.Procedures.AsNoTracking().Where(p => p.PatientId == patientId).OrderByDescending(p => p.PerformedAt).ToListAsync(ct).ConfigureAwait(false);
-        var followUps = await FollowUpDtosAsync(db.FollowUps.Where(f => f.PatientId == patientId), user, ct).ConfigureAwait(false);
+        var procedures = await db.Procedures.AsNoTracking().Where(p => group.Contains(p.PatientId)).OrderByDescending(p => p.PerformedAt).ToListAsync(ct).ConfigureAwait(false);
+        var followUps = await FollowUpDtosAsync(db.FollowUps.Where(f => group.Contains(f.PatientId)), user, ct).ConfigureAwait(false);
         var procDtos = new List<ProcedureDto>();
         foreach (var p in procedures)
         {
@@ -258,7 +259,8 @@ public sealed partial class VisionService(
             return VisionResult<VisionRecordDto>.Fail(VisionProblems.Validation, "Give the reason for the correction (up to 500 characters).");
         }
 
-        if (req.CorrectsExamId is { } corrects && !await db.Exams.AnyAsync(e => e.Id == corrects && e.PatientId == patientId, ct).ConfigureAwait(false))
+        var group = await clinic.PatientRecordIdsAsync(patientId, ct).ConfigureAwait(false);
+        if (req.CorrectsExamId is { } corrects && !await db.Exams.AnyAsync(e => e.Id == corrects && group.Contains(e.PatientId), ct).ConfigureAwait(false))
         {
             return VisionResult<VisionRecordDto>.Fail(VisionProblems.Validation, "The examination being corrected does not belong to this patient.");
         }
@@ -379,7 +381,8 @@ public sealed partial class VisionService(
 
     public async Task<VisionResult<VisionRecordDto>> FollowUpStepAsync(Guid patientId, Guid followUpId, string transitionId, FollowUpStepRequest req, ClaimsPrincipal user, CancellationToken ct)
     {
-        if (await db.FollowUps.SingleOrDefaultAsync(f => f.Id == followUpId && f.PatientId == patientId, ct).ConfigureAwait(false) is not { } f)
+        var group = await clinic.PatientRecordIdsAsync(patientId, ct).ConfigureAwait(false);
+        if (await db.FollowUps.SingleOrDefaultAsync(f => f.Id == followUpId && group.Contains(f.PatientId), ct).ConfigureAwait(false) is not { } f)
         {
             return VisionResult<VisionRecordDto>.Fail(VisionProblems.NotFound, "Follow-up not found.");
         }
@@ -471,9 +474,14 @@ public sealed partial class VisionService(
 
     private async Task<(string Code, string Message)?> RequirePatientAsync(Guid patientId, Guid? encounterId, CancellationToken ct)
     {
-        if (await clinic.OpenPatientAsync(patientId, "vision-record", ct).ConfigureAwait(false) is null)
+        if (await clinic.OpenPatientAsync(patientId, "vision-record", ct).ConfigureAwait(false) is not { } patient)
         {
             return (VisionProblems.NotFound, "Patient not found.");
+        }
+
+        if (patient.MergedIntoId is not null)
+        {
+            return (ClinicProblems.PatientMerged, "This record was merged into another patient record. Open that record to add anything new.");
         }
 
         if (encounterId is { } eid && (await clinic.GetEncounterAsync(eid, ct).ConfigureAwait(false))?.PatientId != patientId)

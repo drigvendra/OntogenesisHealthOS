@@ -238,7 +238,8 @@ public sealed class ClinicDocuments(
         var patient = await db.Patients.AsNoTracking().SingleAsync(p => p.Id == rx.PatientId, ct).ConfigureAwait(false);
         var practitioner = await db.Practitioners.AsNoTracking().SingleAsync(p => p.Id == rx.PractitionerId, ct).ConfigureAwait(false);
         var items = await db.PrescriptionItems.AsNoTracking().Where(i => i.PrescriptionId == rx.Id).OrderBy(i => i.Position).ToListAsync(ct).ConfigureAwait(false);
-        var allergies = await db.Allergies.AsNoTracking().Where(a => a.PatientId == rx.PatientId && a.Status == "active").OrderBy(a => a.Substance).ToListAsync(ct).ConfigureAwait(false);
+        var rxPatients = await PatientGroups.IdsAsync(db, rx.PatientId, ct).ConfigureAwait(false);
+        var allergies = await db.Allergies.AsNoTracking().Where(a => rxPatients.Contains(a.PatientId) && a.Status == "active").OrderBy(a => a.Substance).ToListAsync(ct).ConfigureAwait(false);
         var (b, tz) = await BrandAsync(ct).ConfigureAwait(false);
         var age = Age(patient.DateOfBirth, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
         var blocks = new List<PrintBlock>();

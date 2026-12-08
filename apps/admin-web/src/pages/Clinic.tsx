@@ -17,6 +17,7 @@ import { SpecialtyLinks } from "./Specialty";
 import { AllergyCard, PrescriptionSection } from "./Prescriptions";
 import { EstimateTable, NewEstimateButton } from "./Estimates";
 import { WorkingHoursEditor } from "./Calendar";
+import { MergedNotice, MergedRecordsCard } from "./Merge";
 
 const API = "/api/clinicos";
 const useCaps = () => useApi<ClinicCapabilities>(`${API}/me`).data;
@@ -218,6 +219,7 @@ export function PatientPage() {
         <>
           <PageHeader icon={<UserRound />} title={`${c.patient.familyName}, ${c.patient.givenName}`}
             description={`${c.patient.mrn} · born ${dateOnly(c.patient.dateOfBirth)} (age ${ageOf(c.patient.dateOfBirth)}) · ${c.patient.sex}${c.patient.phone ? ` · ${c.patient.phone}` : ""}`} />
+          <MergedNotice patient={c.patient} />
           <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
             <div className="space-y-6">
               <Card title="Appointments" icon={<CalendarDays />}><AppointmentTable rows={c.appointments} caps={caps} showPatient={false} /></Card>
@@ -241,10 +243,15 @@ export function PatientPage() {
             <div className="space-y-6">
               <AllergyCard patientId={c.patient.id} allergies={c.patient.allergies} invalidate={[path]} canEdit={!!caps?.writeNotes} />
               <SpecialtyLinks patientId={c.patient.id} dental={nav.some((n) => n.moduleId === "specialty.dental")} vision={nav.some((n) => n.moduleId === "specialty.vision")} />
-              <ConsentCard patient={c.patient} path={path} canManage={!!caps?.manageConsent} />
-              {caps?.manageAppointments ? <BookAppointment patientId={c.patient.id} invalidate={[path]} /> : null}
-              {caps?.writeNotes ? <WalkIn patientId={c.patient.id} /> : null}
-              {caps?.manageBilling ? <NewInvoice patientId={c.patient.id} /> : null}
+              <ConsentCard patient={c.patient} path={path} canManage={!!caps?.manageConsent && !c.patient.mergedIntoId} />
+              {!c.patient.mergedIntoId ? (
+                <>
+                  {caps?.manageAppointments ? <BookAppointment patientId={c.patient.id} invalidate={[path]} /> : null}
+                  {caps?.writeNotes ? <WalkIn patientId={c.patient.id} /> : null}
+                  {caps?.manageBilling ? <NewInvoice patientId={c.patient.id} /> : null}
+                </>
+              ) : null}
+              <MergedRecordsCard patient={c.patient} path={path} canMerge={!!caps?.mergePatients} />
             </div>
           </div>
         </>

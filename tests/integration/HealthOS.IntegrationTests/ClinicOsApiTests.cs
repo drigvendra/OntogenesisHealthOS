@@ -924,6 +924,89 @@ public sealed class ClinicOsApiTests(PostgresFixture db) : IAsyncLifetime
         Assert.Empty((await Ok<CalendarView>(await Doctor(other).GetAsync($"/api/clinicos/calendar?week={monday:yyyy-MM-dd}", Ct))).Appointments);
     }
 
+    private sealed record MergePreviewView(PatientSummary Survivor, PatientSummary Merged, List<string> Differences, Dictionary<string, int> MergedRecordCounts, List<string> Problems);
+    private sealed record PatientMergeView(Guid Id, Guid SurvivorId, Guid MergedId, string Reason, DateTimeOffset? UndoneAt, string? UndoReason);
+
+    [Fact]
+    public async Task Merging_duplicates_links_records_without_moving_them_and_can_be_undone()
+    {
+        var c = await SetupAsync();
+        var keep = await Ok<PatientDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/patients", NewPatient("Kavya", "Mergetest", "1979-09-09"), Ct), HttpStatusCode.Created);
+        var dup = await Ok<PatientDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/patients",
+            new { givenName = "Kavya", familyName = "Mergetest", dateOfBirth = "1979-09-09", sex = "female", phone = "+91 90000 00077", email = (string?)null, duplicateOverrideReason = "Synthetic: front desk missed the match" }, Ct), HttpStatusCode.Created);
+        await Ok<PatientDto>(await Desk(c).PostAsJsonAsync($"/api/clinicos/patients/{dup.Id}/consents", new { kind = "treatment" }, Ct));
+        await Ok<List<AllergyDto>>(await Doctor(c).PostAsJsonAsync($"/api/clinicos/patients/{dup.Id}/allergies", new { substance = "Latex", reaction = "Hives", severity = "moderate" }, Ct));
+        var dupAppt = await Ok<AppointmentDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/appointments",
+            new { patientId = dup.Id, practitionerId = c.PractitionerA, startsAt = DateTimeOffset.UtcNow.AddMinutes(Random.Shared.Next(60, 60000)), minutes = 15 }, Ct), HttpStatusCode.Created);
+
+        var merge = $"/api/clinicos/patients/{keep.Id}/merge";
+        Assert.Equal(HttpStatusCode.Forbidden, (await Desk(c).PostAsJsonAsync(merge, new { mergedId = dup.Id, reason = "x" }, Ct)).StatusCode);
+        var preview = await Ok<MergePreviewView>(await Doctor(c).GetAsync($"/api/clinicos/patients/{keep.Id}/merge-preview?mergedId={dup.Id}", Ct));
+        Assert.Equal(["phone"], preview.Differences);
+        Assert.Equal(1, preview.MergedRecordCounts["appointments"]);
+        Assert.Equal(1, preview.MergedRecordCounts["allergies"]);
+        Assert.Empty(preview.Problems);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Doctor(c).PostAsJsonAsync(merge, new { mergedId = dup.Id, reason = " " }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Doctor(c).PostAsJsonAsync(merge, new { mergedId = keep.Id, reason = "self" }, Ct)).StatusCode);
+
+        var done = await Ok<PatientMergeView>(await Doctor(c).PostAsJsonAsync(merge, new { mergedId = dup.Id, reason = "Synthetic: same person registered twice" }, Ct));
+        Assert.Equal((keep.Id, dup.Id), (done.SurvivorId, done.MergedId));
+
+        // The surviving record shows the duplicate's history, consent and allergy; the duplicate points to it and takes nothing new.
+        var chart = await Ok<PatientChartDto>(await Doctor(c).GetAsync($"/api/clinicos/patients/{keep.Id}", Ct));
+        Assert.Contains(chart.Appointments, a => a.Id == dupAppt.Id);
+        Assert.Contains(chart.Patient.Allergies, a => a.Substance == "Latex");
+        Assert.Contains(chart.Patient.Consents, x => x.Kind == "treatment");
+        Assert.Equal(dup.Id, Assert.Single(chart.Patient.MergedRecords!).PatientId);
+        var old = await Ok<PatientChartDto>(await Doctor(c).GetAsync($"/api/clinicos/patients/{dup.Id}", Ct));
+        Assert.Equal(keep.Id, old.Patient.MergedIntoId);
+        Assert.Equal(keep.Mrn, old.Patient.MergedIntoMrn);
+        var found = await Ok<List<PatientSummary>>(await Doctor(c).GetAsync("/api/clinicos/patients?q=Mergetest", Ct));
+        Assert.Equal([keep.Id], found.Select(p => p.Id).ToList());
+
+        var book = await Desk(c).PostAsJsonAsync("/api/clinicos/appointments",
+            new { patientId = dup.Id, practitionerId = c.PractitionerA, startsAt = DateTimeOffset.UtcNow.AddDays(3), minutes = 15 }, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, book.StatusCode);
+        Assert.Equal("PATIENT_MERGED", await Code(book));
+        Assert.Equal("PATIENT_MERGED", await Code(await Desk(c).PutAsJsonAsync($"/api/clinicos/patients/{dup.Id}",
+            new { givenName = "Kavya", familyName = "Mergetest", dateOfBirth = "1979-09-09", sex = "female", phone = (string?)null, email = (string?)null }, Ct)));
+        Assert.Equal(HttpStatusCode.Conflict, (await Doctor(c).PostAsJsonAsync(merge, new { mergedId = dup.Id, reason = "again" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Doctor(c).PostAsJsonAsync($"/api/clinicos/patients/{dup.Id}/merge", new { mergedId = keep.Id, reason = "reverse" }, Ct)).StatusCode);
+
+        // The duplicate's booked appointment still happens: its encounter is recorded on the surviving record (consent from either record counts).
+        await Ok<AppointmentDto>(await Desk(c).PostAsync($"/api/clinicos/appointments/{dupAppt.Id}/check-in", null, Ct));
+        var enc = await Ok<EncounterDto>(await Doctor(c).PostAsJsonAsync("/api/clinicos/encounters", new { appointmentId = dupAppt.Id }, Ct), HttpStatusCode.Created);
+        Assert.Equal(keep.Id, enc.PatientId);
+
+        // The database refuses new entries on the merged record and edits to merge history.
+        await using (var conn = new NpgsqlConnection(db.AppConnectionString))
+        {
+            await conn.OpenAsync(Ct);
+            await PostgresFixture.Exec(conn, $"SET ROLE \"{db.Roles.ForModuleSchema(ClinicDbContext.SchemaName)}\"");
+            await PostgresFixture.Exec(conn, $"SET app.tenant_id = '{c.Tenant}'");
+            async Task<string> Fails(string sql) => (await Assert.ThrowsAsync<PostgresException>(() => PostgresFixture.Exec(conn, sql))).SqlState;
+            Assert.Equal("23514", await Fails($"INSERT INTO clinicos.consent (id, tenant_id, patient_id, kind, status, granted_at, granted_by) VALUES ('{Guid.NewGuid()}', '{c.Tenant}', '{dup.Id}', 'communication', 'granted', now(), '{c.DoctorA}')"));
+            Assert.Equal("42501", await Fails($"UPDATE clinicos.patient_merge SET reason = 'tampered' WHERE id = '{done.Id}'"));
+            Assert.Equal("42501", await Fails($"DELETE FROM clinicos.patient_merge WHERE id = '{done.Id}'"));
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await Doctor(c).PostAsJsonAsync($"/api/clinicos/patient-merges/{done.Id}/undo", new { reason = "" }, Ct)).StatusCode);
+        var undone = await Ok<PatientMergeView>(await Doctor(c).PostAsJsonAsync($"/api/clinicos/patient-merges/{done.Id}/undo", new { reason = "Synthetic: they are twins" }, Ct));
+        Assert.NotNull(undone.UndoneAt);
+        Assert.Equal(HttpStatusCode.Conflict, (await Doctor(c).PostAsJsonAsync($"/api/clinicos/patient-merges/{done.Id}/undo", new { reason = "again" }, Ct)).StatusCode);
+        chart = await Ok<PatientChartDto>(await Doctor(c).GetAsync($"/api/clinicos/patients/{keep.Id}", Ct));
+        Assert.DoesNotContain(chart.Appointments, a => a.Id == dupAppt.Id);
+        Assert.Contains(chart.Encounters, e => e.Id == enc.Id);
+        Assert.Null((await Ok<PatientChartDto>(await Doctor(c).GetAsync($"/api/clinicos/patients/{dup.Id}", Ct))).Patient.MergedIntoId);
+        var history = await Ok<List<PatientMergeView>>(await Doctor(c).GetAsync($"/api/clinicos/patients/{dup.Id}/merges", Ct));
+        Assert.Equal("Synthetic: they are twins", Assert.Single(history).UndoReason);
+
+        var audit = await AuditAsync(c.Tenant);
+        Assert.Contains(audit, a => a.Action == "clinicos.patient.merged");
+        Assert.Contains(audit, a => a.Action == "clinicos.patient.merge-undone");
+        Assert.DoesNotContain(audit, a => a.Details.Contains("twins", StringComparison.Ordinal) || a.Details.Contains("Kavya", StringComparison.Ordinal));
+    }
+
     private sealed record AuditRow(string Action, string Details);
 
     private async Task<List<AuditRow>> AuditAsync(Guid tenantId)

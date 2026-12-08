@@ -26,6 +26,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         services.AddScoped<ClinicNames>();
         services.AddScoped<PatientService>();
         services.AddScoped<PatientImportService>();
+        services.AddScoped<PatientMergeService>();
         services.AddScoped<SchedulingService>();
         services.AddScoped<WorkingHoursService>();
         services.AddScoped<ClinicalService>();
@@ -94,6 +95,19 @@ public sealed class ClinicOsCoreModule : HealthOsModule
             })
             .RequirePermission(PatientService.ImportPermission)
             .DisableAntiforgery();
+
+        // Merging duplicates: preview, merge (the duplicate is linked, nothing is moved), undo; history is visible to readers.
+        g.MapGet("/patients/{id:guid}/merge-preview", async (Guid id, Guid mergedId, PatientMergeService s, CancellationToken ct) => ToResult(await s.PreviewAsync(id, mergedId, ct)))
+            .RequirePermission(PatientService.MergePermission);
+
+        g.MapPost("/patients/{id:guid}/merge", async (Guid id, MergePatientsRequest req, PatientMergeService s, CancellationToken ct) => ToResult(await s.MergeAsync(id, req, ct)))
+            .RequirePermission(PatientService.MergePermission);
+
+        g.MapPost("/patient-merges/{mergeId:guid}/undo", async (Guid mergeId, UndoMergeRequest req, PatientMergeService s, CancellationToken ct) => ToResult(await s.UndoAsync(mergeId, req, ct)))
+            .RequirePermission(PatientService.MergePermission);
+
+        g.MapGet("/patients/{id:guid}/merges", async (Guid id, PatientMergeService s, CancellationToken ct) => TypedResults.Ok(await s.HistoryAsync(id, ct)))
+            .RequirePermission(PatientService.ReadPermission);
 
         g.MapPost("/patients", async (RegisterPatientRequest req, PatientService patients, CancellationToken ct) =>
                 ToResult(await patients.RegisterAsync(req, ct), p => $"/api/clinicos/patients/{p.Id}"))

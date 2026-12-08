@@ -97,7 +97,10 @@ export interface ClinicCapabilities {
 export interface PatientSummary { id: string; mrn: string; givenName: string; familyName: string; dateOfBirth: string; sex: string }
 export interface DuplicateCandidate { id: string; mrn: string; givenName: string; familyName: string; dateOfBirth: string; reasons: string[] }
 export interface Consent { id: string; kind: string; status: "granted" | "withdrawn"; grantedAt: string; grantedByName: string | null; withdrawnAt: string | null; note: string | null }
-export interface Patient extends PatientSummary { phone: string | null; email: string | null; createdAt: string; consents: Consent[]; allergies: import("./pages/Prescriptions").Allergy[] }
+export interface Patient extends PatientSummary {
+  phone: string | null; email: string | null; createdAt: string; consents: Consent[]; allergies: import("./pages/Prescriptions").Allergy[];
+  mergedIntoId?: string | null; mergedIntoMrn?: string | null; mergedRecords?: import("./pages/Merge").MergedRecord[] | null;
+}
 export interface EncounterSummary { id: string; startedAt: string; practitionerName: string; status: string; noteStatus: string | null }
 export interface InvoiceSummary { id: string; number: string; patientId: string; patientName: string; mrn: string; currency: string; status: string; totalMinor: number; paidMinor: number; balanceMinor: number; createdAt: string }
 export interface Practitioner { id: string; userId: string; displayName: string; specialty: string; registrationNumber: string | null; active: boolean }

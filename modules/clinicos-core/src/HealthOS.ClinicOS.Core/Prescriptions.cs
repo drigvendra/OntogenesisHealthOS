@@ -49,6 +49,11 @@ public sealed class PrescriptionService(ClinicDbContext db, ClinicNames names, C
             return ClinicResult<IReadOnlyList<AllergyDto>>.NotFound("Patient");
         }
 
+        if (await PatientGroups.IsMergedAsync(db, patientId, ct).ConfigureAwait(false))
+        {
+            return ClinicResult<IReadOnlyList<AllergyDto>>.Fail(ClinicProblems.PatientMerged, PatientGroups.MergedMessage);
+        }
+
         var a = new Allergy
         {
             Id = Guid.CreateVersion7(clock.GetUtcNow()), TenantId = ctx.TenantId!.Value, PatientId = patientId, Substance = req.Substance.Trim(),
@@ -68,7 +73,8 @@ public sealed class PrescriptionService(ClinicDbContext db, ClinicNames names, C
             return ClinicResult<IReadOnlyList<AllergyDto>>.Invalid("Give the reason (up to 300 characters).");
         }
 
-        if (await db.Allergies.SingleOrDefaultAsync(a => a.Id == allergyId && a.PatientId == patientId, ct).ConfigureAwait(false) is not { } a)
+        var group = await PatientGroups.IdsAsync(db, patientId, ct).ConfigureAwait(false);
+        if (await db.Allergies.SingleOrDefaultAsync(a => a.Id == allergyId && group.Contains(a.PatientId), ct).ConfigureAwait(false) is not { } a)
         {
             return ClinicResult<IReadOnlyList<AllergyDto>>.NotFound("Allergy");
         }
@@ -87,7 +93,8 @@ public sealed class PrescriptionService(ClinicDbContext db, ClinicNames names, C
     internal static async Task<IReadOnlyList<AllergyDto>> AllergiesAsync(ClinicDbContext db, ClinicNames names, Guid patientId, CancellationToken ct)
     {
         var result = new List<AllergyDto>();
-        foreach (var a in await db.Allergies.AsNoTracking().Where(a => a.PatientId == patientId).OrderBy(a => a.Status).ThenByDescending(a => a.RecordedAt).ToListAsync(ct).ConfigureAwait(false))
+        var ids = await PatientGroups.IdsAsync(db, patientId, ct).ConfigureAwait(false);
+        foreach (var a in await db.Allergies.AsNoTracking().Where(a => ids.Contains(a.PatientId)).OrderBy(a => a.Status).ThenByDescending(a => a.RecordedAt).ToListAsync(ct).ConfigureAwait(false))
         {
             result.Add(new AllergyDto(a.Id, a.Substance, a.Reaction, a.Severity, a.Status, a.RecordedAt, await names.NameAsync(a.RecordedBy, ct).ConfigureAwait(false), a.ErrorReason));
         }
@@ -186,7 +193,8 @@ public sealed class PrescriptionService(ClinicDbContext db, ClinicNames names, C
             return ClinicResult<EncounterDto>.Fail(ClinicProblems.Forbidden, "Only the encounter's practitioner can sign its prescription.");
         }
 
-        var hasAllergies = await db.Allergies.AnyAsync(a => a.PatientId == e.PatientId && a.Status == "active", ct).ConfigureAwait(false);
+        var patientIds = await PatientGroups.IdsAsync(db, e.PatientId, ct).ConfigureAwait(false);
+        var hasAllergies = await db.Allergies.AnyAsync(a => patientIds.Contains(a.PatientId) && a.Status == "active", ct).ConfigureAwait(false);
         if (hasAllergies && !req.AllergiesReviewed)
         {
             return ClinicResult<EncounterDto>.Fail(ClinicProblems.AllergiesNotReviewed, "The patient has recorded allergies. Confirm you have reviewed them before signing.");

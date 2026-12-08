@@ -53,6 +53,11 @@ public sealed class BillingService(ClinicDbContext db, ClinicNames names, ISetti
             return ClinicResult<InvoiceDto>.NotFound("Patient");
         }
 
+        if (await PatientGroups.IsMergedAsync(db, req.PatientId, ct).ConfigureAwait(false))
+        {
+            return ClinicResult<InvoiceDto>.Fail(ClinicProblems.PatientMerged, PatientGroups.MergedMessage);
+        }
+
         if (req.EncounterId is { } eid && !await db.Encounters.AnyAsync(e => e.Id == eid && e.PatientId == req.PatientId, ct).ConfigureAwait(false))
         {
             return ClinicResult<InvoiceDto>.Invalid("The encounter does not belong to this patient.");
@@ -403,7 +408,7 @@ public sealed class BillingService(ClinicDbContext db, ClinicNames names, ISetti
     {
         var q = db.Invoices.AsNoTracking();
         if (!string.IsNullOrEmpty(status)) { q = q.Where(i => i.Status == status); }
-        if (patientId is { } pid) { q = q.Where(i => i.PatientId == pid); }
+        if (patientId is { } pid) { var ids = await PatientGroups.IdsAsync(db, pid, ct).ConfigureAwait(false); q = q.Where(i => ids.Contains(i.PatientId)); }
         return await (from i in q
                       join p in db.Patients on i.PatientId equals p.Id
                       orderby i.CreatedAt descending
