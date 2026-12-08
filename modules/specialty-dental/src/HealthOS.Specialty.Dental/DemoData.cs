@@ -23,7 +23,7 @@ public sealed class DentalDemoService(DentalDbContext db, DentalService dental, 
     private static readonly (int Tooth, string[] Surfaces, string Finding)[][] Charts =
     [
         [(46, ["occlusal", "distal"], "caries"), (36, ["occlusal"], "restoration"), (18, [], "missing")],
-        [(26, ["occlusal"], "caries"), (11, [], "sound")],
+        [(26, ["occlusal"], "caries"), (14, ["occlusal"], "restoration")],
         [(37, ["mesial"], "caries"), (48, [], "missing"), (16, ["occlusal"], "restoration")],
         [(21, [], "fracture")],
     ];
@@ -54,11 +54,21 @@ public sealed class DentalDemoService(DentalDbContext db, DentalService dental, 
         }
 
         var skipped = new List<string>();
+
+        // The clinic may have published its own finding form: use only findings it offers.
+        var (form, _) = await dental.FormAsync(ct).ConfigureAwait(false);
+        var offered = form.Fields.FirstOrDefault(f => f.Id == "finding")?.Options;
         var (findings, items, recalls) = (0, 0, 0);
         for (var i = 0; i < Math.Min(ids.Count, Charts.Length); i++)
         {
             foreach (var (tooth, surfaces, finding) in Charts[i])
             {
+                if (offered is { Count: > 0 } && !offered.Contains(finding))
+                {
+                    skipped.Add($"Finding '{finding}' is not offered by this clinic's finding form.");
+                    continue;
+                }
+
                 var values = new Dictionary<string, JsonElement>
                 {
                     ["tooth"] = JsonSerializer.SerializeToElement(tooth), ["finding"] = JsonSerializer.SerializeToElement(finding),
