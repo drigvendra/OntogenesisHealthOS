@@ -19,7 +19,23 @@ public abstract class ModuleDbContext(DbContextOptions options) : DbContext(opti
         modelBuilder.HasDefaultSchema(Schema);
         base.OnModelCreating(modelBuilder);
     }
+
+    /// <summary>
+    /// Every timestamp is stored in UTC. Npgsql refuses DateTimeOffsets with a non-zero offset for timestamptz, so values
+    /// such as 10:00+05:30 (from a clinic's time zone or an API caller) are converted here instead of failing.
+    /// </summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(configurationBuilder);
+        configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UtcDateTimeOffsetConverter>();
+        configurationBuilder.Properties<DateTimeOffset?>().HaveConversion<UtcDateTimeOffsetConverter>();
+        base.ConfigureConventions(configurationBuilder);
+    }
 }
+
+/// <summary>Normalises DateTimeOffset values to UTC on the way to the database.</summary>
+public sealed class UtcDateTimeOffsetConverter() : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTimeOffset, DateTimeOffset>(
+    v => v.ToUniversalTime(), v => v);
 
 /// <summary>
 /// On every opened connection: switch to the module's role and copy the request context into the

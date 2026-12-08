@@ -691,8 +691,9 @@ public sealed class ClinicOsApiTests(PostgresFixture db) : IAsyncLifetime
             return p;
         }
 
+        // Times are sent with the Indian offset (+05:30), as a client in India would; they are stored in UTC.
         async Task<AppointmentDto> Book(PatientDto p, double hours) => await Ok<AppointmentDto>(await Desk(c).PostAsJsonAsync("/api/clinicos/appointments",
-            new { patientId = p.Id, practitionerId = c.PractitionerA, startsAt = DateTimeOffset.UtcNow.AddHours(hours), minutes = 15 }, Ct), HttpStatusCode.Created);
+            new { patientId = p.Id, practitionerId = c.PractitionerA, startsAt = DateTimeOffset.UtcNow.AddHours(hours).ToOffset(TimeSpan.FromHours(5.5)), minutes = 15 }, Ct), HttpStatusCode.Created);
 
         var consenting = await Patient("Meera", "1980-03-11", true);
         var silent = await Patient("Kavya", "1981-04-12", false);
