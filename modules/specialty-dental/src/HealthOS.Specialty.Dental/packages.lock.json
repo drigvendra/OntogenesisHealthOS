@@ -38,6 +38,9 @@
       "healthos.clinicos.core.contracts": {
         "type": "Project"
       },
+      "healthos.core.documents.contracts": {
+        "type": "Project"
+      },
       "healthos.core.identity.contracts": {
         "type": "Project"
       },

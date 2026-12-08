@@ -62,6 +62,27 @@ public sealed class Recall
     public Guid? ClosedBy { get; set; }
 }
 
+public sealed class DentalImage
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid PatientId { get; set; }
+    public Guid? EncounterId { get; set; }
+    public Guid CoreDocumentId { get; set; }
+    public required string Kind { get; set; }
+    public short? Tooth { get; set; }
+    public DateOnly TakenOn { get; set; }
+    public string? Note { get; set; }
+    public required string FileName { get; set; }
+    public required string ContentType { get; set; }
+    public long SizeBytes { get; set; }
+    public DateTimeOffset UploadedAt { get; set; }
+    public Guid UploadedBy { get; set; }
+    public DateTimeOffset? EnteredInErrorAt { get; set; }
+    public Guid? EnteredInErrorBy { get; set; }
+    public string? ErrorReason { get; set; }
+}
+
 public sealed class DentalDbContext(DbContextOptions<DentalDbContext> options) : ModuleDbContext(options)
 {
     public const string SchemaName = "specialty_dental";
@@ -71,10 +92,32 @@ public sealed class DentalDbContext(DbContextOptions<DentalDbContext> options) :
     public DbSet<ToothFinding> Findings => Set<ToothFinding>();
     public DbSet<TreatmentItem> Items => Set<TreatmentItem>();
     public DbSet<Recall> Recalls => Set<Recall>();
+    public DbSet<DentalImage> Images => Set<DentalImage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<DentalImage>(e =>
+        {
+            e.ToTable("image");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.EncounterId).HasColumnName("encounter_id");
+            e.Property(x => x.CoreDocumentId).HasColumnName("core_document_id");
+            e.Property(x => x.Kind).HasColumnName("kind");
+            e.Property(x => x.Tooth).HasColumnName("tooth");
+            e.Property(x => x.TakenOn).HasColumnName("taken_on");
+            e.Property(x => x.Note).HasColumnName("note");
+            e.Property(x => x.FileName).HasColumnName("file_name");
+            e.Property(x => x.ContentType).HasColumnName("content_type");
+            e.Property(x => x.SizeBytes).HasColumnName("size_bytes");
+            e.Property(x => x.UploadedAt).HasColumnName("uploaded_at");
+            e.Property(x => x.UploadedBy).HasColumnName("uploaded_by");
+            e.Property(x => x.EnteredInErrorAt).HasColumnName("entered_in_error_at");
+            e.Property(x => x.EnteredInErrorBy).HasColumnName("entered_in_error_by");
+            e.Property(x => x.ErrorReason).HasColumnName("error_reason");
+        });
         modelBuilder.Entity<ToothFinding>(e =>
         {
             e.ToTable("tooth_finding");
@@ -155,7 +198,7 @@ public sealed record CloseRecallRequest(bool Cancelled);
 /// entered in error. Recording clinical data needs the patient's treatment consent.
 /// </summary>
 public sealed class DentalService(
-    DentalDbContext db, IClinicRecords clinic, IPatientMessaging messaging, IWorkflowEngine workflows, IDefinitionProvider definitions, ISettingsReader settings,
+    DentalDbContext db, IClinicRecords clinic, IPatientMessaging messaging, DentalImageService images, IWorkflowEngine workflows, IDefinitionProvider definitions, ISettingsReader settings,
     IMemberDirectory members, IRequestContext ctx, TimeProvider clock)
 {
     public const string ReadPermission = "specialty.dental.chart.read";
@@ -228,7 +271,8 @@ public sealed class DentalService(
         return DentalResult<DentalChartDto>.Ok(new DentalChartDto(patient.Id, patient.DisplayName, patient.Mrn, teeth, findingDtos, plan, recalls,
             new FindingFormInfo(version is null ? "built-in" : "published", version,
                 form.Fields.FirstOrDefault(f => f.Id == "finding")?.Options ?? [], form.Fields.FirstOrDefault(f => f.Id == "surface")?.Options ?? [],
-                form.Fields.Any(f => f.Id == "recallMonths"))));
+                form.Fields.Any(f => f.Id == "recallMonths")),
+            await images.ListAsync(patientId, ct).ConfigureAwait(false)));
     }
 
     public async Task<DentalResult<DentalChartDto>> RecordFindingAsync(Guid patientId, RecordFindingRequest req, ClaimsPrincipal user, CancellationToken ct)

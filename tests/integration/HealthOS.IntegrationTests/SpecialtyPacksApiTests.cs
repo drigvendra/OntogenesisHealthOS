@@ -230,6 +230,57 @@ public sealed class SpecialtyPacksApiTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Dental_images_are_stored_immutably_checked_by_content_and_audited()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var c = await ClinicAsync("dental-clinic");
+        var h = As(c);
+        var p = await PatientAsync(c);
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+        var dicom = new byte[200];
+        "DICM"u8.CopyTo(dicom.AsSpan(128));
+
+        Task<HttpResponseMessage> Upload(byte[] bytes, string fileName, string kind, string? tooth = null)
+        {
+            var form = new MultipartFormDataContent();
+            var file = new ByteArrayContent(bytes);
+            file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+            form.Add(file, "file", fileName);
+            form.Add(new StringContent(kind), "kind");
+            if (tooth is not null) { form.Add(new StringContent(tooth), "tooth"); }
+            form.Add(new StringContent("Synthetic image"), "note");
+            return h.PostAsync($"/api/specialty/dental/patients/{p}/images", form, Ct);
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await Upload("not an image"u8.ToArray(), "xray.png", "xray-iopa", "46")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Upload(png, "xray.png", "xray-unknown", "46")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Upload(png, "xray.png", "xray-iopa", "19")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Upload(png, "notes.txt", "other")).StatusCode);
+
+        var xray = await Ok<DentalImageDto>(await Upload(png, "iopa-46.png", "xray-iopa", "46"));
+        Assert.Equal(("xray-iopa", 46, "image/png", true), (xray.Kind, xray.Tooth, xray.ContentType, xray.Viewable));
+        var scan = await Ok<DentalImageDto>(await Upload(dicom, "cbct.dcm", "xray-cbct"));
+        Assert.Equal(("application/dicom", false), (scan.ContentType, scan.Viewable));
+
+        Assert.Equal(png, await h.GetByteArrayAsync($"/api/specialty/dental/patients/{p}/images/{xray.Id}/content", Ct));
+        var chart = await Ok<DentalChartDto>(await h.GetAsync($"/api/specialty/dental/patients/{p}/chart", Ct));
+        Assert.Equal(2, chart.Images!.Count);
+
+        var marked = await Ok<List<DentalImageDto>>(await h.PostAsJsonAsync($"/api/specialty/dental/patients/{p}/images/{scan.Id}/entered-in-error", new { reason = "Synthetic: wrong patient" }, Ct));
+        Assert.True(marked.Single(i => i.Id == scan.Id).EnteredInError);
+        Assert.Equal(HttpStatusCode.Conflict, (await h.PostAsJsonAsync($"/api/specialty/dental/patients/{p}/images/{scan.Id}/entered-in-error", new { reason = "again" }, Ct)).StatusCode);
+
+        // Another clinic cannot open the image.
+        var other = await ClinicAsync("dental-clinic");
+        Assert.Equal(HttpStatusCode.NotFound, (await As(other).GetAsync($"/api/specialty/dental/patients/{p}/images/{xray.Id}/content", Ct)).StatusCode);
+
+        await using var conn = new NpgsqlConnection(db.AdminDatabaseConnectionString);
+        await conn.OpenAsync(Ct);
+        Assert.True((long)(await PostgresFixture.Scalar(conn, $"SELECT count(*) FROM core_audit.audit_event WHERE tenant_id = '{c.Tenant}' AND action = 'specialty.dental.image.viewed'"))! >= 1);
+        Assert.Equal("phi", await PostgresFixture.Scalar(conn, $"SELECT d.classification FROM core_documents.document d JOIN specialty_dental.image i ON i.core_document_id = d.id WHERE i.id = '{xray.Id}'"));
+    }
+
+    [Fact]
     public async Task Eye_exams_are_laterality_aware_and_procedure_follow_ups_are_scheduled()
     {
         PostgresFixture.SkipIfUnavailable();

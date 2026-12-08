@@ -29,6 +29,10 @@ public sealed record RecallDto(Guid Id, Guid PatientId, string? PatientName, str
 /// <summary>The finding form in force (the organization's published "dental-finding" form, or the built-in default).</summary>
 public sealed record FindingFormInfo(string Source, int? Version, IReadOnlyList<string> Conditions, IReadOnlyList<string> Surfaces, bool HasRecall);
 
+public sealed record DentalImageDto(
+    Guid Id, string Kind, int? Tooth, DateOnly TakenOn, string? Note, string FileName, string ContentType, long SizeBytes, bool Viewable,
+    DateTimeOffset UploadedAt, string? UploadedByName, bool EnteredInError, string? ErrorReason);
+
 public sealed record DentalChartDto(
     Guid PatientId, string PatientName, string Mrn, IReadOnlyList<ToothState> Teeth, IReadOnlyList<FindingDto> Findings,
-    IReadOnlyList<TreatmentItemDto> Plan, IReadOnlyList<RecallDto> Recalls, FindingFormInfo Form);
+    IReadOnlyList<TreatmentItemDto> Plan, IReadOnlyList<RecallDto> Recalls, FindingFormInfo Form, IReadOnlyList<DentalImageDto>? Images = null);

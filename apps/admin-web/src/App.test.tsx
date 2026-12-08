@@ -755,3 +755,36 @@ describe("Patient reminders", () => {
     await expectNoAxeViolations(container);
   });
 });
+
+describe("Dental images", () => {
+  it("opens an X-ray in a viewer with zoom and contrast, and keeps DICOM as a download", async () => {
+    window.history.pushState({}, "", "/clinic/dental/patients/p-1");
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:synthetic", revokeObjectURL: () => undefined }));
+    const image = (id: string, kind: string, viewable: boolean) => ({ id, kind, tooth: 46, takenOn: "2026-01-01", note: null, fileName: `${id}.png`,
+      contentType: viewable ? "image/png" : "application/dicom", sizeBytes: 100, viewable, uploadedAt: "2026-01-01T00:00:00Z", uploadedByName: "Dr Synthetic", enteredInError: false, errorReason: null });
+    mockApi({
+      "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+      "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+      "/api/core/navigation": () => ({ status: 200, body: [] }),
+      "/api/clinicos/price-list": () => ({ status: 200, body: [] }),
+      "/api/specialty/dental/patients/p-1/images/x-1/content": () => ({ status: 200, body: "png" }),
+      "/api/specialty/dental/patients/p-1/chart": () => ({ status: 200, body: {
+        patientId: "p-1", patientName: "Ravi Synthetic", mrn: "P-000001", teeth: [], findings: [], plan: [], recalls: [],
+        form: { source: "published", version: 1, conditions: ["caries"], surfaces: [], hasRecall: false },
+        images: [image("x-1", "xray-iopa", true), image("d-1", "xray-cbct", false)],
+      } }),
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByText("DICOM")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /X-ray: IOPA, tooth 46/ }));
+    const dialog = await screen.findByRole("dialog", { name: "X-ray: IOPA viewer" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Zoom in" }));
+    expect(within(dialog).getByText("125%")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Contrast")).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: /CBCT, tooth 46/ }));
+    expect(await screen.findByText("This is a DICOM file. Download it and open it in your imaging software.")).toBeInTheDocument();
+  });
+});

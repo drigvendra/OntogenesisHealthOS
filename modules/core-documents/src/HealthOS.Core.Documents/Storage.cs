@@ -91,6 +91,8 @@ public static class FileTypePolicy
         [".jpeg"] = ("image/jpeg", (b, n) => StartsWith(b, n, Jpeg)),
         [".docx"] = ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", (b, n) => StartsWith(b, n, Zip)),
         [".xlsx"] = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", (b, n) => StartsWith(b, n, Zip)),
+        // DICOM files carry "DICM" after a 128-byte preamble (stored and downloadable; not rendered in the browser).
+        [".dcm"] = ("application/dicom", (b, n) => n >= 132 && b.AsSpan(128, 4).SequenceEqual("DICM"u8)),
         [".txt"] = ("text/plain", IsText),
         [".md"] = ("text/markdown", IsText),
         [".csv"] = ("text/csv", IsText),

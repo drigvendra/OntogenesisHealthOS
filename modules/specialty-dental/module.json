@@ -10,10 +10,11 @@
     { "id": "core.audit", "version": "^0.1.0" },
     { "id": "core.configuration", "version": "^0.1.0" },
     { "id": "core.identity", "version": "^0.2.0" },
-    { "id": "core.workflows", "version": "^0.3.0" }
+    { "id": "core.workflows", "version": "^0.3.0" },
+    { "id": "core.documents", "version": "^0.1.0" }
   ],
   "license": { "productCode": "DENTAL", "feature": "pack" },
-  "capabilities": ["odontogram", "dental-treatment-plans", "dental-recalls"],
+  "capabilities": ["odontogram", "dental-treatment-plans", "dental-recalls", "dental-images"],
   "permissions": [
     { "code": "specialty.dental.chart.read", "description": "View dental charts, treatment plans and recalls" },
     { "code": "specialty.dental.chart.write", "description": "Record tooth-level findings, plan treatments and manage recalls" }

@@ -362,6 +362,7 @@
         "type": "Project",
         "dependencies": {
           "HealthOS.ClinicOS.Core.Contracts": "[1.0.0, )",
+          "HealthOS.Core.Documents.Contracts": "[1.0.0, )",
           "HealthOS.Core.Identity.Contracts": "[1.0.0, )",
           "HealthOS.Core.Workflows.Contracts": "[1.0.0, )",
           "HealthOS.Modules.Sdk": "[1.0.0, )",

@@ -22,6 +22,7 @@ public sealed class DentalPackModule : HealthOsModule
     {
         services.AddModuleDatabase<DentalDbContext>(Manifest.Id, DentalDbContext.SchemaName);
         services.AddScoped<DentalService>();
+        services.AddScoped<DentalImageService>();
     }
 
     public override void MapEndpoints(IEndpointRouteBuilder endpoints)
@@ -51,6 +52,26 @@ public sealed class DentalPackModule : HealthOsModule
         g.MapPost("/patients/{patientId:guid}/plan/{itemId:guid}/actions/{transitionId}", async (Guid patientId, Guid itemId, string transitionId, StageRequest? req, ClaimsPrincipal user, DentalService s, CancellationToken ct) =>
                 ToResult(await s.StageAsync(patientId, itemId, transitionId, req ?? new StageRequest(null, null), user, ct)))
             .RequirePermission(DentalService.ReadPermission);
+
+        // Images: multipart upload; the file is stored in core.documents (PHI) and its type confirmed from its content.
+        g.MapPost("/patients/{patientId:guid}/images", async (Guid patientId, HttpRequest request, DentalImageService s, CancellationToken ct) =>
+            {
+                var form = await request.ReadFormAsync(ct);
+                int? tooth = int.TryParse(form["tooth"], out var t) ? t : null;
+                DateOnly? takenOn = DateOnly.TryParse(form["takenOn"], System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : null;
+                Guid? encounterId = Guid.TryParse(form["encounterId"], out var e) ? e : null;
+                return ToResult(await s.UploadAsync(patientId, form.Files["file"], form["kind"].ToString(), tooth, takenOn, form["note"].ToString(), encounterId, ct));
+            })
+            .RequirePermission(DentalService.WritePermission)
+            .DisableAntiforgery();
+
+        g.MapGet("/patients/{patientId:guid}/images/{imageId:guid}/content", async (Guid patientId, Guid imageId, DentalImageService s, CancellationToken ct) =>
+                await s.OpenAsync(patientId, imageId, ct) is { } file ? Results.Stream(file.Content, file.ContentType, file.FileName) : Results.NotFound())
+            .RequirePermission(DentalService.ReadPermission);
+
+        g.MapPost("/patients/{patientId:guid}/images/{imageId:guid}/entered-in-error", async (Guid patientId, Guid imageId, EnteredInErrorRequest req, DentalImageService s, CancellationToken ct) =>
+                ToResult(await s.MarkInErrorAsync(patientId, imageId, req, ct)))
+            .RequirePermission(DentalService.WritePermission);
 
         g.MapPost("/patients/{patientId:guid}/recalls", async (Guid patientId, RecallRequest req, ClaimsPrincipal user, DentalService s, CancellationToken ct) =>
                 ToResult(await s.AddRecallAsync(patientId, req, user, ct)))

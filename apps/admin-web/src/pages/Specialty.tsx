@@ -1,8 +1,8 @@
 import { Alert, Badge, Button, Card, DataTable, EmptyState, PageHeader, SelectField, TextField } from "@healthos/ui-kit";
-import { ArrowLeft, Bell, ClipboardPlus, Eye, Glasses, History, ListTodo, Plus, ScanEye, Toothbrush } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { ArrowLeft, Bell, ClipboardPlus, Contrast, Download, Eye, FileImage, Glasses, History, ListTodo, Plus, ScanEye, Sun, Toothbrush, ZoomIn, ZoomOut } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
-import { post } from "../api";
+import { api, download, post } from "../api";
 import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
 import { NewEstimateButton, type PriceItem } from "./Estimates";
 
@@ -13,9 +13,13 @@ interface Finding { id: string; tooth: number; surfaces: string; condition: stri
 interface StageAction { id: string; label: string; requiresESignature: boolean }
 interface PlanItem { id: string; tooth: number | null; surfaces: string; procedure: string; note: string | null; stage: string; stageLabel: string; finished: boolean; available: StageAction[]; createdAt: string }
 interface RecallItem { id: string; patientId: string; patientName: string | null; mrn: string | null; dueOn: string; reason: string; status: string; overdue: boolean }
+interface DentalImage {
+  id: string; kind: string; tooth: number | null; takenOn: string; note: string | null; fileName: string; contentType: string; sizeBytes: number; viewable: boolean;
+  uploadedAt: string; uploadedByName: string | null; enteredInError: boolean; errorReason: string | null;
+}
 interface DentalChart {
   patientId: string; patientName: string; mrn: string; teeth: ToothState[]; findings: Finding[]; plan: PlanItem[]; recalls: RecallItem[];
-  form: { source: string; version: number | null; conditions: string[]; surfaces: string[]; hasRecall: boolean };
+  form: { source: string; version: number | null; conditions: string[]; surfaces: string[]; hasRecall: boolean }; images: DentalImage[] | null;
 }
 interface EyeMeasurement { eye: string; visualAcuity: string | null; iopMmHg: number | null; iopAboveReference: boolean; sphere: number | null; cylinder: number | null; axis: number | null; add: number | null; details: Record<string, unknown> }
 interface EyeExam { id: string; examinedAt: string; examinedByName: string | null; correctsExamId: string | null; correctionReason: string | null; superseded: boolean; right: EyeMeasurement | null; left: EyeMeasurement | null }
@@ -165,6 +169,7 @@ export function DentalChartPage() {
             </div>
             <div className="space-y-6">
               <FindingForm chart={c} tooth={selected} invalidate={[path]} />
+              <DentalImages chart={c} tooth={selected} invalidate={[path]} />
               <RecallsCard chart={c} invalidate={[path]} />
             </div>
           </div>
@@ -450,3 +455,136 @@ export function SpecialtyLinks({ patientId, dental, vision }: { patientId: strin
     </Card>
   );
 }
+
+// ---------- dental images ----------
+
+const IMAGE_KINDS: [string, string][] = [
+  ["xray-iopa", "X-ray: IOPA"], ["xray-bitewing", "X-ray: bitewing"], ["xray-opg", "X-ray: OPG"], ["xray-cbct", "CBCT"],
+  ["photo-intraoral", "Photo: intra-oral"], ["photo-extraoral", "Photo: extra-oral"], ["other", "Other"],
+];
+const kindName = (k: string) => IMAGE_KINDS.find(([v]) => v === k)?.[1] ?? k;
+
+/** Fetches an image through the API (cookies + anti-forgery header) and shows it from a local object URL. */
+function useImageUrl(url: string | null) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    if (!url) return undefined;
+    let made: string | null = null;
+    void fetch(url, { headers: { "X-CSRF": "1" }, credentials: "same-origin" })
+      .then(async (r) => { if (r.ok) { made = URL.createObjectURL(await r.blob()); setSrc(made); } })
+      .catch(() => undefined);
+    return () => { if (made) URL.revokeObjectURL(made); };
+  }, [url]);
+  return src;
+}
+
+function Thumb({ url, alt }: { url: string; alt: string }) {
+  const src = useImageUrl(url);
+  return src ? <img src={src} alt={alt} className="h-24 w-full rounded object-cover" /> : <div className="h-24 w-full animate-pulse rounded bg-surface-sunken" aria-hidden="true" />;
+}
+
+function DentalImages({ chart, tooth, invalidate }: { chart: DentalChart; tooth: number | null; invalidate: string[] }) {
+  const [onlyTooth, setOnlyTooth] = useState(false);
+  const [kind, setKind] = useState("xray-iopa");
+  const [takenOn, setTakenOn] = useState("");
+  const [open, setOpen] = useState<DentalImage | null>(null);
+  const s = useSubmit(invalidate, "Image added");
+  const base = `${DENTAL}/patients/${chart.patientId}/images`;
+  const images = (chart.images ?? []).filter((i) => !onlyTooth || tooth === null || i.tooth === tooth);
+  return (
+    <Card title="Images" icon={<FileImage />} description="X-rays and photos. JPEG and PNG are shown here; DICOM files are kept for your imaging software.">
+      <form className="space-y-2" onSubmit={(e) => e.preventDefault()}>
+        <div className="grid grid-cols-2 gap-2">
+          <SelectField label="Kind" value={kind} onChange={(e) => setKind(e.target.value)}>{IMAGE_KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</SelectField>
+          <TextField label="Taken on" type="date" value={takenOn} onChange={(e) => setTakenOn(e.target.value)} hint="Empty = today" />
+        </div>
+        <label className="block text-sm font-medium">
+          {tooth ? `Upload for tooth ${tooth}` : "Upload (select a tooth first to link it)"}
+          <input type="file" accept=".jpg,.jpeg,.png,.dcm,image/png,image/jpeg,application/dicom" className="mt-1.5 block w-full text-sm" disabled={s.busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              const form = new FormData();
+              form.append("file", file);
+              form.append("kind", kind);
+              if (tooth) form.append("tooth", String(tooth));
+              if (takenOn) form.append("takenOn", takenOn);
+              e.target.value = "";
+              void s.run(null, () => api(base, { method: "POST", body: form }));
+            }} />
+        </label>
+        <SubmitError error={s.error} />
+      </form>
+      {tooth ? <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={onlyTooth} onChange={(e) => setOnlyTooth(e.target.checked)} /> Only tooth {tooth}</label> : null}
+      {images.length === 0 ? <p className="mt-3 text-sm text-text-muted">No images yet.</p> : (
+        <ul className="mt-3 grid grid-cols-2 gap-2" aria-label="Images">
+          {images.map((i) => (
+            <li key={i.id}>
+              <button type="button" onClick={() => setOpen(i)} className={`w-full rounded-lg border border-border p-1 text-left text-xs hover:border-brand-600 ${i.enteredInError ? "opacity-50" : ""}`}
+                aria-label={`${kindName(i.kind)}${i.tooth ? `, tooth ${i.tooth}` : ""}, ${dateOnly(i.takenOn)}`}>
+                {i.viewable ? <Thumb url={`${base}/${i.id}/content`} alt="" /> : <div className="flex h-24 items-center justify-center rounded bg-surface-sunken font-mono text-text-muted">DICOM</div>}
+                <span className="mt-1 block font-medium">{kindName(i.kind)}{i.tooth ? ` · ${i.tooth}` : ""}</span>
+                <span className="block text-text-muted">{dateOnly(i.takenOn)}{i.enteredInError ? " · entered in error" : ""}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open ? <ImageViewer image={open} url={`${base}/${open.id}/content`} errorPath={`${base}/${open.id}/entered-in-error`} invalidate={invalidate} onClose={() => setOpen(null)} /> : null}
+    </Card>
+  );
+}
+
+/** Viewer with zoom, brightness, contrast and invert (useful for reading radiographs). Adjustments never change the stored file. */
+function ImageViewer({ image, url, errorPath, invalidate, onClose }: { image: DentalImage; url: string; errorPath: string; invalidate: string[]; onClose: () => void }) {
+  const src = useImageUrl(image.viewable ? url : null);
+  const [zoom, setZoom] = useState(1);
+  const [brightness, setBrightness] = useState(100);
+  const [contrast, setContrast] = useState(100);
+  const [invert, setInvert] = useState(false);
+  const err = useSubmit(invalidate, "Marked as entered in error");
+  const [reason, setReason] = useState("");
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div role="dialog" aria-modal="true" aria-label={`${kindName(image.kind)} viewer`} className="fixed inset-0 z-50 flex flex-col bg-black/90 p-4 text-white">
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="mr-auto font-medium">{kindName(image.kind)}{image.tooth ? ` · tooth ${image.tooth}` : ""} · {dateOnly(image.takenOn)}{image.note ? ` · ${image.note}` : ""}</p>
+        {image.viewable ? (
+          <>
+            <button type="button" className="rounded p-1 hover:bg-white/10" aria-label="Zoom out" onClick={() => setZoom(Math.max(0.5, zoom - 0.25))}><ZoomOut className="size-5" /></button>
+            <span className="w-12 text-center text-sm tabular-nums">{Math.round(zoom * 100)}%</span>
+            <button type="button" className="rounded p-1 hover:bg-white/10" aria-label="Zoom in" onClick={() => setZoom(Math.min(4, zoom + 0.25))}><ZoomIn className="size-5" /></button>
+            <label className="flex items-center gap-1 text-sm"><Sun className="size-4" aria-hidden="true" /><span className="sr-only">Brightness</span>
+              <input type="range" min={40} max={200} value={brightness} onChange={(e) => setBrightness(Number(e.target.value))} /></label>
+            <label className="flex items-center gap-1 text-sm"><Contrast className="size-4" aria-hidden="true" /><span className="sr-only">Contrast</span>
+              <input type="range" min={40} max={250} value={contrast} onChange={(e) => setContrast(Number(e.target.value))} /></label>
+            <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={invert} onChange={(e) => setInvert(e.target.checked)} /> Invert</label>
+          </>
+        ) : null}
+        <button type="button" className="inline-flex items-center gap-1 rounded px-2 py-1 text-sm hover:bg-white/10" onClick={() => void download(url, image.fileName)}><Download className="size-4" /> Download</button>
+        <button type="button" className="rounded px-2 py-1 text-sm hover:bg-white/10" onClick={onClose}>Close</button>
+      </div>
+      <div className="mt-3 flex-1 overflow-auto">
+        {image.viewable ? (
+          src ? <img src={src} alt={`${kindName(image.kind)}${image.tooth ? ` of tooth ${image.tooth}` : ""}`} className="mx-auto origin-top"
+            style={{ transform: `scale(${zoom})`, filter: `brightness(${brightness}%) contrast(${contrast}%)${invert ? " invert(1)" : ""}` }} />
+            : <p className="text-center">Loading…</p>
+        ) : <p className="mx-auto max-w-md text-center">This is a DICOM file. Download it and open it in your imaging software.</p>}
+      </div>
+      {!image.enteredInError ? (
+        <form className="mt-3 flex flex-wrap items-end gap-2 text-sm" onSubmit={(e) => void err.run(e, () => post(errorPath, { reason })).then((ok) => ok && onClose())}>
+          <label className="flex flex-col">Mark as entered in error — reason
+            <input className="mt-1 rounded bg-white/10 px-2 py-1 text-white" value={reason} onChange={(e) => setReason(e.target.value)} required maxLength={300} />
+          </label>
+          <button type="submit" className="rounded bg-white/15 px-3 py-1 hover:bg-white/25" disabled={err.busy || !reason.trim()}>Confirm</button>
+          {err.error ? <span className="text-red-300">{err.error.message}</span> : null}
+        </form>
+      ) : <p className="mt-3 text-sm text-white/70">Entered in error: {image.errorReason}</p>}
+    </div>
+  );
+}
+
