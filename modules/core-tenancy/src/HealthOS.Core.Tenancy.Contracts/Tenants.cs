@@ -20,6 +20,9 @@ public interface ITenantDirectory
 
     /// <summary>Ids of active tenants, for background jobs that then work inside each tenant's own context.</summary>
     Task<IReadOnlyList<Guid>> GetActiveIdsAsync(CancellationToken cancellationToken);
+
+    /// <summary>A tenant by its short code (e.g. for a public page addressed by code), or null.</summary>
+    Task<TenantSummary?> FindByCodeAsync(string code, CancellationToken cancellationToken) => Task.FromResult<TenantSummary?>(null);
 }
 
 /// <summary>The organization's identity on printed documents. Defaults (from the tenant name, India) apply until saved.</summary>

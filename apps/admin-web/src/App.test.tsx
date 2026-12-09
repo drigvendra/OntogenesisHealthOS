@@ -1246,6 +1246,38 @@ describe("Reports", () => {
   });
 });
 
+describe("Online booking", () => {
+  it("lets a visitor request a free time on the clinic's public page without signing in", async () => {
+    window.history.pushState({}, "", "/book/sunrise");
+    let sent: Record<string, unknown> | null = null;
+    mockApi({
+      "/api/public/clinics/sunrise/booking": () => ({ status: 200, body: {
+        clinicName: "Sunrise Dental", address: "1 Example Road, Pune", phone: "+91 20 0000 0000", hasLogo: false, timeZone: "Asia/Kolkata", slotMinutes: 15,
+        practitioners: [{ id: "pr-1", name: "Dr Synthetic", specialty: "Dentist" }],
+        days: [{ day: "2030-01-07", practitionerId: "pr-1", slots: ["2030-01-07T04:30:00Z", "2030-01-07T04:45:00Z"] }],
+      } }),
+      "/api/public/clinics/sunrise/booking/requests": (init) => {
+        sent = JSON.parse(String(init?.body));
+        return { status: 200, body: { reference: "B-ABC234", startsAt: "2030-01-07T04:45:00Z", practitionerName: "Dr Synthetic" } };
+      },
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByRole("heading", { name: "Sunrise Dental" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Choose a time/ })).toBeDisabled();
+    fireEvent.click(screen.getAllByRole("button", { pressed: false }).find((b) => /10:15/.test(b.textContent ?? ""))!);
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Ravi Synthetic" } });
+    fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "98765 43210" } });
+    fireEvent.click(screen.getByRole("checkbox"));
+    await expectNoAxeViolations(container);
+    fireEvent.click(screen.getByRole("button", { name: /Request/ }));
+
+    expect(await screen.findByRole("heading", { name: "Request sent" })).toBeInTheDocument();
+    expect(screen.getByText("B-ABC234")).toBeInTheDocument();
+    expect(sent).toEqual({ practitionerId: "pr-1", startsAt: "2030-01-07T04:45:00Z", name: "Ravi Synthetic", phone: "98765 43210", reason: null, consent: true, website: "" });
+  });
+});
+
 describe("Setup checklist", () => {
   const checklist = {
     required: 3, completed: 1, groups: [

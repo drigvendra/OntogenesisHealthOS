@@ -105,9 +105,11 @@ export function ClinicHomePage() {
   const waitingList = (today.data ?? []).filter((a) => a.status === "checked-in");
   const remaining = (today.data ?? []).filter((a) => a.status === "booked").length;
   const dateLine = new Date().toLocaleDateString(currentLocale(), { weekday: "long", day: "numeric", month: "long" });
+  const bookings = useApi<{ id: string }[]>(caps?.manageAppointments ? `${API}/booking-requests?status=pending` : null).data;
   const attention = s ? [
     { n: s.unsignedNotesOlderThan24Hours, label: t("notes unsigned for over 24 hours"), to: "/clinic/appointments", tone: "danger" as const },
     { n: s.overdueFollowUps, label: t("follow-ups overdue"), to: "/clinic/follow-ups", tone: "warning" as const },
+    { n: bookings?.length ?? 0, label: t("online booking requests waiting"), to: "/clinic/booking", tone: "info" as const },
   ].filter((x) => x.n > 0) : [];
 
   return (

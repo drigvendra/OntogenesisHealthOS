@@ -131,6 +131,7 @@ app.Use(async (ctx, next) =>
 app.UseMiddleware<CsrfHeaderMiddleware>();
 app.UseAuthentication();
 app.UseMiddleware<RequestContextMiddleware>();
+app.UseMiddleware<PublicTenantRouteMiddleware>();
 app.UseMiddleware<ModuleGateMiddleware>();
 app.UseAuthorization();
 

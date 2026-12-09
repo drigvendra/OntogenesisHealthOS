@@ -13,6 +13,8 @@ using HealthOS.Platform.Documents;
 
 namespace HealthOS.ClinicOS.Core;
 
+public sealed record QrRequest(string? Text);
+
 /// <summary>
 /// ClinicOS (outpatient): registration with duplicate detection and consent → appointments → encounter → clinician-signed
 /// note (amendments, never edits) → follow-up → invoice, payment and receipt; clinic reports. Runs on Core alone (no
@@ -37,6 +39,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         services.AddScoped<ClinicAnalyticsService>();
         services.AddScoped<PatientPhotoService>();
         services.AddScoped<ShareService>();
+        services.AddScoped<BookingService>();
         services.AddScoped<IClinicRecords, ClinicRecords>();
         services.AddScoped<ClinicDocuments>();
         services.AddScoped<PrescriptionService>();
@@ -139,6 +142,27 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         g.MapPut("/patients/{id:guid}", async (Guid id, UpdatePatientRequest req, PatientService patients, CancellationToken ct) =>
                 ToResult(await patients.UpdateAsync(id, req, ct)))
             .RequirePermission(PatientService.RegisterPermission);
+
+        // Online booking: the public page (no sign-in) and the front desk's review of requests.
+        var publicBooking = endpoints.MapGroup("/api/public/clinics/{clinic}/booking").WithTags("clinicos.public");
+        publicBooking.MapGet("/", async (BookingService b, CancellationToken ct) => ToResult(await b.PageAsync(ct)))
+            .ResolvesTenantFromRoute("clinic")
+            .AllowPublic("A clinic's own online booking page, only when the clinic switched it on: its name and contact details, practitioners and free times; no patient data.");
+        publicBooking.MapPost("/requests", async (PublicBookingSubmission req, BookingService b, CancellationToken ct) => ToResult(await b.RequestAsync(req, ct)))
+            .ResolvesTenantFromRoute("clinic")
+            .AllowPublic("Visitors ask the clinic for a free slot (when online booking is on); limited per mobile number and per hour, honeypot-protected, nothing is booked until staff confirm.");
+        g.MapGet("/booking-requests", async (string? status, BookingService b, CancellationToken ct) => TypedResults.Ok(await b.ListAsync(status, ct)))
+            .RequirePermission(SchedulingService.AppointmentsPermission);
+        g.MapPost("/booking-requests/{id:guid}/confirm", async (Guid id, ConfirmBookingRequest req, BookingService b, CancellationToken ct) => ToResult(await b.ConfirmAsync(id, req, ct)))
+            .RequirePermission(SchedulingService.AppointmentsPermission);
+        g.MapPost("/booking-requests/{id:guid}/decline", async (Guid id, DeclineBookingRequest req, BookingService b, CancellationToken ct) => ToResult(await b.DeclineAsync(id, req, ct)))
+            .RequirePermission(SchedulingService.AppointmentsPermission);
+        g.MapGet("/booking/settings", async (BookingService b, CancellationToken ct) => TypedResults.Ok(new { enabled = await b.EnabledAsync(ct) }))
+            .RequirePermission(SchedulingService.AppointmentsPermission);
+        g.MapPost("/qr", (QrRequest req) => req.Text is { Length: > 0 and <= 500 } text && text.StartsWith("http", StringComparison.Ordinal)
+                ? Results.Ok(new { pngBase64 = Convert.ToBase64String(HealthOS.Platform.Documents.PaymentQr.Png(text)) })
+                : Results.Problem(title: "Give a web address of up to 500 characters.", statusCode: StatusCodes.Status400BadRequest))
+            .RequirePermission(SchedulingService.AppointmentsPermission);
 
         g.MapPost("/patients/{id:guid}/share/whatsapp", async (Guid id, ShareRequest req, ClaimsPrincipal user, ShareService share, CancellationToken ct) =>
                 ToResult(await share.WhatsAppAsync(id, req, user, ct)))

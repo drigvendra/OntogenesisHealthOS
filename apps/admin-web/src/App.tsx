@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
 import {
-  ALargeSmall, AlertTriangle, CalendarPlus, UserPlus, BarChart3, Blocks, Bot, Building2, FileCog, FileText, Gauge, GraduationCap, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users,
+  ALargeSmall, AlertTriangle, Globe, CalendarPlus, UserPlus, BarChart3, Blocks, Bot, Building2, FileCog, FileText, Gauge, GraduationCap, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users,
   Building, History, ClipboardCheck, FileCheck, HeartPulse, CalendarDays, CalendarRange, Stethoscope, ListTodo, Wallet, Toothbrush, Eye, Stamp, ClipboardList, Tags, BellRing,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -33,6 +33,8 @@ import {
 import { BillingPage, InvoicePage } from "./pages/Billing";
 import { MessagesPage } from "./pages/Messages";
 import { ReportsPage } from "./pages/Reports";
+import { PublicBookingPage } from "./pages/PublicBooking";
+import { BookingRequestsPage } from "./pages/Bookings";
 import { PatientImportPage } from "./pages/Import";
 import { CalendarPage } from "./pages/Calendar";
 import { BrandingPage } from "./pages/Branding";
@@ -41,6 +43,13 @@ import { DentalChartPage, DentalHomePage } from "./pages/Specialty";
 import { VisionHomePage, VisionRecordPage } from "./pages/Vision";
 
 export function App() {
+  // The clinic's public online booking page needs no sign-in.
+  const booking = /^\/book\/([a-z0-9-]{2,32})\/?$/.exec(window.location.pathname);
+  if (booking) return <PublicBookingPage code={booking[1]!} />;
+  return <SignedInApp />;
+}
+
+function SignedInApp() {
   const session = useQuery({ queryKey: ["session"], queryFn: fetchSession, retry: false });
 
   if (session.isPending) {
@@ -108,6 +117,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
             { label: t("Clinic overview"), href: "/clinic", icon: <HeartPulse />, perm: "clinicos.patients.read", tone: "teal" },
             { label: t("Patients"), href: "/clinic/patients", icon: <Users />, perm: "clinicos.patients.read", tone: "blue" },
             { label: t("Calendar"), href: "/clinic/calendar", icon: <CalendarRange />, perm: "clinicos.patients.read", tone: "violet" },
+            { label: t("Online bookings"), href: "/clinic/booking", icon: <Globe />, perm: "clinicos.appointments.manage", tone: "violet" },
             { label: t("Appointments"), href: "/clinic/appointments", icon: <CalendarDays />, perm: "clinicos.patients.read", tone: "violet" },
             { label: t("Follow-ups"), href: "/clinic/follow-ups", icon: <ListTodo />, perm: "clinicos.patients.read", tone: "amber" },
             { label: t("Reminders"), href: "/clinic/messages", icon: <BellRing />, perm: "clinicos.appointments.manage", tone: "amber" },
@@ -244,6 +254,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
             <Route path="/clinic/practitioners" element={<PractitionersPage />} />
             <Route path="/clinic/price-list" element={<PriceListPage />} />
             <Route path="/clinic/reports" element={<ReportsPage />} />
+            <Route path="/clinic/booking" element={<BookingRequestsPage tenantCode={tenants.data?.find((x) => x.id === user.activeTenantId)?.code ?? null} />} />
             <Route path="/clinic/messages" element={<MessagesPage />} />
             <Route path="/clinic/estimates" element={<EstimatesPage />} />
             <Route path="/clinic/estimates/:estimateId" element={<EstimatePage />} />

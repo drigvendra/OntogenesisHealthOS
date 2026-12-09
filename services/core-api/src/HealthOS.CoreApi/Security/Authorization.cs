@@ -96,6 +96,32 @@ public sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> opti
 /// claim and is re-validated (active membership, active tenant) on every API request, so revoking a
 /// membership or suspending a tenant takes effect immediately. /api/platform/* runs in platform scope.
 /// </summary>
+/// <summary>
+/// Public pages of one organization (endpoints marked <see cref="PublicTenantRoute"/>): the organization comes from the route's
+/// tenant code, must be active, and becomes the request's tenant (row-level security then limits every query to it).
+/// </summary>
+public sealed class PublicTenantRouteMiddleware(RequestDelegate next)
+{
+    public async Task InvokeAsync(HttpContext http, RequestContext ctx)
+    {
+        if (http.GetEndpoint()?.Metadata.GetMetadata<PublicTenantRoute>() is { } route)
+        {
+            var code = http.GetRouteValue(route.RouteValue) as string;
+            var tenant = string.IsNullOrWhiteSpace(code) || code.Length > 32 ? null
+                : await http.RequestServices.GetRequiredService<ITenantDirectory>().FindByCodeAsync(code, http.RequestAborted).ConfigureAwait(false);
+            if (tenant is not { IsActive: true })
+            {
+                http.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+
+            ctx.SetTenant(tenant.Id);
+        }
+
+        await next(http).ConfigureAwait(false);
+    }
+}
+
 public sealed class RequestContextMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext http, RequestContext ctx)

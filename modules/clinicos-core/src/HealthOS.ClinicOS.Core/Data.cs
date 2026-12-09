@@ -673,6 +673,26 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
             e.Property(x => x.IssuedAt).HasColumnName("issued_at");
             e.Property(x => x.IssuedBy).HasColumnName("issued_by");
         });
+        modelBuilder.Entity<BookingRequest>(e =>
+        {
+            e.ToTable("booking_request");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.Reference).HasColumnName("reference");
+            e.Property(x => x.PractitionerId).HasColumnName("practitioner_id");
+            e.Property(x => x.StartsAt).HasColumnName("starts_at");
+            e.Property(x => x.Minutes).HasColumnName("minutes");
+            e.Property(x => x.Name).HasColumnName("name");
+            e.Property(x => x.Phone).HasColumnName("phone");
+            e.Property(x => x.Reason).HasColumnName("reason");
+            e.Property(x => x.Status).HasColumnName("status");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.DecidedAt).HasColumnName("decided_at");
+            e.Property(x => x.DecidedBy).HasColumnName("decided_by");
+            e.Property(x => x.DeclineReason).HasColumnName("decline_reason");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.AppointmentId).HasColumnName("appointment_id");
+        });
         modelBuilder.Entity<PatientPhoto>(e =>
         {
             e.ToTable("patient_photo");
