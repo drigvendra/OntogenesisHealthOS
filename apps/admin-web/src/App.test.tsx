@@ -1166,6 +1166,37 @@ describe("App frame", () => {
   });
 });
 
+describe("Reports", () => {
+  it("shows the period's figures with charts, tables and downloads", async () => {
+    window.history.pushState({}, "", "/clinic/reports");
+    const day = (d: string, collected: number, visits: number) => ({ day: d, invoicedMinor: collected, collectedMinor: collected, newPatients: 1, appointments: visits, visits });
+    mockApi({
+      "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+      "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+      "/api/core/navigation": () => ({ status: 200, body: [{ moduleId: "clinicos.core", moduleName: "ClinicOS", kind: "product", app: "admin-web", path: "/clinic", readOnly: false }] }),
+      "/api/clinicos/reports/analytics": () => ({ status: 200, body: {
+        from: "2026-01-01", to: "2026-01-02", timeZone: "Asia/Kolkata", currency: "INR", invoicedMinor: 250000, collectedMinor: 200000, discountMinor: 0, taxMinor: 0,
+        newPatients: 2, appointments: 5, visits: 4, completed: 4, cancelled: 0, noShows: 1, noShowPercent: 20, outstandingMinor: 50000,
+        days: [day("2026-01-01", 150000, 3), day("2026-01-02", 50000, 1)], methods: [{ method: "upi", collectedMinor: 200000, payments: 3 }],
+        treatments: [{ treatment: "Composite filling", quantity: 2, amountMinor: 300000 }],
+        practitioners: [{ practitionerId: "pr-1", name: "Dr Synthetic", visits: 4, appointments: 5, invoicedMinor: 250000 }],
+        appointmentStatuses: { completed: 4, "no-show": 1 }, ageing: [{ bucket: "0-30", invoices: 1, outstandingMinor: 50000 }],
+      } }),
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByRole("heading", { name: "Reports" })).toBeInTheDocument();
+    expect(await screen.findByText("20%")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Collected per day/ })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Top treatments" })).toBeInTheDocument();
+    expect(screen.getByText("Dr Synthetic")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "CSV" }).length).toBeGreaterThanOrEqual(4);
+    expect(screen.getByRole("button", { name: "Accountant export (GST)" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Reports" })).toHaveAttribute("aria-current", "page");
+    await expectNoAxeViolations(container);
+  });
+});
+
 describe("Setup checklist", () => {
   const checklist = {
     required: 3, completed: 1, groups: [

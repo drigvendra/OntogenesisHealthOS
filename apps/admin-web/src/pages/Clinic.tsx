@@ -2,7 +2,7 @@ import {
   Alert, Badge, Button, Card, DataTable, EmptyState, HelpPanel, PageHeader, SelectField, StatCard, TextAreaField, TextField,
 } from "@healthos/ui-kit";
 import {
-  ArrowLeft, Banknote, BadgeCheck, FileDown, CalendarDays, ClipboardPlus, FileText, HeartPulse, ListTodo, LogIn, PenLine, Plus, Printer, Receipt,
+  ArrowLeft, Banknote, BadgeCheck, BellRing, CalendarPlus, CheckCircle2, Clock, FileDown, CalendarDays, ClipboardPlus, FileText, HeartPulse, ListTodo, LogIn, PenLine, Plus, Printer, Receipt,
   RotateCcw, Search, Stethoscope, UserPlus, UserRound, Users, Wallet,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -13,7 +13,7 @@ import {
   type Invoice, type InvoiceSummary, type Patient, type PatientChart, type PatientSummary, type Practitioner, type Receipt as ReceiptData,
 } from "../api";
 import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
-import { useT } from "../i18n";
+import { currentLocale, useT } from "../i18n";
 import { SpecialtyLinks } from "./Specialty";
 import { AllergyCard, PrescriptionSection } from "./Prescriptions";
 import { EstimateTable, NewEstimateButton } from "./Estimates";
@@ -93,33 +93,80 @@ export function ClinicHomePage() {
   const s = summary.data;
   const waiting = (today.data ?? []).filter((a) => a.status === "checked-in").length;
 
+  const waitingList = (today.data ?? []).filter((a) => a.status === "checked-in");
+  const remaining = (today.data ?? []).filter((a) => a.status === "booked").length;
+  const dateLine = new Date().toLocaleDateString(currentLocale(), { weekday: "long", day: "numeric", month: "long" });
+  const attention = s ? [
+    { n: s.unsignedNotesOlderThan24Hours, label: t("notes unsigned for over 24 hours"), to: "/clinic/appointments", tone: "danger" as const },
+    { n: s.overdueFollowUps, label: t("follow-ups overdue"), to: "/clinic/follow-ups", tone: "warning" as const },
+  ].filter((x) => x.n > 0) : [];
+
   return (
     <div className="space-y-6">
-      <PageHeader icon={<HeartPulse />} title={t("Clinic")} description={t("Today's patients, the work in progress and the last 30 days at a glance. Figures are counted from the records.")} />
+      <PageHeader icon={<HeartPulse />} title={t("Today")} description={dateLine}
+        actions={
+          <div className="flex flex-wrap gap-2" data-print="hide">
+            {caps?.register ? <Link to="/clinic/patients" className={quickAction}><UserPlus className="h-4 w-4" aria-hidden="true" />{t("New patient")}</Link> : null}
+            {caps?.manageAppointments ? <Link to="/clinic/calendar" className={quickActionPrimary}><CalendarPlus className="h-4 w-4" aria-hidden="true" />{t("Book appointment")}</Link> : null}
+          </div>
+        } />
       <SyntheticNotice />
       <SetupBanner />
       {caps?.demoData ? <DemoDataCard /> : null}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={<CalendarDays />} label={t("Appointments today")} value={today.data ? today.data.length : "—"} hint={t("{n} checked in and waiting", { n: waiting })} />
+        <StatCard icon={<CalendarDays />} label={t("Appointments today")} value={today.data ? today.data.length : "—"} hint={t("{n} still to come", { n: remaining })} />
+        <StatCard icon={<Clock />} label={t("Waiting now")} value={today.data ? waiting : "—"} hint={t("Checked in, not yet seen")} />
         {s ? (
           <>
             <StatCard icon={<Stethoscope />} label={t("Encounters (30 days)")} value={s.encounters} hint={t("{n} notes unsigned for over 24 hours", { n: s.unsignedNotesOlderThan24Hours })} />
-            <StatCard icon={<ListTodo />} label={t("Open follow-ups")} value={s.openFollowUps} hint={t("{n} overdue", { n: s.overdueFollowUps })} />
             <StatCard icon={<Wallet />} label={t("Collected (30 days)")} value={money(s.collectedMinor, s.currency)} hint={t("{amount} outstanding", { amount: money(s.outstandingMinor, s.currency) })} />
           </>
         ) : null}
       </div>
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <Card title={t("Today")} icon={<CalendarDays />} actions={<Link className="text-sm font-medium text-link hover:underline" to="/clinic/appointments">{t("Full schedule")}</Link>}>
+      <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
+        <Card title={t("Today's schedule")} icon={<CalendarDays />} actions={<Link className="text-sm font-medium text-link hover:underline" to="/clinic/appointments">{t("Full schedule")}</Link>}>
           <QueryState error={today.error} isPending={today.isPending} label={t("appointments")} />
           {today.data ? <AppointmentTable rows={today.data} caps={caps} /> : null}
         </Card>
-        <PatientSearch />
+        <div className="space-y-6">
+          <Card title={t("Waiting now")} icon={<Clock />}>
+            {waitingList.length === 0 ? <p className="text-sm text-text-muted">{t("Nobody is waiting.")}</p> : (
+              <ul className="divide-y divide-border">
+                {waitingList.map((a) => (
+                  <li key={a.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                    <span className="min-w-0">
+                      <Link to={`/clinic/patients/${a.patientId}`} className="block truncate font-medium text-link hover:underline">{a.patientName}</Link>
+                      <span className="text-xs text-text-muted">{time(a.startsAt)} · {a.practitionerName}</span>
+                    </span>
+                    {a.encounterId ? <Link to={`/clinic/encounters/${a.encounterId}`} className="shrink-0 text-sm font-medium text-link hover:underline">{t("Open visit")}</Link> : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+          {s ? (
+            <Card title={t("Needs attention")} icon={<BellRing />}>
+              {attention.length === 0 ? <p className="flex items-center gap-2 text-sm text-text-muted"><CheckCircle2 className="h-4 w-4 text-success-text" aria-hidden="true" />{t("All caught up.")}</p> : (
+                <ul className="space-y-2">
+                  {attention.map((x) => (
+                    <li key={x.label}>
+                      <Link to={x.to} className="flex items-center gap-3 rounded-lg border border-border p-3 text-sm hover:bg-surface-sunken">
+                        <Badge tone={x.tone}>{x.n}</Badge><span>{x.label}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          ) : null}
+        </div>
       </div>
     </div>
   );
 }
 
+const quickAction = "inline-flex items-center gap-2 rounded-lg border border-border bg-surface-raised px-4 py-2 text-sm font-medium text-text shadow-sm hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-brand-600";
+const quickActionPrimary = "inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
 
 function PatientSearch() {
   const t = useT();

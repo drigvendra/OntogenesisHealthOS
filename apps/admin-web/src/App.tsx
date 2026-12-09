@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
 import {
-  AlertTriangle, Blocks, Bot, Building2, FileCog, FileText, Gauge, GraduationCap, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users,
+  AlertTriangle, BarChart3, Blocks, Bot, Building2, FileCog, FileText, Gauge, GraduationCap, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users,
   Building, History, ClipboardCheck, FileCheck, HeartPulse, CalendarDays, CalendarRange, Stethoscope, ListTodo, Wallet, Toothbrush, Eye, Stamp, ClipboardList, Tags, BellRing,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -31,6 +31,7 @@ import {
 } from "./pages/Clinic";
 import { BillingPage, InvoicePage } from "./pages/Billing";
 import { MessagesPage } from "./pages/Messages";
+import { ReportsPage } from "./pages/Reports";
 import { PatientImportPage } from "./pages/Import";
 import { CalendarPage } from "./pages/Calendar";
 import { BrandingPage } from "./pages/Branding";
@@ -111,6 +112,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
             { label: t("Reminders"), href: "/clinic/messages", icon: <BellRing />, perm: "clinicos.appointments.manage" },
             { label: t("Billing"), href: "/clinic/billing", icon: <Wallet />, perm: "clinicos.billing.manage" },
             { label: t("Estimates"), href: "/clinic/estimates", icon: <ClipboardList />, perm: "clinicos.billing.manage" },
+            { label: t("Reports"), href: "/clinic/reports", icon: <BarChart3 />, perm: "clinicos.reports.read" },
             { label: t("Price list"), href: "/clinic/price-list", icon: <Tags />, perm: "clinicos.patients.read" },
             ...(hasDental ? [{ label: t("Dental recalls"), href: "/clinic/dental", icon: <Toothbrush /> }] : []),
             ...(hasVision ? [{ label: t("Eye follow-ups"), href: "/clinic/vision", icon: <Eye /> }] : []),
@@ -227,6 +229,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
             <Route path="/clinic/billing/:invoiceId/receipts/:paymentId" element={<ReceiptPage />} />
             <Route path="/clinic/practitioners" element={<PractitionersPage />} />
             <Route path="/clinic/price-list" element={<PriceListPage />} />
+            <Route path="/clinic/reports" element={<ReportsPage />} />
             <Route path="/clinic/messages" element={<MessagesPage />} />
             <Route path="/clinic/estimates" element={<EstimatesPage />} />
             <Route path="/clinic/estimates/:estimateId" element={<EstimatePage />} />

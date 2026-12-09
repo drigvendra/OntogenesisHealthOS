@@ -34,6 +34,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         services.AddScoped<ClinicalService>();
         services.AddScoped<BillingService>();
         services.AddScoped<ClinicReports>();
+        services.AddScoped<ClinicAnalyticsService>();
         services.AddScoped<IClinicRecords, ClinicRecords>();
         services.AddScoped<ClinicDocuments>();
         services.AddScoped<PrescriptionService>();
@@ -387,6 +388,9 @@ public sealed class ClinicOsCoreModule : HealthOsModule
                 await reports.AccountsCsvAsync(from, to, ct) is { } csv
                     ? Results.File(System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv)).ToArray(), "text/csv; charset=utf-8", "accounts.csv")
                     : Results.ValidationProblem(new Dictionary<string, string[]> { ["period"] = ["Choose a period of at most one year."] }))
+            .RequirePermission(ClinicReports.Permission);
+
+        g.MapGet("/reports/analytics", async (DateOnly? from, DateOnly? to, ClinicAnalyticsService analytics, CancellationToken ct) => ToResult(await analytics.GetAsync(from, to, ct)))
             .RequirePermission(ClinicReports.Permission);
 
         g.MapGet("/reports/summary", async (DateOnly? from, DateOnly? to, ClinicReports reports, CancellationToken ct) => ToResult(await reports.SummaryAsync(from, to, ct)))

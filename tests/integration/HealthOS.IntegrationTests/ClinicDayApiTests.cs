@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using HealthOS.ClinicOS.Core;
 using HealthOS.ClinicOS.Core.Contracts;
 using HealthOS.Core.Configuration;
 using HealthOS.Core.Identity.Contracts;
@@ -211,5 +212,19 @@ public sealed class ClinicDayApiTests(PostgresFixture db) : IAsyncLifetime
         var summary = await Ok<ClinicSummaryDto>(await h.GetAsync("/api/clinicos/reports/summary", Ct));
         Assert.Equal((2, 1, 0), (summary.NewPatients, summary.Encounters, summary.UnsignedNotesOlderThan24Hours));
         Assert.Equal((1134000L, 1134000L, 0L), (summary.InvoicedMinor, summary.CollectedMinor, summary.OutstandingMinor));
+
+        // 12. The reports page counts the same day: invoiced, collected, top treatment, practitioner and payment method.
+        // The appointment was booked two hours ahead, which may be tomorrow in India: include tomorrow.
+        var india = TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata");
+        var localToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTime.UtcNow, india));
+        var report = await Ok<ClinicAnalytics>(await h.GetAsync($"/api/clinicos/reports/analytics?from={localToday.AddDays(-29):yyyy-MM-dd}&to={localToday.AddDays(1):yyyy-MM-dd}", Ct));
+        Assert.Equal((1134000L, 1134000L, 0L, 10000L, 144000L), (report.InvoicedMinor, report.CollectedMinor, report.OutstandingMinor, report.DiscountMinor, report.TaxMinor));
+        Assert.Equal((2, 1, 1), (report.NewPatients, report.Appointments, report.Visits));
+        Assert.Equal("Teeth whitening", report.Treatments[0].Treatment);
+        Assert.Equal(("upi", 1134000L), (report.Methods.Single().Method, report.Methods.Single().CollectedMinor));
+        Assert.Equal((1, 1134000L), (report.Practitioners.Single().Visits, report.Practitioners.Single().InvoicedMinor));
+        Assert.Equal(1134000L, report.Days.Sum(d => d.CollectedMinor));
+        Assert.Equal(31, report.Days.Count);
+        Assert.Equal(HttpStatusCode.BadRequest, (await h.GetAsync("/api/clinicos/reports/analytics?from=2020-01-01&to=2026-01-01", Ct)).StatusCode);
     }
 }
