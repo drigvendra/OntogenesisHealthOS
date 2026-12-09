@@ -9,7 +9,16 @@ import { setLanguage } from "./i18n";
 type Handler = (init?: RequestInit) => { status: number; body?: unknown };
 
 /** URL-aware fetch mock: unknown routes return 404 so tests notice unexpected calls. */
-function mockApi(routes: Record<string, Handler>) {
+/** Every tenant permission, for tests of a clinic administrator (tests of other roles pass their own list). */
+const ALL_PERMISSIONS = [
+  "core.tenancy.structure.read", "core.tenancy.structure.manage", "core.identity.users.read", "core.identity.users.manage", "core.identity.roles.manage",
+  "core.modules.status.read", "core.configuration.settings.read", "core.licensing.entitlements.read", "core.audit.events.read", "core.documents.files.read",
+  "core.workflows.instances.read", "clinicos.patients.read", "clinicos.patients.register", "clinicos.appointments.manage", "clinicos.billing.manage",
+  "clinicos.notes.write", "clinicos.notes.sign", "clinicos.reports.read", "specialty.dental.chart.read", "specialty.dental.chart.write",
+];
+
+function mockApi(input: Record<string, Handler>) {
+  const routes: Record<string, Handler> = { "/api/core/identity/me/permissions": () => ({ status: 200, body: ALL_PERMISSIONS }), ...input };
   const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input.toString();
     const key = Object.keys(routes).find((k) => url === k || url.startsWith(k + "?"));
@@ -1113,6 +1122,47 @@ describe("Demo data", () => {
       { url: "/api/clinicos/demo-data", body: { profile: "dental" } },
       { url: "/api/specialty/dental/demo-data", body: { patientIds: ["p-1", "p-2"] } },
     ]);
+  });
+});
+
+describe("App frame", () => {
+  const clinicNav = [{ moduleId: "clinicos.core", moduleName: "ClinicOS", kind: "product", app: "admin-web", path: "/clinic", readOnly: false }];
+
+  it("shows the clinic's name and only the pages a dentist may use", async () => {
+    mockApi({
+      "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+      "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+      "/api/core/identity/me/permissions": () => ({ status: 200, body: ["clinicos.patients.read", "clinicos.notes.write", "specialty.dental.chart.read"] }),
+      "/api/core/navigation": () => ({ status: 200, body: clinicNav }),
+      "/api/core/tenancy/brand": () => ({ status: 200, body: { displayName: "Sunrise Dental Care", brandColor: "#0F766E", hasLogo: false, updatedAt: null } }),
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByText("Sunrise Dental Care")).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Patients" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Billing" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Members & roles" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Configuration" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Audit log" })).not.toBeInTheDocument();
+    await waitFor(() => expect(document.documentElement.style.getPropertyValue("--color-brand-600")).toBe("#0F766E"));
+    await expectNoAxeViolations(container);
+  });
+
+  it("finds a patient from the top bar and opens the record", async () => {
+    mockApi({
+      "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+      "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+      "/api/core/navigation": () => ({ status: 200, body: clinicNav }),
+      "/api/clinicos/patients": () => ({ status: 200, body: [{ id: "p-9", mrn: "P-000009", givenName: "Meera", familyName: "Synthetic", dateOfBirth: "1980-01-01", sex: "female" }] }),
+      "/api/clinicos/patients/p-9": () => ({ status: 404 }),
+    });
+    renderApp();
+
+    const box = await screen.findByRole("combobox", { name: "Find a patient" });
+    fireEvent.change(box, { target: { value: "Meera" } });
+    const option = await screen.findByRole("option", { name: /Meera Synthetic/ });
+    fireEvent.click(within(option).getByRole("button"));
+    await waitFor(() => expect(window.location.pathname).toBe("/clinic/patients/p-9"));
   });
 });
 

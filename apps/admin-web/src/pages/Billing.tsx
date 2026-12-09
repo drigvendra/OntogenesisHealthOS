@@ -31,8 +31,8 @@ export function BillingPage() {
       <PageHeader icon={<Wallet />} title="Billing"
         description="Invoices, payments and credit notes. Issued invoices are never edited: corrections and refunds are credit notes."
         actions={<span className="flex flex-wrap gap-2">
-          <Link className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline" to="/clinic/price-list"><Tags className="size-4" /> Price list</Link>
-          <Link className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline" to="/clinic/estimates"><ClipboardList className="size-4" /> Estimates</Link>
+          <Link className="inline-flex items-center gap-1 text-sm font-medium text-link hover:underline" to="/clinic/price-list"><Tags className="size-4" /> Price list</Link>
+          <Link className="inline-flex items-center gap-1 text-sm font-medium text-link hover:underline" to="/clinic/estimates"><ClipboardList className="size-4" /> Estimates</Link>
         </span>} />
       <DayClose />
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
@@ -161,7 +161,7 @@ export function InvoicePage() {
               <Card title="Payments" icon={<Banknote />}>
                 <DataTable caption="Payments" rows={i.payments} rowKey={(p) => p.id} empty="No payments recorded."
                   columns={[
-                    { header: "Receipt", cell: (p) => <Link className="font-mono text-brand-700 hover:underline" to={`/clinic/billing/${i.id}/receipts/${p.id}`}>{p.receiptNumber}</Link> },
+                    { header: "Receipt", cell: (p) => <Link className="font-mono text-link hover:underline" to={`/clinic/billing/${i.id}/receipts/${p.id}`}>{p.receiptNumber}</Link> },
                     { header: "Amount", cell: (p) => money(p.amountMinor, i.currency) },
                     { header: "Method", cell: (p) => methodLabel(p.method) },
                     { header: "Received", cell: (p) => `${formatDate(p.receivedAt)} · ${p.receivedByName ?? "—"}` },

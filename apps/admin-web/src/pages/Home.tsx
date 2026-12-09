@@ -16,7 +16,7 @@ export function HomePage({ user, tenants }: { user: CurrentUser; tenants: Tenant
 
   return (
     <div className="space-y-8">
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-700 via-brand-600 to-accent-500 p-8 text-white shadow-[var(--shadow-card)]">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-800 via-brand-600 to-accent-500 p-8 text-white shadow-[var(--shadow-card)]">
         <p className="text-sm text-white/80">{greeting()}</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">Welcome, {user.displayName ?? "user"}</h1>
         <p className="mt-2 max-w-2xl text-white/85">
@@ -118,7 +118,7 @@ function QuickAction({ href, icon, title, text }: { href: string; icon: ReactNod
     <Link to={href} className="group flex items-start gap-3 rounded-xl border border-border bg-surface-raised p-4 transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-brand-600">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-50 text-accent-500 [&>svg]:h-5 [&>svg]:w-5" aria-hidden="true">{icon}</span>
       <span className="flex-1">
-        <span className="block font-medium group-hover:text-brand-700">{title}</span>
+        <span className="block font-medium group-hover:text-link">{title}</span>
         <span className="block text-sm text-text-muted">{text}</span>
       </span>
       <ArrowRight className="mt-1 h-4 w-4 text-text-muted transition-transform group-hover:translate-x-0.5" aria-hidden="true" />

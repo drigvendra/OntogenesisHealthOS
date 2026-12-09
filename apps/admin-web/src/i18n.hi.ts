@@ -368,4 +368,9 @@ export const hi: Record<string, string> = {
   "Monthly": "हर महीने",
   "Every three months": "हर तीन महीने",
   "Yearly": "हर साल",
+  // App frame
+  "Find a patient: name, ID or phone": "मरीज़ खोजें: नाम, ID या फ़ोन",
+  "No patient found": "कोई मरीज़ नहीं मिला",
+  "Patients found": "मिले मरीज़",
+  "Searching…": "खोज रहे हैं…",
 };

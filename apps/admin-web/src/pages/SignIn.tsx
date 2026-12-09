@@ -43,7 +43,7 @@ export function SignInPage({ loginHref }: { loginHref: string }) {
           <p className="mb-8 mt-2 text-text-muted">Use your organization account to continue.</p>
           <a
             href={loginHref}
-            className="flex w-full items-center justify-center rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+            className="flex w-full items-center justify-center rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
           >
             Sign in
           </a>

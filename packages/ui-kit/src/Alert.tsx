@@ -4,10 +4,10 @@ import type { ReactNode } from "react";
 type Tone = "danger" | "warning" | "info" | "success";
 
 const tones: Record<Tone, { box: string; icon: ReactNode }> = {
-  danger: { box: "bg-danger-50 border-danger-600", icon: <XCircle className="h-5 w-5 text-danger-600" /> },
-  warning: { box: "bg-warning-50 border-warning-700", icon: <AlertTriangle className="h-5 w-5 text-warning-700" /> },
-  info: { box: "bg-brand-50 border-brand-600", icon: <Info className="h-5 w-5 text-brand-700" /> },
-  success: { box: "bg-success-50 border-success-600", icon: <CheckCircle2 className="h-5 w-5 text-success-600" /> },
+  danger: { box: "bg-danger-50 border-danger-600", icon: <XCircle className="h-5 w-5 text-danger-text" /> },
+  warning: { box: "bg-warning-50 border-warning-700", icon: <AlertTriangle className="h-5 w-5 text-warning-text" /> },
+  info: { box: "bg-brand-50 border-brand-600", icon: <Info className="h-5 w-5 text-link" /> },
+  success: { box: "bg-success-50 border-success-600", icon: <CheckCircle2 className="h-5 w-5 text-success-text" /> },
 };
 
 export function Alert({ tone = "info", title, children }: { tone?: Tone; title: string; children?: ReactNode }) {

@@ -61,7 +61,7 @@ export function MessagesPage() {
             <DataTable caption="Patient messages" rows={list.data} rowKey={(m) => m.id}
               empty={<EmptyState icon={<BellRing />} title="No reminders yet" description="Reminders appear here as appointments and recalls come up." />}
               columns={[
-                { header: "Patient", cell: (m) => <Link className="font-medium text-brand-700 hover:underline" to={`/clinic/patients/${m.patientId}`}>{m.patientName}</Link> },
+                { header: "Patient", cell: (m) => <Link className="font-medium text-link hover:underline" to={`/clinic/patients/${m.patientId}`}>{m.patientName}</Link> },
                 { header: "Reminder", cell: (m) => <span>{kindLabel(m.kind)}<span className="block text-xs text-text-muted">for {formatDate(m.eventAt)}</span></span> },
                 { header: "Status", cell: (m) => <span><MessageStatusBadge status={m.status} />{m.statusReason ? <span className="block text-xs text-text-muted">{m.statusReason}</span> : null}</span> },
                 { header: "Message", cell: (m) => (m.body ? <span className="text-xs">{m.body}<span className="block text-text-muted">{m.channel?.toUpperCase()} to {m.recipient}</span></span> : <span className="text-xs text-text-muted">Due {formatDate(m.scheduledFor)}</span>) },
@@ -117,7 +117,7 @@ function TemplateEditor({ canEdit }: { canEdit: boolean }) {
           <div className="rounded-lg border border-border bg-surface p-3" aria-live="polite">
             <p className="text-xs font-medium text-text-muted">Preview (sample patient)</p>
             {preview ? <p className="mt-1 text-sm">{preview}</p> : null}
-            {previewError ? <p className="mt-1 text-sm text-danger-600">{previewError}</p> : null}
+            {previewError ? <p className="mt-1 text-sm text-danger-text">{previewError}</p> : null}
             <p className="mt-1 text-xs text-text-muted">{body.length} characters{body.length > 160 ? " · longer than one SMS" : ""}</p>
           </div>
           <SubmitError error={save.error} />

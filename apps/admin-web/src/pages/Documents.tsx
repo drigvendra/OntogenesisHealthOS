@@ -29,7 +29,7 @@ export function DocumentsPage() {
             <DataTable caption="Documents" rows={docs.data} rowKey={(d) => d.id}
               empty={<EmptyState icon={<FileUp />} title="No documents yet" description="Upload the first file with the form on this page." />}
               columns={[
-                { header: "Title", cell: (d) => <Link className="font-medium text-brand-700 hover:underline" to={`/documents/${d.id}`}>{d.title}</Link> },
+                { header: "Title", cell: (d) => <Link className="font-medium text-link hover:underline" to={`/documents/${d.id}`}>{d.title}</Link> },
                 { header: "Classification", cell: (d) => <Badge tone={classificationTone(d.classification)}>{d.classification}</Badge> },
                 { header: "Version", cell: (d) => `v${d.currentVersion}` },
                 { header: "Created", cell: (d) => formatDate(d.createdAt) },
@@ -83,8 +83,8 @@ function FileInput({ inputRef, error }: { inputRef: RefObject<HTMLInputElement |
     <label className="block text-sm">
       <span className="mb-1 block font-medium">File</span>
       <input ref={inputRef} type="file" accept={ACCEPT} required aria-invalid={error ? true : undefined}
-        className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:font-medium file:text-brand-700" />
-      {error ? <span className="mt-1 block text-xs text-danger-600">{error}</span> : null}
+        className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:font-medium file:text-link" />
+      {error ? <span className="mt-1 block text-xs text-danger-text">{error}</span> : null}
     </label>
   );
 }

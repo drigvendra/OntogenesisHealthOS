@@ -65,6 +65,29 @@ public sealed class AccessApiTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Members_read_their_own_permissions_and_their_organizations_name_for_the_app_frame()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var op = await NewOperatorAsync();
+        var t = await CreateTenantAsync(op, "f");
+        var admin = await NewTenantAdminAsync(op, t.Id);
+        var (member, email) = await NewUserAsync("member");
+        Assert.Equal(HttpStatusCode.Created, (await _api.As(admin, t.Id).PostAsJsonAsync("/api/core/identity/members", new { email }, Ct)).StatusCode);
+
+        var adminPermissions = await (await _api.As(admin, t.Id).GetAsync("/api/core/identity/me/permissions", Ct)).Read<List<string>>();
+        Assert.Contains("core.identity.users.manage", adminPermissions);
+        Assert.DoesNotContain(adminPermissions, p => p.StartsWith("core.tenancy.tenants", StringComparison.Ordinal)); // platform permissions are never listed
+        Assert.Empty(await (await _api.As(member, t.Id).GetAsync("/api/core/identity/me/permissions", Ct)).Read<List<string>>());
+
+        // A member without any role still sees their organization's name (not its full letterhead).
+        var brand = await (await _api.As(member, t.Id).GetAsync("/api/core/tenancy/brand", Ct)).Read<AppBrand>();
+        Assert.Equal("Synthetic f", brand.DisplayName);
+        Assert.False(brand.HasLogo);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _api.As(member, t.Id).GetAsync("/api/core/tenancy/profile", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _api.As(member, t.Id).GetAsync("/api/core/tenancy/brand/logo", Ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task Granting_operator_by_email_picks_the_account_that_signed_in_last_when_an_email_has_two_accounts()
     {
         PostgresFixture.SkipIfUnavailable();

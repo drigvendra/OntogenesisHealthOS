@@ -36,6 +36,9 @@ public sealed class BrandProfileRow
     public Guid UpdatedBy { get; set; }
 }
 
+/// <summary>What the application frame shows: name, brand colour and whether a logo exists (version for caching).</summary>
+public sealed record AppBrand(string DisplayName, string? BrandColor, bool HasLogo, DateTimeOffset? UpdatedAt);
+
 public sealed record UpdateBrandProfileRequest(
     string DisplayName, string? LegalName, string? AddressLine1, string? AddressLine2, string? City, string? State, string? PostalCode,
     string CountryCode, string? Phone, string? Email, string? Website, string? TaxId, string? RegistrationNumber, string? BrandColor,
@@ -213,6 +216,21 @@ internal sealed partial class BrandProfileService(TenancyDbContext db, IRequestC
             .RequirePermission("core.tenancy.structure.manage");
         g.MapGet("/profile/logo", (BrandProfileService s, CancellationToken ct) => s.LogoAsync(ct))
             .RequirePermission("core.tenancy.structure.read");
+
+        // The clinic's name, colour and logo for the application frame: every member sees their own organization's identity.
+        g.MapGet("/brand", async (BrandProfileService s, IRequestContext ctx, CancellationToken ct) =>
+            {
+                if (ctx.TenantId is null)
+                {
+                    return Results.NotFound();
+                }
+
+                var (p, _) = await s.GetAsync(ct);
+                return Results.Ok(new AppBrand(p.DisplayName, p.BrandColor, p.HasLogo, p.UpdatedAt));
+            })
+            .RequireAuthenticatedUser("Members see their own organization's name, colour and logo in the application frame.");
+        g.MapGet("/brand/logo", async (BrandProfileService s, IRequestContext ctx, CancellationToken ct) => ctx.TenantId is null ? Results.NotFound() : await s.LogoAsync(ct))
+            .RequireAuthenticatedUser("Members see their own organization's logo in the application frame.");
         g.MapPut("/profile/logo", (IFormFile? file, BrandProfileService s, CancellationToken ct) => s.SetLogoAsync(file, ct))
             .RequirePermission("core.tenancy.structure.manage")
             .DisableAntiforgery();

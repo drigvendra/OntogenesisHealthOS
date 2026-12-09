@@ -82,7 +82,7 @@ export function BrandingPage() {
                       className="h-9 w-12 cursor-pointer rounded border border-border bg-surface-raised" />
                     <code className="text-xs">{form.brandColor}</code>
                   </span>
-                  {s.field("brandColor") ? <span className="mt-1 block text-xs text-danger-600">{s.field("brandColor")}</span> : null}
+                  {s.field("brandColor") ? <span className="mt-1 block text-xs text-danger-text">{s.field("brandColor")}</span> : null}
                 </label>
                 <TextField label="Document footer (optional)" value={form.documentFooter} maxLength={300} onChange={(e) => setForm({ ...form, documentFooter: e.target.value })}
                   error={s.field("documentFooter")} hint="E.g. clinic hours or a thank-you line" />

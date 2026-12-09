@@ -25,7 +25,7 @@ export function TextField({ label, error, hint, ...props }: FieldProps & InputHT
         </p>
       ) : null}
       {error ? (
-        <p id={`${id}-err`} className="mt-1 text-xs text-danger-600">
+        <p id={`${id}-err`} className="mt-1 text-xs text-danger-text">
           {error}
         </p>
       ) : null}
@@ -48,7 +48,7 @@ export function TextAreaField({ label, error, hint, ...props }: FieldProps & Tex
         </p>
       ) : null}
       {error ? (
-        <p id={`${id}-err`} className="mt-1 text-xs text-danger-600">
+        <p id={`${id}-err`} className="mt-1 text-xs text-danger-text">
           {error}
         </p>
       ) : null}
@@ -72,7 +72,7 @@ export function SelectField({
         {children}
       </select>
       {error ? (
-        <p id={`${id}-err`} className="mt-1 text-xs text-danger-600">
+        <p id={`${id}-err`} className="mt-1 text-xs text-danger-text">
           {error}
         </p>
       ) : null}
@@ -91,7 +91,7 @@ export function Card({ title, description, icon, actions, children }: {
     <section className="rounded-xl border border-border bg-surface-raised p-6 shadow-[var(--shadow-card)]" aria-label={title}>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3">
-          {icon ? <span className="mt-0.5 text-brand-600 [&>svg]:h-5 [&>svg]:w-5" aria-hidden="true">{icon}</span> : null}
+          {icon ? <span className="mt-0.5 text-link [&>svg]:h-5 [&>svg]:w-5" aria-hidden="true">{icon}</span> : null}
           <div>
             <h2 className="text-base font-semibold">{title}</h2>
             {description ? <p className="mt-0.5 text-sm text-text-muted">{description}</p> : null}

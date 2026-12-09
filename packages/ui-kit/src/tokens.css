@@ -1,7 +1,10 @@
 /*
- * HealthOS design tokens (Tailwind v4 theme). Brand tokens can be overridden per product for
- * product-specific branding; neutral and status tokens are shared. Light theme by default; dark
- * theme follows the OS setting unless the user picks one (data-theme on <html>).
+ * HealthOS design tokens (Tailwind v4 theme). Light theme by default; the dark theme follows the OS setting unless the user
+ * picks one (data-theme on <html>). Both themes are designed for clear reading:
+ * - "surface/text" tokens are the page; "*-text" tokens (link, danger-text, success-text, warning-text) are for coloured TEXT
+ *   and are lightened in the dark theme so they stay readable (WCAG AA on their surfaces);
+ * - "brand-600/danger-600/success-600" are FILL colours (buttons, badges with white text) and stay strong in both themes.
+ * The clinic's brand colour can override --color-brand-* at runtime (see BrandTheme in the admin app).
  */
 @theme {
   --color-brand-50: oklch(0.97 0.02 185);
@@ -9,75 +12,134 @@
   --color-brand-500: oklch(0.6 0.11 185);
   --color-brand-600: oklch(0.52 0.1 185);
   --color-brand-700: oklch(0.45 0.09 185);
+  --color-brand-800: oklch(0.4 0.085 186);
   --color-brand-900: oklch(0.3 0.06 190);
 
   --color-accent-500: oklch(0.58 0.17 275);
   --color-accent-50: oklch(0.96 0.02 275);
 
-  --color-surface: oklch(0.985 0.003 240);
+  --color-surface: oklch(0.975 0.004 240);
   --color-surface-raised: oklch(1 0 0);
-  --color-surface-sunken: oklch(0.96 0.005 240);
+  --color-surface-sunken: oklch(0.955 0.006 240);
   --color-sidebar: oklch(0.24 0.035 210);
-  --color-sidebar-text: oklch(0.88 0.02 200);
-  --color-sidebar-muted: oklch(0.68 0.03 205);
+  --color-sidebar-text: oklch(0.9 0.02 200);
+  --color-sidebar-muted: oklch(0.72 0.03 205);
   --color-sidebar-active: oklch(0.33 0.05 195);
-  --color-border: oklch(0.9 0.008 240);
-  --color-text: oklch(0.22 0.02 250);
-  --color-text-muted: oklch(0.5 0.02 250);
+  --color-border: oklch(0.89 0.008 240);
+  --color-border-strong: oklch(0.8 0.01 240);
+  --color-text: oklch(0.21 0.02 250);
+  --color-text-muted: oklch(0.47 0.02 250);
+
+  /* Coloured text (links, statuses) */
+  --color-link: oklch(0.43 0.09 190);
+  --color-danger-text: oklch(0.5 0.19 25);
+  --color-success-text: oklch(0.45 0.12 155);
+  --color-warning-text: oklch(0.48 0.11 65);
+  --color-info-text: oklch(0.45 0.13 250);
 
   --color-success-50: oklch(0.96 0.04 155);
   --color-success-600: oklch(0.55 0.13 155);
-  --color-danger-50: oklch(0.96 0.02 25);
+  --color-danger-50: oklch(0.96 0.025 25);
   --color-danger-600: oklch(0.55 0.2 25);
   --color-warning-50: oklch(0.97 0.05 85);
   --color-warning-700: oklch(0.52 0.12 70);
+  --color-info-50: oklch(0.96 0.02 250);
 
   --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, "Noto Sans Devanagari", "Nirmala UI", "Mangal", sans-serif;
   --shadow-card: 0 1px 2px oklch(0 0 0 / 0.04), 0 1px 3px oklch(0 0 0 / 0.06);
+  --shadow-pop: 0 10px 30px oklch(0 0 0 / 0.12), 0 2px 6px oklch(0 0 0 / 0.08);
 }
 
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
+    font-feature-settings: "cv11", "ss01";
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--color-brand-100);
+  }
+
+  /* Native controls (date pickers, selects, scrollbars) follow the theme. */
+  :root {
+    color-scheme: light;
+  }
+
+  .tabular-nums, td, th {
+    font-variant-numeric: tabular-nums;
   }
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --color-surface: oklch(0.17 0.012 240);
-    --color-surface-raised: oklch(0.21 0.014 240);
-    --color-surface-sunken: oklch(0.15 0.012 240);
-    --color-sidebar: oklch(0.14 0.02 220);
-    --color-sidebar-active: oklch(0.25 0.04 200);
-    --color-border: oklch(0.3 0.012 240);
-    --color-text: oklch(0.94 0.008 240);
-    --color-text-muted: oklch(0.72 0.015 240);
-    --color-brand-50: oklch(0.27 0.04 190);
-    --color-brand-100: oklch(0.32 0.05 190);
+    color-scheme: dark;
+    --color-surface: oklch(0.165 0.012 240);
+    --color-surface-raised: oklch(0.205 0.014 240);
+    --color-surface-sunken: oklch(0.145 0.012 240);
+    --color-sidebar: oklch(0.135 0.02 220);
+    --color-sidebar-active: oklch(0.26 0.045 200);
+    --color-border: oklch(0.31 0.012 240);
+    --color-border-strong: oklch(0.4 0.015 240);
+    --color-text: oklch(0.95 0.006 240);
+    --color-text-muted: oklch(0.76 0.014 240);
+    --color-link: oklch(0.8 0.1 185);
+    --color-danger-text: oklch(0.76 0.14 25);
+    --color-success-text: oklch(0.8 0.13 155);
+    --color-warning-text: oklch(0.85 0.12 85);
+    --color-info-text: oklch(0.8 0.1 250);
+    --color-brand-50: oklch(0.27 0.045 190);
+    --color-brand-100: oklch(0.34 0.055 190);
+    --color-brand-700: oklch(0.8 0.1 185);
+    --color-brand-900: oklch(0.9 0.05 185);
     --color-accent-50: oklch(0.28 0.05 275);
     --color-success-50: oklch(0.27 0.05 155);
     --color-danger-50: oklch(0.29 0.06 25);
     --color-warning-50: oklch(0.29 0.05 85);
-    --color-warning-700: oklch(0.85 0.1 85);
-    --shadow-card: 0 1px 2px oklch(0 0 0 / 0.3);
+    --color-warning-700: oklch(0.85 0.12 85);
+    --color-info-50: oklch(0.27 0.04 250);
+    --shadow-card: 0 1px 2px oklch(0 0 0 / 0.35);
+    --shadow-pop: 0 10px 30px oklch(0 0 0 / 0.5);
   }
 }
 
 :root[data-theme="dark"] {
-  --color-surface: oklch(0.17 0.012 240);
-  --color-surface-raised: oklch(0.21 0.014 240);
-  --color-surface-sunken: oklch(0.15 0.012 240);
-  --color-sidebar: oklch(0.14 0.02 220);
-  --color-sidebar-active: oklch(0.25 0.04 200);
-  --color-border: oklch(0.3 0.012 240);
-  --color-text: oklch(0.94 0.008 240);
-  --color-text-muted: oklch(0.72 0.015 240);
-  --color-brand-50: oklch(0.27 0.04 190);
-  --color-brand-100: oklch(0.32 0.05 190);
+  color-scheme: dark;
+  --color-surface: oklch(0.165 0.012 240);
+  --color-surface-raised: oklch(0.205 0.014 240);
+  --color-surface-sunken: oklch(0.145 0.012 240);
+  --color-sidebar: oklch(0.135 0.02 220);
+  --color-sidebar-active: oklch(0.26 0.045 200);
+  --color-border: oklch(0.31 0.012 240);
+  --color-border-strong: oklch(0.4 0.015 240);
+  --color-text: oklch(0.95 0.006 240);
+  --color-text-muted: oklch(0.76 0.014 240);
+  --color-link: oklch(0.8 0.1 185);
+  --color-danger-text: oklch(0.76 0.14 25);
+  --color-success-text: oklch(0.8 0.13 155);
+  --color-warning-text: oklch(0.85 0.12 85);
+  --color-info-text: oklch(0.8 0.1 250);
+  --color-brand-50: oklch(0.27 0.045 190);
+  --color-brand-100: oklch(0.34 0.055 190);
+  --color-brand-700: oklch(0.8 0.1 185);
+  --color-brand-900: oklch(0.9 0.05 185);
   --color-accent-50: oklch(0.28 0.05 275);
   --color-success-50: oklch(0.27 0.05 155);
   --color-danger-50: oklch(0.29 0.06 25);
   --color-warning-50: oklch(0.29 0.05 85);
-  --color-warning-700: oklch(0.85 0.1 85);
-  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.3);
+  --color-warning-700: oklch(0.85 0.12 85);
+  --color-info-50: oklch(0.27 0.04 250);
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.35);
+  --shadow-pop: 0 10px 30px oklch(0 0 0 / 0.5);
+}
+
+/* Print: always light, no navigation chrome. */
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  aside, header, [data-print="hide"] {
+    display: none !important;
+  }
 }

@@ -40,7 +40,7 @@ export function SetupChecklistCard() {
       description={t("{done} of {total} steps done. Steps tick themselves off as the work is done.", { done: c.completed, total: c.required })}
       icon={<ListChecks />}
       actions={complete ? (
-        <button type="button" className="text-sm font-medium text-brand-700 hover:underline" aria-expanded={open} onClick={() => setShowAll((v) => !v)}>
+        <button type="button" className="text-sm font-medium text-link hover:underline" aria-expanded={open} onClick={() => setShowAll((v) => !v)}>
           {open ? t("Hide steps") : t("Show steps")}
         </button>
       ) : null}
@@ -55,18 +55,18 @@ export function SetupChecklistCard() {
                 {g.steps.map((s) => (
                   <li key={s.key} className="flex items-start gap-3 p-3">
                     {s.done
-                      ? <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success-600" aria-label={t("Done")} />
+                      ? <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success-text" aria-label={t("Done")} />
                       : <Circle className="mt-0.5 h-5 w-5 shrink-0 text-text-muted" aria-label={t("To do")} />}
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center gap-2">
-                        <Link to={s.href} className={`font-medium hover:text-brand-700 hover:underline ${s.done ? "text-text-muted" : ""}`}>{s.title}</Link>
+                        <Link to={s.href} className={`font-medium hover:text-link hover:underline ${s.done ? "text-text-muted" : ""}`}>{s.title}</Link>
                         {s.optional ? <span className="rounded-full bg-surface-sunken px-2 py-0.5 text-xs text-text-muted">{t("Optional")}</span> : null}
                       </p>
                       <p className="text-sm text-text-muted">{s.description}</p>
                       {s.detail ? <p className="mt-1 text-xs text-text-muted">{s.detail}</p> : null}
                     </div>
                     {!s.done ? (
-                      <Link to={s.href} className="shrink-0 rounded-md border border-border px-3 py-1 text-sm font-medium hover:border-brand-600 hover:text-brand-700" aria-label={`${t("Open")}: ${s.title}`}>
+                      <Link to={s.href} className="shrink-0 rounded-md border border-border px-3 py-1 text-sm font-medium hover:border-brand-600 hover:text-link" aria-label={`${t("Open")}: ${s.title}`}>
                         {t("Open")}
                       </Link>
                     ) : null}

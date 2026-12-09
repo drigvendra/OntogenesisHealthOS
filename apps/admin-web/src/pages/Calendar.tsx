@@ -109,7 +109,7 @@ function WeekGrid({ week, practitioner, selected, onPick }: {
             const off = offOn(d);
             return (
               <div key={d} className="border-b border-border px-1 pb-1 text-center text-xs font-medium">
-                {dayTitle(d)}{off ? <span className="block font-normal text-warning-700">Time off{off.reason ? `: ${off.reason}` : ""}</span> : null}
+                {dayTitle(d)}{off ? <span className="block font-normal text-warning-text">Time off{off.reason ? `: ${off.reason}` : ""}</span> : null}
               </div>
             );
           })}
@@ -208,7 +208,7 @@ function QuickBook({ slot, week, practitioner, onClose }: { slot: { date: string
         {patient ? (
           <div className="flex items-center justify-between rounded-lg border border-border p-2 text-sm">
             <span>{patient.givenName} {patient.familyName} <span className="text-text-muted">({patient.mrn})</span></span>
-            <button type="button" className="text-brand-700 hover:underline" onClick={() => { setPatient(null); setQ(""); }}>Change</button>
+            <button type="button" className="text-link hover:underline" onClick={() => { setPatient(null); setQ(""); }}>Change</button>
           </div>
         ) : (
           <div>
@@ -278,10 +278,10 @@ export function WorkingHoursEditor({ practitionerId, name, canEdit, onClose }: {
                       <input type="time" aria-label={`${dayName} session start`} value={s.starts} disabled={!canEdit} onChange={(e) => edit(idx, { starts: e.target.value })} className="bg-transparent text-sm" />
                       <span aria-hidden>–</span>
                       <input type="time" aria-label={`${dayName} session end`} value={s.ends} disabled={!canEdit} onChange={(e) => edit(idx, { ends: e.target.value })} className="bg-transparent text-sm" />
-                      {canEdit ? <button type="button" aria-label={`Remove ${dayName} session ${s.starts}`} className="text-text-muted hover:text-danger-600" onClick={() => setSessions(current.filter((_, j) => j !== idx))}><Trash2 className="size-4" /></button> : null}
+                      {canEdit ? <button type="button" aria-label={`Remove ${dayName} session ${s.starts}`} className="text-text-muted hover:text-danger-text" onClick={() => setSessions(current.filter((_, j) => j !== idx))}><Trash2 className="size-4" /></button> : null}
                     </span>
                   ))}
-                  {canEdit ? <button type="button" className="text-sm text-brand-700 hover:underline" onClick={() => addSession(weekday)}>{rows.length ? "+ session" : "+ add hours"}</button> : null}
+                  {canEdit ? <button type="button" className="text-sm text-link hover:underline" onClick={() => addSession(weekday)}>{rows.length ? "+ session" : "+ add hours"}</button> : null}
                 </fieldset>
               );
             })}

@@ -57,7 +57,7 @@ export function StepButtons({ actions, path, invalidate, needsComment }: { actio
 
 const conditionStyle: Record<string, string> = {
   caries: "bg-danger-600 text-white",
-  fracture: "bg-warning-50 text-warning-700 border-warning-700",
+  fracture: "bg-warning-50 text-warning-text border-warning-700",
   missing: "bg-surface-sunken text-text-muted line-through",
   restoration: "bg-brand-600 text-white",
   sound: "bg-success-600 text-white",
@@ -78,7 +78,7 @@ export function Odontogram({ teeth, selected, onSelect, primary }: { teeth: Toot
           <button key={n} type="button" onClick={() => onSelect(n)} aria-pressed={selected === n}
             aria-label={`Tooth ${n}${state ? `: ${state.condition}${state.surfaces ? ` (${state.surfaces})` : ""}` : ""}`}
             className={`flex h-12 w-9 flex-col items-center justify-center rounded-md border text-xs font-medium transition ${i === numbers.length / 2 ? "ml-3" : ""}
-              ${state ? conditionStyle[state.condition] ?? "bg-brand-700 text-white" : "bg-surface-raised"} ${selected === n ? "ring-2 ring-brand-600 ring-offset-1" : "border-border"}`}>
+              ${state ? conditionStyle[state.condition] ?? "bg-brand-800 text-white" : "bg-surface-raised"} ${selected === n ? "ring-2 ring-brand-600 ring-offset-1" : "border-border"}`}>
             <span>{n}</span>
             {state?.surfaces ? <span className="text-[10px] opacity-80">{state.surfaces}</span> : null}
           </button>
@@ -106,7 +106,7 @@ export function DentalHomePage() {
         {due.data ? (
           <DataTable caption="Recalls due" rows={due.data} rowKey={(r) => r.id} empty={<EmptyState icon={<Bell />} title="No recalls due" />}
             columns={[
-              { header: "Patient", cell: (r) => <Link className="font-medium text-brand-700 hover:underline" to={`/clinic/dental/patients/${r.patientId}`}>{r.patientName} ({r.mrn})</Link> },
+              { header: "Patient", cell: (r) => <Link className="font-medium text-link hover:underline" to={`/clinic/dental/patients/${r.patientId}`}>{r.patientName} ({r.mrn})</Link> },
               { header: "Due", cell: (r) => (r.overdue ? <Badge tone="danger">Overdue · {dateOnly(r.dueOn)}</Badge> : dateOnly(r.dueOn)) },
               { header: "Reason", cell: (r) => r.reason },
             ]} />
@@ -291,8 +291,8 @@ export function SpecialtyLinks({ patientId, dental, vision }: { patientId: strin
   return (
     <Card title="Specialty records" icon={<ClipboardPlus />}>
       <div className="flex flex-wrap gap-3">
-        {dental ? <Link className="inline-flex items-center gap-2 font-medium text-brand-700 hover:underline" to={`/clinic/dental/patients/${patientId}`}><Toothbrush className="size-4" /> Dental chart</Link> : null}
-        {vision ? <Link className="inline-flex items-center gap-2 font-medium text-brand-700 hover:underline" to={`/clinic/vision/patients/${patientId}`}><Eye className="size-4" /> Eye record</Link> : null}
+        {dental ? <Link className="inline-flex items-center gap-2 font-medium text-link hover:underline" to={`/clinic/dental/patients/${patientId}`}><Toothbrush className="size-4" /> Dental chart</Link> : null}
+        {vision ? <Link className="inline-flex items-center gap-2 font-medium text-link hover:underline" to={`/clinic/vision/patients/${patientId}`}><Eye className="size-4" /> Eye record</Link> : null}
       </div>
     </Card>
   );

@@ -149,7 +149,7 @@ export function EstimateTable({ rows, showPatient = true }: { rows: EstimateSumm
   return (
     <DataTable caption="Estimates" rows={rows} rowKey={(e) => e.id} empty={<EmptyState icon={<Search />} title="No estimates" />}
       columns={[
-        { header: "Number", cell: (e) => <Link className="font-mono font-medium text-brand-700 hover:underline" to={`/clinic/estimates/${e.id}`}>{e.number}</Link> },
+        { header: "Number", cell: (e) => <Link className="font-mono font-medium text-link hover:underline" to={`/clinic/estimates/${e.id}`}>{e.number}</Link> },
         ...(showPatient ? [{ header: "Patient", cell: (e: EstimateSummary) => `${e.patientName} (${e.mrn})` }] : []),
         { header: "Total", cell: (e) => money(e.totalMinor, e.currency) },
         { header: "Valid until", cell: (e) => dateOnly(e.validUntil) },
@@ -317,7 +317,7 @@ function ToInvoice({ e, path }: { e: Estimate; path: string }) {
   const navigate = useNavigate();
   const s = useSubmit([path], "Invoice created");
   if (e.invoiceId) {
-    return <Link className="inline-flex items-center gap-2 font-medium text-brand-700 hover:underline" to={`/clinic/billing/${e.invoiceId}`}><Receipt className="size-4" /> Open invoice {e.invoiceNumber}</Link>;
+    return <Link className="inline-flex items-center gap-2 font-medium text-link hover:underline" to={`/clinic/billing/${e.invoiceId}`}><Receipt className="size-4" /> Open invoice {e.invoiceNumber}</Link>;
   }
 
   return (

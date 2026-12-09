@@ -21,7 +21,7 @@ function Citations({ items }: { items: AiCitation[] }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold">[{c.number}]</span>
             {c.available
-              ? <Link className="font-medium text-brand-700 hover:underline" to={`/documents/${c.documentId}`}>{c.title}</Link>
+              ? <Link className="font-medium text-link hover:underline" to={`/documents/${c.documentId}`}>{c.title}</Link>
               : <span className="text-text-muted">{c.title}</span>}
             <span className="text-xs text-text-muted">v{c.documentVersion}</span>
             {c.superseded ? <Badge tone="warning">newer version exists</Badge> : null}
@@ -75,7 +75,7 @@ export function AssistantPage() {
       <div role="tablist" aria-label="Assistant sections" className="flex gap-2 border-b border-border">
         {([["ask", "Ask", <MessageSquareText key="i" className="size-4" />], ["review", "Review queue", <ClipboardCheck key="i" className="size-4" />], ["sources", "Knowledge sources", <Library key="i" className="size-4" />]] as const).map(([id, label, icon]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-            className={`-mb-px flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium ${tab === id ? "border-brand-600 text-brand-700" : "border-transparent text-text-muted hover:text-text"}`}>
+            className={`-mb-px flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium ${tab === id ? "border-brand-600 text-link" : "border-transparent text-text-muted hover:text-text"}`}>
             {icon}{label}
           </button>
         ))}
@@ -181,7 +181,7 @@ function SourcesTab() {
           <DataTable caption="Knowledge sources" rows={indexed.data} rowKey={(d) => d.documentId}
             empty={<EmptyState icon={<Library />} title="No sources yet" description="Add text documents from the library." />}
             columns={[
-              { header: "Document", cell: (d) => <Link className="font-medium text-brand-700 hover:underline" to={`/documents/${d.documentId}`}>{d.title}</Link> },
+              { header: "Document", cell: (d) => <Link className="font-medium text-link hover:underline" to={`/documents/${d.documentId}`}>{d.title}</Link> },
               { header: "Version", cell: (d) => `v${d.documentVersion}` },
               { header: "Passages", cell: (d) => d.chunks },
               { header: "Flagged", cell: (d) => (d.flagged > 0 ? <Badge tone="danger">{d.flagged} withheld</Badge> : "—") },

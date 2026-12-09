@@ -62,7 +62,7 @@ export function PatientImportPage() {
             <li>Dates as 2025-01-31 or 31/01/2025.</li>
             <li>Consent is not imported: record it when the patient next visits.</li>
           </ul>
-          <a className="mt-3 inline-block text-sm text-brand-700 hover:underline" download="patients-sample.csv"
+          <a className="mt-3 inline-block text-sm text-link hover:underline" download="patients-sample.csv"
             href={`data:text/csv;charset=utf-8,${encodeURIComponent(SAMPLE)}`}>{t("Download a sample file")}</a>
         </Card>
       </div>

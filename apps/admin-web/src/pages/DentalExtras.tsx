@@ -35,7 +35,7 @@ const emptyDraft = (): Draft => ({ missing: false, depth: Array(6).fill(""), rec
 const touched = (d: Draft) => d.missing || d.depth.some(Boolean) || d.recession.some(Boolean) || d.bleeding.some(Boolean) || d.mobility !== "" || d.furcation !== "";
 
 function depthTone(d: number | null) {
-  return d === null ? "" : d >= 6 ? "bg-danger-600 text-white" : d >= 4 ? "bg-warning-50 text-warning-700" : "";
+  return d === null ? "" : d >= 6 ? "bg-danger-600 text-white" : d >= 4 ? "bg-warning-50 text-warning-text" : "";
 }
 
 export function PerioCard({ patientId, canWrite }: { patientId: string; canWrite: boolean }) {
@@ -92,7 +92,7 @@ function PerioView({ exam }: { exam: PerioExam }) {
                       const s = x.sites[i]!;
                       return (
                         <span key={i} className={`w-4 rounded-sm ${depthTone(s.depth)}`} title={`${SITE_NAMES[i]}: ${s.depth ?? "—"} mm${s.bleeding ? `, ${t("bleeding")}` : ""}`}>
-                          {s.depth ?? "–"}{s.bleeding ? <span className="text-danger-600" aria-label={t("bleeding")}>•</span> : null}
+                          {s.depth ?? "–"}{s.bleeding ? <span className="text-danger-text" aria-label={t("bleeding")}>•</span> : null}
                         </span>
                       );
                     })}
@@ -243,7 +243,7 @@ function LabOrderItem({ order: o, canWrite, invalidate }: { order: LabOrder; can
         {o.labName}{o.shade ? ` · ${t("shade")} ${o.shade}` : ""}{o.material ? ` · ${o.material}` : ""}{o.dueOn ? ` · ${t("needed by {date}", { date: dateOnly(o.dueOn) })}` : ""}
       </p>
       {o.instructions ? <p className="mt-1">{o.instructions}</p> : null}
-      {o.cancelReason ? <p className="mt-1 text-danger-600">{t("Cancelled:")} {o.cancelReason}</p> : null}
+      {o.cancelReason ? <p className="mt-1 text-danger-text">{t("Cancelled:")} {o.cancelReason}</p> : null}
       {canWrite && o.actions.length ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {o.actions.filter((a) => a !== "cancel").map((a) => (
@@ -320,7 +320,7 @@ export function OpenLabOrdersCard() {
       {open.data ? (
         <DataTable caption={t("Lab work in progress")} rows={open.data} rowKey={(o) => o.id} empty={<EmptyState icon={<FlaskConical />} title={t("No lab work in progress")} />}
           columns={[
-            { header: t("Patient"), cell: (o) => <Link className="font-medium text-brand-700 hover:underline" to={`/clinic/dental/patients/${o.patientId}`}>{o.patientName} ({o.mrn})</Link> },
+            { header: t("Patient"), cell: (o) => <Link className="font-medium text-link hover:underline" to={`/clinic/dental/patients/${o.patientId}`}>{o.patientName} ({o.mrn})</Link> },
             { header: t("Work"), cell: (o) => `${o.number} · ${o.workType}` },
             { header: t("Laboratory"), cell: (o) => o.labName },
             { header: t("Status"), cell: (o) => <Badge tone={statusTone(o.status)}>{t(statusLabel[o.status] ?? o.status)}</Badge> },

@@ -25,8 +25,14 @@ export function AppShell({
   children,
   renderLink,
   footer,
+  brand,
+  search,
 }: {
   productName: string;
+  /** Replaces the product logo at the top of the sidebar (e.g. the organization's own logo and name). */
+  brand?: ReactNode;
+  /** Shown at the left of the top bar (e.g. a global search box). */
+  search?: ReactNode;
   sections: NavSection[];
   topBar?: ReactNode;
   children: ReactNode;
@@ -75,7 +81,7 @@ export function AppShell({
       </a>
 
       <aside aria-label="Sidebar" className="hidden w-64 shrink-0 flex-col bg-sidebar md:flex">
-        <div className="px-5 py-5"><Logo product={productName} /></div>
+        <div className="border-b border-white/10 px-5 py-5">{brand ?? <Logo product={productName} />}</div>
         {nav}
         {footer ? <div className="border-t border-white/10 px-5 py-4 text-xs text-sidebar-muted">{footer}</div> : null}
       </aside>
@@ -85,7 +91,7 @@ export function AppShell({
           <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
           <aside aria-label="Mobile sidebar" className="absolute inset-y-0 left-0 flex w-72 flex-col bg-sidebar">
             <div className="flex items-center justify-between px-5 py-5">
-              <Logo product={productName} />
+              {brand ?? <Logo product={productName} />}
               <button type="button" className="rounded p-1 text-sidebar-text" aria-label="Close menu" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button>
             </div>
             {nav}
@@ -96,9 +102,10 @@ export function AppShell({
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-surface-raised/90 px-4 backdrop-blur md:px-8">
           <button type="button" className="rounded p-1.5 md:hidden" aria-label="Open menu" onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></button>
-          <div className="flex flex-1 items-center justify-end gap-3">{topBar}</div>
+          <div className="min-w-0 flex-1">{search}</div>
+          <div className="flex shrink-0 items-center justify-end gap-3">{topBar}</div>
         </header>
-        <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 md:px-8">
+        <main id="main" className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 md:px-8 md:py-8">
           {children}
         </main>
       </div>

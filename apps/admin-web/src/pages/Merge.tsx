@@ -16,7 +16,7 @@ export function MergedNotice({ patient }: { patient: Patient }) {
   return (
     <Alert tone="warning" title={`This record was merged into ${patient.mergedIntoMrn ?? "another record"}`}>
       Its history is shown on the surviving record, and nothing new can be added here.{" "}
-      <Link className="font-medium text-brand-700 hover:underline" to={`/clinic/patients/${patient.mergedIntoId}`}>Open {patient.mergedIntoMrn}</Link>
+      <Link className="font-medium text-link hover:underline" to={`/clinic/patients/${patient.mergedIntoId}`}>Open {patient.mergedIntoMrn}</Link>
     </Alert>
   );
 }
@@ -36,9 +36,9 @@ export function MergedRecordsCard({ patient, path, canMerge }: { patient: Patien
         <ul className="space-y-3">
           {records.map((r) => (
             <li key={r.mergeId} className="text-sm">
-              <Link className="font-medium text-brand-700 hover:underline" to={`/clinic/patients/${r.patientId}`}>{r.mrn}</Link> {r.name}
+              <Link className="font-medium text-link hover:underline" to={`/clinic/patients/${r.patientId}`}>{r.mrn}</Link> {r.name}
               <span className="block text-xs text-text-muted">Merged {formatDate(r.mergedAt)} · {r.reason}</span>
-              {canMerge && undoing !== r.mergeId ? <button type="button" className="mt-1 text-xs text-brand-700 hover:underline" onClick={() => { setUndoing(r.mergeId); setReason(""); }}>Undo merge</button> : null}
+              {canMerge && undoing !== r.mergeId ? <button type="button" className="mt-1 text-xs text-link hover:underline" onClick={() => { setUndoing(r.mergeId); setReason(""); }}>Undo merge</button> : null}
               {undoing === r.mergeId ? (
                 <form className="mt-2 space-y-2" onSubmit={(e) => void s.run(e, async () => { await post(`${API}/patient-merges/${r.mergeId}/undo`, { reason }); setUndoing(null); })}>
                   <TextField label="Why undo this merge?" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} required />

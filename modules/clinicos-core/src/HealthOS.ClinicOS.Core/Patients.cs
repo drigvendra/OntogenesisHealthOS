@@ -51,7 +51,8 @@ public sealed partial class PatientService(ClinicDbContext db, ClinicNames names
         {
             var like = "%" + text.Replace("%", "", StringComparison.Ordinal).Replace("_", "", StringComparison.Ordinal) + "%";
             query = query.Where(p => p.Mrn == text.ToUpperInvariant() || EF.Functions.ILike(p.FamilyName, like) || EF.Functions.ILike(p.GivenName, like)
-                                     || EF.Functions.ILike(p.FamilyName + " " + p.GivenName, like) || EF.Functions.ILike(p.GivenName + " " + p.FamilyName, like));
+                                     || EF.Functions.ILike(p.FamilyName + " " + p.GivenName, like) || EF.Functions.ILike(p.GivenName + " " + p.FamilyName, like)
+                                     || EF.Functions.ILike(p.Mrn, like) || (p.Phone != null && EF.Functions.ILike(p.Phone, like)));
         }
 
         var rows = await query.OrderBy(p => p.FamilyName).ThenBy(p => p.GivenName).Take(50)

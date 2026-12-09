@@ -159,7 +159,7 @@ function SignForm({ action, path, invalidate, onClose }: { action: QWorkflowActi
         <div className="mt-4">
           <Alert tone="warning" title="Sign in again to sign">
             Signing needs a sign-in with multi-factor authentication within the last 5 minutes.
-            <div className="mt-3"><a className="font-medium text-brand-700 underline" href={loginUrl(window.location.pathname, true)}>Sign in again</a></div>
+            <div className="mt-3"><a className="font-medium text-link underline" href={loginUrl(window.location.pathname, true)}>Sign in again</a></div>
           </Alert>
         </div>
       ) : null}
@@ -228,7 +228,7 @@ export function QualityOverviewPage() {
 function QuickLink({ to, icon, title, text }: { to: string; icon: ReactNode; title: string; text: string }) {
   return (
     <Link to={to} className="group rounded-xl border border-border bg-surface-raised p-5 shadow-sm transition hover:border-brand-600 hover:shadow">
-      <span className="flex items-center gap-2 font-semibold text-text [&_svg]:size-5 [&_svg]:text-brand-600">{icon}{title}</span>
+      <span className="flex items-center gap-2 font-semibold text-text [&_svg]:size-5 [&_svg]:text-link">{icon}{title}</span>
       <span className="mt-2 block text-sm text-text-muted">{text}</span>
     </Link>
   );
@@ -267,7 +267,7 @@ export function QualityDocumentsPage() {
             <DataTable caption="Controlled documents" rows={docs.data} rowKey={(d) => d.id}
               empty={<EmptyState icon={<Search />} title="No documents" description={caps?.author ? "Create the first document with the form on this page." : "Nothing has been published for you yet."} />}
               columns={[
-                { header: "Number", cell: (d) => <Link className="font-mono font-medium text-brand-700 hover:underline" to={`/quality/documents/${d.id}`}>{d.number}</Link> },
+                { header: "Number", cell: (d) => <Link className="font-mono font-medium text-link hover:underline" to={`/quality/documents/${d.id}`}>{d.number}</Link> },
                 { header: "Title", cell: (d) => d.title },
                 { header: "Type", cell: (d) => typeLabel[d.type] ?? d.type },
                 { header: "Status", cell: (d) => <DocumentStatus d={d} /> },
@@ -550,7 +550,7 @@ export function TrainingPage() {
             <DataTable caption="Training records" rows={all.data} rowKey={(a) => a.id} empty="No training records."
               columns={[
                 { header: "Person", cell: (a) => a.userName ?? a.userId.slice(0, 8) },
-                { header: "Document", cell: (a) => <Link className="font-mono text-brand-700 hover:underline" to={`/quality/documents/${a.documentId}`}>{a.documentNumber}</Link> },
+                { header: "Document", cell: (a) => <Link className="font-mono text-link hover:underline" to={`/quality/documents/${a.documentId}`}>{a.documentNumber}</Link> },
                 { header: "Revision", cell: (a) => a.revision },
                 { header: "Due", cell: (a) => formatDay(a.dueAt) },
                 { header: "Status", cell: (a) => <Badge tone={trainingTone(a.status)}>{a.status}</Badge> },
@@ -602,7 +602,7 @@ export function DeviationsPage() {
             <DataTable caption="Deviations" rows={list.data} rowKey={(d) => d.id}
               empty={<EmptyState icon={<CheckCircle2 />} title={openOnly ? "No open deviations" : "No deviations"} description="Reported deviations appear here." />}
               columns={[
-                { header: "Number", cell: (d) => <Link className="font-mono font-medium text-brand-700 hover:underline" to={`/quality/deviations/${d.id}`}>{d.number}</Link> },
+                { header: "Number", cell: (d) => <Link className="font-mono font-medium text-link hover:underline" to={`/quality/deviations/${d.id}`}>{d.number}</Link> },
                 { header: "Title", cell: (d) => d.title },
                 { header: "Impact", cell: (d) => <Badge tone={impactTone(d.impact)}>{d.impact}</Badge> },
                 { header: "Stage", cell: (d) => (d.closed ? <Badge tone="success">{d.stateLabel}</Badge> : <Badge tone="info">{d.stateLabel}</Badge>) },
@@ -672,7 +672,7 @@ export function DeviationPage() {
                   <Field label="What happened" wide>{d.description}</Field>
                   <Field label="Immediate action">{d.immediateAction ?? "—"}</Field>
                   <Field label="Occurred">{formatDate(d.occurredAt)}</Field>
-                  {d.relatedDocumentId ? <Field label="Related document"><Link className="text-brand-700 hover:underline" to={`/quality/documents/${d.relatedDocumentId}`}>{d.relatedDocumentNumber}</Link></Field> : null}
+                  {d.relatedDocumentId ? <Field label="Related document"><Link className="text-link hover:underline" to={`/quality/documents/${d.relatedDocumentId}`}>{d.relatedDocumentNumber}</Link></Field> : null}
                 </dl>
               </Card>
               <RootCause d={d} path={path} invalidate={invalidate} canEdit={!!caps?.manageDeviations && !d.closed} />

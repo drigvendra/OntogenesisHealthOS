@@ -110,7 +110,7 @@ export function ClinicHomePage() {
         ) : null}
       </div>
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <Card title={t("Today")} icon={<CalendarDays />} actions={<Link className="text-sm font-medium text-brand-700 hover:underline" to="/clinic/appointments">{t("Full schedule")}</Link>}>
+        <Card title={t("Today")} icon={<CalendarDays />} actions={<Link className="text-sm font-medium text-link hover:underline" to="/clinic/appointments">{t("Full schedule")}</Link>}>
           <QueryState error={today.error} isPending={today.isPending} label={t("appointments")} />
           {today.data ? <AppointmentTable rows={today.data} caps={caps} /> : null}
         </Card>
@@ -138,7 +138,7 @@ function PatientSearch() {
           {results.data.length === 0 ? <li className="py-2 text-text-muted">{t("No matching patients.")}</li> : null}
           {results.data.map((p) => (
             <li key={p.id} className="py-2">
-              <Link className="font-medium text-brand-700 hover:underline" to={`/clinic/patients/${p.id}`}>{p.familyName}, {p.givenName}</Link>
+              <Link className="font-medium text-link hover:underline" to={`/clinic/patients/${p.id}`}>{p.familyName}, {p.givenName}</Link>
               <span className="ml-2 text-text-muted">{p.mrn} · {t("born {date}", { date: dateOnly(p.dateOfBirth) })}</span>
             </li>
           ))}
@@ -157,7 +157,7 @@ export function PatientsPage() {
     <div className="space-y-6">
       <BackLink to="/clinic" label={t("Clinic")} />
       <PageHeader icon={<Users />} title={t("Patients")} description={t("Search the register or add a new patient. Opening a patient's record is logged in the audit trail.")}
-        actions={caps?.importPatients ? <Link to="/clinic/patients/import" className="text-sm font-medium text-brand-700 hover:underline">{t("Import from a spreadsheet")}</Link> : undefined} />
+        actions={caps?.importPatients ? <Link to="/clinic/patients/import" className="text-sm font-medium text-link hover:underline">{t("Import from a spreadsheet")}</Link> : undefined} />
       <SyntheticNotice />
       <div className="grid gap-6 lg:grid-cols-2">
         <PatientSearch />
@@ -236,7 +236,7 @@ export function PatientPage() {
               <Card title="Encounters" icon={<Stethoscope />}>
                 <DataTable caption="Encounters" rows={c.encounters} rowKey={(e) => e.id} empty="No encounters yet."
                   columns={[
-                    { header: "Date", cell: (e) => <Link className="font-medium text-brand-700 hover:underline" to={`/clinic/encounters/${e.id}`}>{formatDate(e.startedAt)}</Link> },
+                    { header: "Date", cell: (e) => <Link className="font-medium text-link hover:underline" to={`/clinic/encounters/${e.id}`}>{formatDate(e.startedAt)}</Link> },
                     { header: "Practitioner", cell: (e) => e.practitionerName },
                     { header: "Status", cell: (e) => <Badge tone={e.status === "closed" ? "success" : "info"}>{e.status}</Badge> },
                     { header: "Note", cell: (e) => (e.noteStatus === "signed" ? <Badge tone="success">signed</Badge> : e.noteStatus ? <Badge tone="warning">draft</Badge> : "—") },
@@ -382,7 +382,7 @@ function AppointmentTable({ rows, caps, showPatient = true }: { rows: Appointmen
       empty={<EmptyState icon={<CalendarDays />} title={t("No appointments")} />}
       columns={[
         { header: t("Time"), cell: (a) => <span>{showPatient ? time(a.startsAt) : formatDate(a.startsAt)}</span> },
-        ...(showPatient ? [{ header: t("Patient"), cell: (a: Appointment) => <Link className="font-medium text-brand-700 hover:underline" to={`/clinic/patients/${a.patientId}`}>{a.patientName}</Link> }] : []),
+        ...(showPatient ? [{ header: t("Patient"), cell: (a: Appointment) => <Link className="font-medium text-link hover:underline" to={`/clinic/patients/${a.patientId}`}>{a.patientName}</Link> }] : []),
         { header: t("Practitioner"), cell: (a) => a.practitionerName },
         { header: t("Status"), cell: (a) => <Badge tone={apptTone(a.status)}>{t(a.status)}</Badge> },
         { header: t("Actions"), cell: (a) => <AppointmentActions a={a} caps={caps} /> },
@@ -399,7 +399,7 @@ function AppointmentActions({ a, caps }: { a: Appointment; caps: ClinicCapabilit
   const [reason, setReason] = useState("");
   const act = (action: string, body: unknown = {}) =>
     void s.run(null, () => post(`${API}/appointments/${a.id}/${action}`, body)).then(async (ok) => { if (ok) await qc.invalidateQueries(); });
-  if (a.encounterId) return <Link className="text-sm font-medium text-brand-700 hover:underline" to={`/clinic/encounters/${a.encounterId}`}>{t("Open encounter")}</Link>;
+  if (a.encounterId) return <Link className="text-sm font-medium text-link hover:underline" to={`/clinic/encounters/${a.encounterId}`}>{t("Open encounter")}</Link>;
   return (
     <div className="flex flex-wrap items-center gap-2">
       {caps?.manageAppointments && a.status === "booked" ? <Button variant="secondary" icon={<LogIn />} disabled={s.busy} onClick={() => act("check-in")}>{t("Check in")}</Button> : null}
@@ -568,7 +568,7 @@ function SignNote({ path, invalidate }: { path: string; invalidate: string[] }) 
       {code === "REAUTH_REQUIRED" ? (
         <div className="mt-3"><Alert tone="warning" title="Sign in again to sign">
           Signing needs a multi-factor sign-in within the last 5 minutes.
-          <div className="mt-2"><a className="font-medium text-brand-700 underline" href={loginUrl(window.location.pathname, true)}>Sign in again</a></div>
+          <div className="mt-2"><a className="font-medium text-link underline" href={loginUrl(window.location.pathname, true)}>Sign in again</a></div>
         </Alert></div>
       ) : null}
       <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={(e) => void s.run(e, () => post(`${path}/note/sign`, { signatureMeaning: meaning }))}>
@@ -610,7 +610,7 @@ function FollowUpRow({ f, invalidate, canManage, showPatient }: { f: FollowUp; i
         {f.status !== "open" ? <Badge tone="success">{f.status}</Badge> : f.overdue ? <Badge tone="danger">Overdue · {dateOnly(f.dueOn)}</Badge> : <Badge>Due {dateOnly(f.dueOn)}</Badge>}
       </div>
       <p className="mt-1 text-xs text-text-muted">
-        {showPatient ? <><Link className="text-brand-700 hover:underline" to={`/clinic/patients/${f.patientId}`}>{f.patientName}</Link> · </> : null}
+        {showPatient ? <><Link className="text-link hover:underline" to={`/clinic/patients/${f.patientId}`}>{f.patientName}</Link> · </> : null}
         {f.assignedToName ? `Assigned to ${f.assignedToName}` : "Unassigned"}{f.outcome ? ` · Outcome: ${f.outcome}` : ""}
       </p>
       {canManage && f.status === "open" ? (
@@ -670,7 +670,7 @@ export function InvoiceTable({ rows, showPatient = true }: { rows: InvoiceSummar
   return (
     <DataTable caption="Invoices" rows={rows} rowKey={(i) => i.id} empty="No invoices."
       columns={[
-        { header: "Number", cell: (i) => <Link className="font-mono font-medium text-brand-700 hover:underline" to={`/clinic/billing/${i.id}`}>{i.number}</Link> },
+        { header: "Number", cell: (i) => <Link className="font-mono font-medium text-link hover:underline" to={`/clinic/billing/${i.id}`}>{i.number}</Link> },
         ...(showPatient ? [{ header: "Patient", cell: (i: InvoiceSummary) => `${i.patientName} (${i.mrn})` }] : []),
         { header: "Total", cell: (i) => money(i.totalMinor, i.currency) },
         { header: "Balance", cell: (i) => (i.status === "issued" ? money(i.balanceMinor, i.currency) : "—") },

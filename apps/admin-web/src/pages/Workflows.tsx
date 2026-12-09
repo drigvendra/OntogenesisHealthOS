@@ -38,7 +38,7 @@ export function WorkflowsPage() {
             <DataTable caption="Workflow items" rows={instances.data} rowKey={(w) => w.id}
               empty={<EmptyState icon={<Workflow />} title="Nothing in progress" description="Start a workflow with the form on this page." />}
               columns={[
-                { header: "Subject", cell: (w) => <Link className="font-medium text-brand-700 hover:underline" to={w.subjectLink ?? `/workflows/${w.id}`}>{w.subjectType} · {w.subjectId}</Link> },
+                { header: "Subject", cell: (w) => <Link className="font-medium text-link hover:underline" to={w.subjectLink ?? `/workflows/${w.id}`}>{w.subjectType} · {w.subjectId}</Link> },
                 { header: "Workflow", cell: (w) => `${w.definitionCode} v${w.definitionVersion}` },
                 { header: "State", cell: (w) => <StateBadge w={w} /> },
                 { header: "Due", cell: (w) => (w.completed ? "—" : formatDate(w.dueAt)) },
@@ -119,7 +119,7 @@ export function WorkflowPage() {
             {wf.data.managedBy && !wf.data.completed ? (
               <Alert tone="info" title={`Managed by ${wf.data.managedBy}`}>
                 This item follows the rules of the module that owns it, so its steps are taken there.
-                {wf.data.subjectLink ? <div className="mt-3"><Link className="font-medium text-brand-700 underline" to={wf.data.subjectLink}>Open it</Link></div> : null}
+                {wf.data.subjectLink ? <div className="mt-3"><Link className="font-medium text-link underline" to={wf.data.subjectLink}>Open it</Link></div> : null}
               </Alert>
             ) : wf.data.completed ? (
               <Alert tone="success" title={`Completed: ${wf.data.stateLabel}`} />
@@ -192,7 +192,7 @@ function SignStep({ path, transition, onClose }: { path: string; transition: Ava
         <div className="mt-4">
           <Alert tone="warning" title="Sign in again to sign">
             For your signature to count, you must have signed in with multi-factor authentication within the last 5 minutes.
-            <div className="mt-3"><a className="font-medium text-brand-700 underline" href={loginUrl(window.location.pathname, true)}>Sign in again</a></div>
+            <div className="mt-3"><a className="font-medium text-link underline" href={loginUrl(window.location.pathname, true)}>Sign in again</a></div>
           </Alert>
         </div>
       ) : null}

@@ -43,7 +43,7 @@ export function VisionHomePage() {
         {due.data ? (
           <DataTable caption={t("Follow-ups due")} rows={due.data} rowKey={(f) => f.id} empty={<EmptyState icon={<Bell />} title={t("No follow-ups due")} />}
             columns={[
-              { header: t("Patient"), cell: (f) => <Link className="font-medium text-brand-700 hover:underline" to={`/clinic/vision/patients/${f.patientId}`}>{f.patientName} ({f.mrn})</Link> },
+              { header: t("Patient"), cell: (f) => <Link className="font-medium text-link hover:underline" to={`/clinic/vision/patients/${f.patientId}`}>{f.patientName} ({f.mrn})</Link> },
               { header: t("Procedure"), cell: (f) => `${f.procedureName} · ${eyeName(f.eye, t)}` },
               { header: t("Due"), cell: (f) => (f.overdue ? <Badge tone="danger">{t("Overdue")} · {dateOnly(f.dueOn)}</Badge> : dateOnly(f.dueOn)) },
               { header: t("Stage"), cell: (f) => f.stateLabel },
@@ -188,7 +188,7 @@ function SpectaclesCard({ record, invalidate }: { record: VisionRecord; invalida
             </p>
             <div className="mt-2"><LensTable rx={rx} /></div>
             {rx.notes ? <p className="mt-2 text-sm">{rx.notes}</p> : null}
-            {rx.voidReason ? <p className="mt-2 text-sm text-danger-600">{t("Voided:")} {rx.voidReason}</p> : null}
+            {rx.voidReason ? <p className="mt-2 text-sm text-danger-text">{t("Voided:")} {rx.voidReason}</p> : null}
             {record.canPrescribeSpectacles && rx.status === "signed" ? (
               <VoidSpectacles patientId={record.patientId} id={rx.id} invalidate={invalidate} />
             ) : null}
@@ -250,7 +250,7 @@ function WriteSpectacles({ patientId, exams, invalidate }: { patientId: string; 
       {code === "REAUTH_REQUIRED" ? (
         <div className="mt-3"><Alert tone="warning" title={t("Sign in again to sign")}>
           {t("Signing needs a multi-factor sign-in within the last 5 minutes.")}
-          <div className="mt-2"><a className="font-medium text-brand-700 underline" href={loginUrl(window.location.pathname, true)}>{t("Sign in again")}</a></div>
+          <div className="mt-2"><a className="font-medium text-link underline" href={loginUrl(window.location.pathname, true)}>{t("Sign in again")}</a></div>
         </Alert></div>
       ) : null}
       <form className="mt-3 grid gap-3 sm:grid-cols-2"

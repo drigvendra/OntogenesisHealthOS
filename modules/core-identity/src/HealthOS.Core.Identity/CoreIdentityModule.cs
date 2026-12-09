@@ -74,6 +74,27 @@ public sealed partial class CoreIdentityModule : HealthOsModule
             .RequireAuthenticatedUser("Every signed-in user may read their own identity.")
             .WithName("GetCurrentUser");
 
+        // What the signed-in member may do in the active tenant, so screens offer only those actions (each endpoint still checks).
+        g.MapGet("/me/permissions", async (ClaimsPrincipal user, IRequestContext ctx, PermissionCatalog catalog, IPermissionEvaluator permissions, CancellationToken ct) =>
+            {
+                if (ctx.TenantId is null)
+                {
+                    return TypedResults.Ok(Array.Empty<string>());
+                }
+
+                var granted = new List<string>();
+                foreach (var p in catalog.TenantScoped.OrderBy(p => p.Code, StringComparer.Ordinal))
+                {
+                    if ((await permissions.EvaluateAsync(user, p.Code, ct)).Granted)
+                    {
+                        granted.Add(p.Code);
+                    }
+                }
+
+                return TypedResults.Ok(granted.ToArray());
+            })
+            .RequireAuthenticatedUser("Every member may read their own permissions in the active tenant.");
+
         g.MapGet("/me/tenants", async (IRequestContext ctx, IAccessControl access, ITenantDirectory tenants, CancellationToken ct) =>
             {
                 if (ctx.UserId is not { } uid)

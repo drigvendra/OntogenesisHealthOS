@@ -168,7 +168,7 @@ function SignPrescription({ encounterId, allergies, invalidate }: { encounterId:
       {code === "REAUTH_REQUIRED" ? (
         <div className="mt-3"><Alert tone="warning" title="Sign in again to sign">
           Signing needs a multi-factor sign-in within the last 5 minutes.
-          <div className="mt-2"><a className="font-medium text-brand-700 underline" href={loginUrl(window.location.pathname, true)}>Sign in again</a></div>
+          <div className="mt-2"><a className="font-medium text-link underline" href={loginUrl(window.location.pathname, true)}>Sign in again</a></div>
         </Alert></div>
       ) : null}
       <form className="mt-3 space-y-3" onSubmit={(e) => void s.run(e, () => post(`${API}/encounters/${encounterId}/prescription/sign`, { signatureMeaning: meaning, allergiesReviewed: reviewed }))}>

@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { fetchSession, loginUrl, logout, put, type CurrentUser, type NavigationItem, type TenantSummary } from "./api";
 import { useApi } from "./common";
+import { BrandTheme, ClinicBrand, PatientSearch, usePermissions } from "./Shell";
 import { LanguageSwitcher, useT } from "./i18n";
 import { HomePage } from "./pages/Home";
 import { StructurePage } from "./pages/Structure";
@@ -84,15 +85,17 @@ function SignedIn({ user }: { user: CurrentUser }) {
   const hasVision = (navigation.data ?? []).some((n) => n.moduleId === "specialty.vision");
 
   const t = useT();
-  const sections: NavSection[] = [
+  const { can } = usePermissions(inTenant);
+  type Item = NavSection["items"][number] & { perm?: string };
+  const sections: { title?: string; items: Item[] }[] = [
     { items: [{ label: t("Home"), href: "/", icon: <Gauge /> }] },
     {
       title: t("Organization"),
       items: inTenant
         ? [
-            { label: t("Organization"), href: "/structure", icon: <Building2 /> },
-            { label: t("Members & roles"), href: "/members", icon: <Users /> },
-            { label: t("Branding & documents"), href: "/organization/branding", icon: <Stamp /> },
+            { label: t("Organization"), href: "/structure", icon: <Building2 />, perm: "core.tenancy.structure.read" },
+            { label: t("Members & roles"), href: "/members", icon: <Users />, perm: "core.identity.users.read" },
+            { label: t("Branding & documents"), href: "/organization/branding", icon: <Stamp />, perm: "core.tenancy.structure.read" },
           ]
         : [],
     },
@@ -100,18 +103,18 @@ function SignedIn({ user }: { user: CurrentUser }) {
       title: t("Clinic"),
       items: inTenant && hasClinic
         ? [
-            { label: t("Clinic overview"), href: "/clinic", icon: <HeartPulse /> },
-            { label: t("Patients"), href: "/clinic/patients", icon: <Users /> },
-            { label: t("Calendar"), href: "/clinic/calendar", icon: <CalendarRange /> },
-            { label: t("Appointments"), href: "/clinic/appointments", icon: <CalendarDays /> },
-            { label: t("Follow-ups"), href: "/clinic/follow-ups", icon: <ListTodo /> },
-            { label: t("Reminders"), href: "/clinic/messages", icon: <BellRing /> },
-            { label: t("Billing"), href: "/clinic/billing", icon: <Wallet /> },
-            { label: t("Estimates"), href: "/clinic/estimates", icon: <ClipboardList /> },
-            { label: t("Price list"), href: "/clinic/price-list", icon: <Tags /> },
+            { label: t("Clinic overview"), href: "/clinic", icon: <HeartPulse />, perm: "clinicos.patients.read" },
+            { label: t("Patients"), href: "/clinic/patients", icon: <Users />, perm: "clinicos.patients.read" },
+            { label: t("Calendar"), href: "/clinic/calendar", icon: <CalendarRange />, perm: "clinicos.patients.read" },
+            { label: t("Appointments"), href: "/clinic/appointments", icon: <CalendarDays />, perm: "clinicos.patients.read" },
+            { label: t("Follow-ups"), href: "/clinic/follow-ups", icon: <ListTodo />, perm: "clinicos.patients.read" },
+            { label: t("Reminders"), href: "/clinic/messages", icon: <BellRing />, perm: "clinicos.appointments.manage" },
+            { label: t("Billing"), href: "/clinic/billing", icon: <Wallet />, perm: "clinicos.billing.manage" },
+            { label: t("Estimates"), href: "/clinic/estimates", icon: <ClipboardList />, perm: "clinicos.billing.manage" },
+            { label: t("Price list"), href: "/clinic/price-list", icon: <Tags />, perm: "clinicos.patients.read" },
             ...(hasDental ? [{ label: t("Dental recalls"), href: "/clinic/dental", icon: <Toothbrush /> }] : []),
             ...(hasVision ? [{ label: t("Eye follow-ups"), href: "/clinic/vision", icon: <Eye /> }] : []),
-            { label: t("Practitioners"), href: "/clinic/practitioners", icon: <Stethoscope /> },
+            { label: t("Practitioners"), href: "/clinic/practitioners", icon: <Stethoscope />, perm: "clinicos.patients.read" },
           ]
         : [],
     },
@@ -130,8 +133,8 @@ function SignedIn({ user }: { user: CurrentUser }) {
       title: t("Work"),
       items: inTenant
         ? [
-            { label: t("Documents"), href: "/documents", icon: <FileText /> },
-            { label: t("Workflows"), href: "/workflows", icon: <Workflow /> },
+            { label: t("Documents"), href: "/documents", icon: <FileText />, perm: "core.documents.files.read" },
+            { label: t("Workflows"), href: "/workflows", icon: <Workflow />, perm: "core.workflows.instances.read" },
             ...(hasAi ? [{ label: t("AI assistant"), href: "/ai", icon: <Bot /> }] : []),
           ]
         : [],
@@ -140,10 +143,10 @@ function SignedIn({ user }: { user: CurrentUser }) {
       title: t("Administration"),
       items: inTenant
         ? [
-            { label: t("Modules"), href: "/modules", icon: <Blocks /> },
-            { label: t("Configuration"), href: "/configuration", icon: <FileCog /> },
-            { label: t("Licenses"), href: "/licenses", icon: <KeyRound /> },
-            { label: t("Audit log"), href: "/audit", icon: <ScrollText /> },
+            { label: t("Modules"), href: "/modules", icon: <Blocks />, perm: "core.modules.status.read" },
+            { label: t("Configuration"), href: "/configuration", icon: <FileCog />, perm: "core.configuration.settings.read" },
+            { label: t("Licenses"), href: "/licenses", icon: <KeyRound />, perm: "core.licensing.entitlements.read" },
+            { label: t("Audit log"), href: "/audit", icon: <ScrollText />, perm: "core.audit.events.read" },
           ]
         : [],
     },
@@ -157,6 +160,9 @@ function SignedIn({ user }: { user: CurrentUser }) {
         : [],
     },
   ];
+  for (const section of sections) {
+    section.items = section.items.filter((i) => !i.perm || can(i.perm));
+  }
   for (const item of sections.flatMap((s) => s.items)) {
     item.current = ["/", "/quality", "/clinic", "/clinic/dental", "/clinic/vision"].includes(item.href) ? location.pathname === item.href : location.pathname.startsWith(item.href);
   }
@@ -164,14 +170,17 @@ function SignedIn({ user }: { user: CurrentUser }) {
   const name = user.displayName ?? user.subjectId;
   return (
     <AppShell
-      productName="HealthOS Admin"
+      productName="HealthOS"
       sections={sections}
+      brand={inTenant ? <ClinicBrand fallback={tenants.data?.find((x) => x.id === user.activeTenantId)?.name ?? "HealthOS"} /> : undefined}
+      search={inTenant && hasClinic && can("clinicos.patients.read") ? <PatientSearch /> : null}
       renderLink={(item, className, content) => (
         <Link to={item.href} aria-current={item.current ? "page" : undefined} className={className}>{content}</Link>
       )}
       footer={<span>{t("Synthetic data only · development environment")}</span>}
       topBar={
         <>
+          {inTenant ? <BrandTheme /> : null}
           <TenantSwitcher user={user} tenants={tenants.data ?? []} />
           {inTenant ? <NotificationBell /> : null}
           <LanguageSwitcher />
@@ -261,7 +270,7 @@ function TenantSwitcher({ user, tenants }: { user: CurrentUser; tenants: TenantS
 
   return (
     <label className="flex items-center gap-2 text-sm">
-      <ShieldCheck className="h-4 w-4 text-brand-600" aria-hidden="true" />
+      <ShieldCheck className="h-4 w-4 text-link" aria-hidden="true" />
       <span className="sr-only sm:not-sr-only text-text-muted">Tenant</span>
       <select
         className="rounded-lg border border-border bg-surface-raised px-3 py-1.5 text-sm shadow-sm"

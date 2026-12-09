@@ -66,8 +66,8 @@ function MemberStatus({ member, self }: { member: Member; self: boolean }) {
             <Button variant="danger" onClick={() => set("suspended")} disabled={s.busy}>Suspend</Button>
             <Button variant="secondary" onClick={() => setConfirming(false)}>Cancel</Button>
           </div>
-        ) : <button type="button" className="block text-xs text-brand-700 hover:underline" onClick={() => setConfirming(true)}>Suspend…</button>
-      ) : <button type="button" className="block text-xs text-brand-700 hover:underline" onClick={() => set("active")} disabled={s.busy}>Reactivate</button>}
+        ) : <button type="button" className="block text-xs text-link hover:underline" onClick={() => setConfirming(true)}>Suspend…</button>
+      ) : <button type="button" className="block text-xs text-link hover:underline" onClick={() => set("active")} disabled={s.busy}>Reactivate</button>}
       <SubmitError error={s.error} />
     </div>
   );
@@ -84,7 +84,7 @@ function MemberRoles({ member, roles, self }: { member: Member; roles: Role[]; s
             <li key={code} className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs">
               {role?.name ?? code}
               {role && !(self && code === "tenant-admin") ? (
-                <button type="button" aria-label={`Remove ${role.name} from ${who(member)}`} className="text-text-muted hover:text-danger-600" disabled={s.busy}
+                <button type="button" aria-label={`Remove ${role.name} from ${who(member)}`} className="text-text-muted hover:text-danger-text" disabled={s.busy}
                   onClick={() => void s.run(null, () => api(`${MEMBERS}/${member.userId}/roles/${role.id}`, { method: "DELETE" }))}>
                   <X className="size-3" aria-hidden="true" />
                 </button>
@@ -148,7 +148,7 @@ function NewRole() {
       </div>
       <fieldset>
         <legend className="text-sm font-medium">Permissions</legend>
-        {s.field("permissions") ? <p className="text-xs text-danger-600">{s.field("permissions")}</p> : null}
+        {s.field("permissions") ? <p className="text-xs text-danger-text">{s.field("permissions")}</p> : null}
         <div className="mt-2 grid gap-1 sm:grid-cols-2">
           {permissions.data?.map((p) => (
             <label key={p.code} className="flex items-start gap-2 text-sm">

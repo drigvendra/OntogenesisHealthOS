@@ -6,7 +6,7 @@ export function PageHeader({ icon, title, description, actions }: { icon?: React
     <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
       <div className="flex items-start gap-4">
         {icon ? (
-          <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 [&>svg]:h-5 [&>svg]:w-5" aria-hidden="true">
+          <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-link [&>svg]:h-5 [&>svg]:w-5" aria-hidden="true">
             {icon}
           </span>
         ) : null}
@@ -25,7 +25,7 @@ export function StatCard({ icon, label, value, hint }: { icon: ReactNode; label:
     <div className="rounded-xl border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]">
       <div className="flex items-center justify-between">
         <p className="text-sm text-text-muted">{label}</p>
-        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-700 [&>svg]:h-4 [&>svg]:w-4" aria-hidden="true">{icon}</span>
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-link [&>svg]:h-4 [&>svg]:w-4" aria-hidden="true">{icon}</span>
       </div>
       <p className="mt-3 text-3xl font-semibold tracking-tight">{value}</p>
       {hint ? <p className="mt-1 text-xs text-text-muted">{hint}</p> : null}
@@ -57,7 +57,7 @@ export function Avatar({ name }: { name: string }) {
 export function HelpPanel({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div role="note" aria-label={title} className="rounded-xl border border-brand-100 bg-brand-50 p-5 text-sm">
-      <p className="mb-2 font-semibold text-brand-900 dark:text-text">{title}</p>
+      <p className="mb-2 font-semibold text-brand-900">{title}</p>
       <div className="space-y-2 text-text">{children}</div>
     </div>
   );
@@ -91,7 +91,7 @@ function ToastItem({ toast, onDone }: { toast: Toast; onDone: () => void }) {
   }, [onDone]);
   return (
     <div className="pointer-events-auto flex items-center gap-3 rounded-lg border border-border bg-surface-raised px-4 py-3 text-sm shadow-lg">
-      <CheckCircle2 className="h-4 w-4 text-success-600" aria-hidden="true" />
+      <CheckCircle2 className="h-4 w-4 text-success-text" aria-hidden="true" />
       <span>{toast.message}</span>
       <button type="button" className="ml-2 text-text-muted hover:text-text" aria-label="Dismiss" onClick={onDone}><X className="h-4 w-4" /></button>
     </div>

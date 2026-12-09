@@ -9,9 +9,9 @@ const LIST = "/api/core/notifications/";
 const UNREAD = "/api/core/notifications/unread-count";
 
 function icon(category: string) {
-  if (category === "workflow.overdue") return <AlarmClock className="size-5 text-danger-600" aria-hidden="true" />;
-  if (category === "workflow.completed") return <CheckCircle2 className="size-5 text-success-600" aria-hidden="true" />;
-  return <Workflow className="size-5 text-brand-700" aria-hidden="true" />;
+  if (category === "workflow.overdue") return <AlarmClock className="size-5 text-danger-text" aria-hidden="true" />;
+  if (category === "workflow.completed") return <CheckCircle2 className="size-5 text-success-text" aria-hidden="true" />;
+  return <Workflow className="size-5 text-link" aria-hidden="true" />;
 }
 
 /** Bell with the unread count; refreshed every minute. */
