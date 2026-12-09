@@ -55,7 +55,7 @@ export function CommandPalette({ entries, searchPatients }: { entries: PaletteEn
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-keyshortcuts="Control+K"
-        className="hidden items-center gap-2 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-text-muted hover:bg-surface-sunken lg:inline-flex">
+        className="hidden shrink-0 items-center gap-2 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-text-muted hover:bg-surface-sunken 2xl:inline-flex">
         <Command className="h-3.5 w-3.5" aria-hidden="true" />{t("Jump to…")}<kbd className="rounded border border-border bg-surface-raised px-1 font-sans text-[10px]">Ctrl K</kbd>
       </button>
       {open ? (

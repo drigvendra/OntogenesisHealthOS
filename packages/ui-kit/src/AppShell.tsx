@@ -104,11 +104,11 @@ export function AppShell({
         </div>
       ) : null}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-surface-raised/90 px-4 backdrop-blur md:px-8">
           <button type="button" className="rounded p-1.5 md:hidden" aria-label="Open menu" onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></button>
-          <div className="min-w-0 flex-1">{search}</div>
-          <div className="flex shrink-0 items-center justify-end gap-3">{topBar}</div>
+          <div className="min-w-[12rem] flex-1">{search}</div>
+          <div className="flex min-w-0 shrink items-center justify-end gap-2">{topBar}</div>
         </header>
         <main id="main" className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 md:px-8 md:py-8">
           {children}

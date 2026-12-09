@@ -206,7 +206,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
           <LanguageSwitcher />
           <DensityToggle />
           <ThemeToggle />
-          <div className="hidden items-center gap-3 border-l border-border pl-3 sm:flex">
+          <div className="hidden items-center gap-3 border-l border-border pl-3 2xl:flex">
             <Avatar name={name} />
             <div className="leading-tight">
               <p className="text-sm font-medium">{name}</p>
@@ -218,7 +218,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
               </p>
             </div>
           </div>
-          <Button variant="ghost" icon={<LogOut />} onClick={() => void logout()}>{t("Sign out")}</Button>
+          <Button variant="ghost" icon={<LogOut />} aria-label={t("Sign out")} title={t("Sign out")} onClick={() => void logout()}><span className="hidden 2xl:inline">{t("Sign out")}</span></Button>
         </>
       }
     >
@@ -299,7 +299,7 @@ function TenantSwitcher({ user, tenants }: { user: CurrentUser; tenants: TenantS
   return (
     <label className="flex items-center gap-2 text-sm">
       <ShieldCheck className="h-4 w-4 text-link" aria-hidden="true" />
-      <span className="sr-only sm:not-sr-only text-text-muted">Tenant</span>
+      <span className="sr-only 2xl:not-sr-only text-text-muted">Tenant</span>
       <select
         className="rounded-lg border border-border bg-surface-raised px-3 py-1.5 text-sm shadow-sm"
         value={user.activeTenantId ?? ""}
