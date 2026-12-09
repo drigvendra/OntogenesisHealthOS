@@ -685,6 +685,21 @@ describe("Specialty packs", () => {
 
     expect(await within(form).findByText("Sign in again to sign")).toBeInTheDocument();
     expect(sent).toEqual([{ examId: "x-1", lensType: "single-vision", usage: "distance", pupillaryDistanceMm: 63, notes: null, signatureMeaning: "Prescribed" }]);
+
+    // Contact lenses: powers start from the examination and are the prescriber's to change; base curve and diameter are added.
+    fireEvent.change(within(form).getByLabelText("Prescription for"), { target: { value: "contact-lenses" } });
+    const right = within(form).getByRole("group", { name: "Right eye (OD)" });
+    expect(within(right).getByLabelText("Sphere (D)")).toHaveValue("-1.25");
+    fireEvent.change(within(right).getByLabelText("Sphere (D)"), { target: { value: "-1.00" } });
+    fireEvent.change(within(form).getByLabelText("Replacement"), { target: { value: "daily" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Sign prescription" }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual({
+      kind: "contact-lenses", examId: "x-1", lensType: "soft", usage: "daily-wear", replacement: "daily", lensBrand: null,
+      right: { sphere: -1, cylinder: -0.5, axis: 90, add: null, baseCurve: 8.6, diameter: 14.2 },
+      left: { sphere: -1, cylinder: null, axis: null, add: null, baseCurve: 8.6, diameter: 14.2 },
+      notes: null, signatureMeaning: "Prescribed",
+    });
     await expectNoAxeViolations(container);
   });
 });

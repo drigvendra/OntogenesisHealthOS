@@ -166,6 +166,55 @@ public sealed class SpectacleApiTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_contact_lens_prescription_carries_the_prescribers_powers_and_fit_and_is_final_like_spectacles()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var c = await EyeClinicAsync();
+        var p = await PatientAsync(c);
+        var fresh = _api.As(c.Admin, c.Tenant, authenticatedAt: DateTimeOffset.UtcNow);
+        var exam = (await Ok<VisionRecordDto>(await fresh.PostAsJsonAsync($"/api/specialty/vision/patients/{p}/exams",
+            new { eyes = new[] { Eye("right", -4.50m, -1.25m, 180), Eye("left", -4.25m) } }, Ct))).Exams.Single();
+        Task<HttpResponseMessage> Sign(object body) => fresh.PostAsJsonAsync($"/api/specialty/vision/patients/{p}/spectacles", body, Ct);
+
+        // Fit values are required per eye with a power and must be in range; spectacle-only fields are refused.
+        var bad = await Sign(new
+        {
+            kind = "contact-lenses", examId = exam.Id, lensType = "soft-toric", usage = "daily-wear", replacement = "monthly", pupillaryDistanceMm = 62m,
+            right = new { sphere = -4.25m, cylinder = -1.25m, axis = 180, baseCurve = 11.0m, diameter = 14.5m }, signatureMeaning = "Prescribed",
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        var problems = await bad.Content.ReadAsStringAsync(Ct);
+        Assert.Contains("right.baseCurve", problems, StringComparison.Ordinal);
+        Assert.Contains("pupillaryDistanceMm", problems, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Sign(new { kind = "contact-lenses", examId = exam.Id, lensType = "soft", usage = "daily-wear", replacement = "monthly", signatureMeaning = "Prescribed" })).StatusCode);
+
+        var cl = await Ok<SpectaclePrescriptionDto>(await Sign(new
+        {
+            kind = "contact-lenses", examId = exam.Id, lensType = "soft-toric", usage = "daily-wear", replacement = "monthly", lensBrand = "Synthetic Toric 30",
+            right = new { sphere = -4.25m, cylinder = -1.25m, axis = 180, baseCurve = 8.6m, diameter = 14.5m },
+            left = new { sphere = -4.00m, baseCurve = 8.6m, diameter = 14.2m }, signatureMeaning = "Prescribed",
+        }));
+        Assert.Matches(@"^CL-\d{4}-0001$", cl.Number);
+        Assert.Equal(("contact-lenses", "monthly", "Synthetic Toric 30"), (cl.Kind, cl.Replacement, cl.LensBrand));
+        Assert.Equal((-4.25m, 8.6m, 14.5m), (cl.Right!.Sphere!.Value, cl.Right.BaseCurve!.Value, cl.Right.Diameter!.Value));
+        Assert.Null(cl.Left!.Cylinder);
+
+        // Spectacles from the same exam keep their own numbering.
+        var spectacles = await Ok<SpectaclePrescriptionDto>(await Sign(new { examId = exam.Id, lensType = "single-vision", usage = "distance", signatureMeaning = "Prescribed" }));
+        Assert.Matches(@"^SP-\d{4}-0001$", spectacles.Number);
+        Assert.Equal(-4.50m, spectacles.Right!.Sphere);
+
+        var pdf = await fresh.GetAsync($"/api/specialty/vision/patients/{p}/spectacles/{cl.Id}/pdf", Ct);
+        Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+
+        await using var conn = new NpgsqlConnection(db.AppConnectionString);
+        await conn.OpenAsync(Ct);
+        await PostgresFixture.Exec(conn, $"SET ROLE \"{db.Roles.ForModuleSchema(VisionDbContext.SchemaName)}\"");
+        await PostgresFixture.Exec(conn, $"SET app.tenant_id = '{c.Tenant}'");
+        Assert.Equal("23514", (await Assert.ThrowsAsync<PostgresException>(() => PostgresFixture.Exec(conn, $"UPDATE specialty_vision.spectacle_prescription SET right_base_curve = 8.4 WHERE id = '{cl.Id}'"))).SqlState);
+    }
+
+    [Fact]
     public async Task Only_permitted_prescribers_sign_and_prescriptions_stay_inside_their_clinic()
     {
         PostgresFixture.SkipIfUnavailable();

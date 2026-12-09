@@ -103,6 +103,13 @@ public sealed class SpectaclePrescription
     public Guid? VoidedBy { get; set; }
     public Guid? CoreDocumentId { get; set; }
     public string? DocumentSha256 { get; set; }
+    public string Kind { get; set; } = "spectacles";
+    public decimal? RightBaseCurve { get; set; }
+    public decimal? RightDiameter { get; set; }
+    public decimal? LeftBaseCurve { get; set; }
+    public decimal? LeftDiameter { get; set; }
+    public string? LensBrand { get; set; }
+    public string? Replacement { get; set; }
 }
 
 public sealed class VisionDbContext(DbContextOptions<VisionDbContext> options) : ModuleDbContext(options)
@@ -195,6 +202,13 @@ public sealed class VisionDbContext(DbContextOptions<VisionDbContext> options) :
             e.Property(x => x.VoidedBy).HasColumnName("voided_by");
             e.Property(x => x.CoreDocumentId).HasColumnName("core_document_id");
             e.Property(x => x.DocumentSha256).HasColumnName("document_sha256");
+            e.Property(x => x.Kind).HasColumnName("kind");
+            e.Property(x => x.RightBaseCurve).HasColumnName("right_base_curve");
+            e.Property(x => x.RightDiameter).HasColumnName("right_diameter");
+            e.Property(x => x.LeftBaseCurve).HasColumnName("left_base_curve");
+            e.Property(x => x.LeftDiameter).HasColumnName("left_diameter");
+            e.Property(x => x.LensBrand).HasColumnName("lens_brand");
+            e.Property(x => x.Replacement).HasColumnName("replacement");
         });
         modelBuilder.Entity<ProcedureFollowUp>(e =>
         {

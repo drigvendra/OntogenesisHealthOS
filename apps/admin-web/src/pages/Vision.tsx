@@ -14,10 +14,11 @@ interface EyeMeasurement { eye: string; visualAcuity: string | null; iopMmHg: nu
 interface EyeExam { id: string; examinedAt: string; examinedByName: string | null; correctsExamId: string | null; correctionReason: string | null; superseded: boolean; right: EyeMeasurement | null; left: EyeMeasurement | null }
 interface FollowUpItem { id: string; procedureId: string; patientId: string; patientName: string | null; mrn: string | null; procedureName: string | null; eye: string | null; dueOn: string; state: string; stateLabel: string; closed: boolean; overdue: boolean; reviewNote: string | null; available: StageAction[] }
 interface EyeProcedure { id: string; eye: string; name: string; note: string | null; performedAt: string; performedByName: string | null; followUps: FollowUpItem[] }
-interface Lens { sphere: number | null; cylinder: number | null; axis: number | null; add: number | null; visualAcuity: string | null }
+interface Lens { sphere: number | null; cylinder: number | null; axis: number | null; add: number | null; visualAcuity: string | null; baseCurve?: number | null; diameter?: number | null }
 interface SpectaclePrescription {
   id: string; number: string; examId: string; lensType: string; usage: string; pupillaryDistanceMm: number | null; notes: string | null; right: Lens | null; left: Lens | null;
   validUntil: string; signedAt: string; signedByName: string | null; signatureMeaning: string; status: "signed" | "voided"; voidReason: string | null; voidedAt: string | null;
+  kind?: "spectacles" | "contact-lenses"; lensBrand?: string | null; replacement?: string | null;
 }
 interface VisionRecord {
   patientId: string; patientName: string; mrn: string; iopUpperReference: number; formSource: string; exams: EyeExam[]; procedures: EyeProcedure[];
@@ -124,6 +125,8 @@ export function VisionRecordPage() {
 
 function LensTable({ rx }: { rx: SpectaclePrescription }) {
   const t = useT();
+  const cl = rx.kind === "contact-lenses";
+  const mm = (n: number | null | undefined) => (n === null || n === undefined ? "—" : n.toFixed(1));
   const row = (label: string, l: Lens | null) => (
     <tr>
       <th scope="row" className="py-1 pr-3 text-left font-medium">{label}</th>
@@ -131,7 +134,8 @@ function LensTable({ rx }: { rx: SpectaclePrescription }) {
       <td className="px-2 text-right tabular-nums">{fmt(l?.cylinder, true)}</td>
       <td className="px-2 text-right tabular-nums">{l?.axis ? `${l.axis}°` : "—"}</td>
       <td className="px-2 text-right tabular-nums">{fmt(l?.add, true)}</td>
-      <td className="px-2 text-center">{l?.visualAcuity ?? "—"}</td>
+      {cl ? <><td className="px-2 text-right tabular-nums">{mm(l?.baseCurve)}</td><td className="px-2 text-right tabular-nums">{mm(l?.diameter)}</td></>
+        : <td className="px-2 text-center">{l?.visualAcuity ?? "—"}</td>}
     </tr>
   );
   return (
@@ -140,7 +144,8 @@ function LensTable({ rx }: { rx: SpectaclePrescription }) {
         <caption className="sr-only">{t("Lens powers for {number}", { number: rx.number })}</caption>
         <thead className="text-xs text-text-muted">
           <tr><th scope="col" className="text-left">{t("Eye")}</th><th scope="col" className="px-2 text-right">{t("Sphere")}</th><th scope="col" className="px-2 text-right">{t("Cylinder")}</th>
-            <th scope="col" className="px-2 text-right">{t("Axis")}</th><th scope="col" className="px-2 text-right">{t("Add")}</th><th scope="col" className="px-2">{t("VA")}</th></tr>
+            <th scope="col" className="px-2 text-right">{t("Axis")}</th><th scope="col" className="px-2 text-right">{t("Add")}</th>
+            {cl ? <><th scope="col" className="px-2 text-right">{t("BC (mm)")}</th><th scope="col" className="px-2 text-right">{t("DIA (mm)")}</th></> : <th scope="col" className="px-2">{t("VA")}</th>}</tr>
         </thead>
         <tbody>{row(t("Right eye (OD)"), rx.right)}{row(t("Left eye (OS)"), rx.left)}</tbody>
       </table>
@@ -150,21 +155,27 @@ function LensTable({ rx }: { rx: SpectaclePrescription }) {
 
 const lensTypeLabel: Record<string, string> = { "single-vision": "Single vision", bifocal: "Bifocal", progressive: "Progressive" };
 const usageLabel: Record<string, string> = { distance: "Distance", near: "Near (reading)", constant: "Constant wear" };
+const clTypeLabel: Record<string, string> = { soft: "Soft", "soft-toric": "Soft toric", rigid: "Rigid gas-permeable" };
+const wearLabel: Record<string, string> = { "daily-wear": "Daily wear", "extended-wear": "Extended wear" };
+const replacementLabel: Record<string, string> = { daily: "Daily", "two-weekly": "Every two weeks", monthly: "Monthly", quarterly: "Every three months", yearly: "Yearly" };
+const describe = (rx: SpectaclePrescription, t: (s: string) => string) => (rx.kind === "contact-lenses"
+  ? `${t("Contact lenses")}: ${t(clTypeLabel[rx.lensType] ?? rx.lensType)}, ${t(wearLabel[rx.usage] ?? rx.usage)}, ${t(replacementLabel[rx.replacement ?? ""] ?? rx.replacement ?? "")}${rx.lensBrand ? ` · ${rx.lensBrand}` : ""}`
+  : `${t(lensTypeLabel[rx.lensType] ?? rx.lensType)}, ${t(usageLabel[rx.usage] ?? rx.usage)}`);
 
 function SpectaclesCard({ record, invalidate }: { record: VisionRecord; invalidate: string[] }) {
   const t = useT();
   const list = record.spectacles ?? [];
   const current = record.exams.filter((e) => !e.superseded && (e.right?.sphere !== null && e.right?.sphere !== undefined || e.right?.cylinder != null || e.left?.sphere != null || e.left?.cylinder != null));
   return (
-    <Card title={t("Spectacle prescriptions")} icon={<FileSignature />}
-      description={t("Written from an examination's refraction and signed by the prescriber. A signed prescription cannot be changed; void it and write a new one.")}>
+    <Card title={t("Spectacle and contact lens prescriptions")} icon={<FileSignature />}
+      description={t("Written from an examination and signed by the prescriber. A signed prescription cannot be changed; void it and write a new one.")}>
       {list.length === 0 ? <p className="text-sm text-text-muted">{t("No spectacle prescriptions yet.")}</p> : null}
       <ul className="space-y-4">
         {list.map((rx) => (
           <li key={rx.id} className="rounded-lg border border-border p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-medium">
-                {rx.number} · {t(lensTypeLabel[rx.lensType] ?? rx.lensType)}, {t(usageLabel[rx.usage] ?? rx.usage)}{" "}
+                {rx.number} · {describe(rx, t)}{" "}
                 {rx.status === "voided" ? <Badge tone="danger">{t("Void")}</Badge> : <Badge tone="success">{t("Signed")}</Badge>}
               </p>
               <Button variant="secondary" icon={<Download />} onClick={() => void download(`${VISION}/patients/${record.patientId}/spectacles/${rx.id}/pdf`, `${rx.number}.pdf`)}>
@@ -207,7 +218,18 @@ function VoidSpectacles({ patientId, id, invalidate }: { patientId: string; id: 
 
 function WriteSpectacles({ patientId, exams, invalidate }: { patientId: string; exams: EyeExam[]; invalidate: string[] }) {
   const t = useT();
+  const [kind, setKind] = useState<"spectacles" | "contact-lenses">("spectacles");
   const [examId, setExamId] = useState(exams[0]!.id);
+  const [clType, setClType] = useState("soft");
+  const [wear, setWear] = useState("daily-wear");
+  const [replacement, setReplacement] = useState("monthly");
+  const [brand, setBrand] = useState("");
+  const blankEye = { sphere: "", cylinder: "", axis: "", add: "", baseCurve: "", diameter: "" };
+  const fromExam = (m: EyeMeasurement | null | undefined) => (m && (m.sphere !== null || m.cylinder !== null)
+    ? { ...blankEye, sphere: m.sphere?.toString() ?? "", cylinder: m.cylinder?.toString() ?? "", axis: m.axis?.toString() ?? "", add: m.add?.toString() ?? "", baseCurve: "8.6", diameter: "14.2" }
+    : blankEye);
+  const [clRight, setClRight] = useState(() => fromExam(exams[0]?.right));
+  const [clLeft, setClLeft] = useState(() => fromExam(exams[0]?.left));
   const [lensType, setLensType] = useState("single-vision");
   const [usage, setUsage] = useState("distance");
   const [pd, setPd] = useState("");
@@ -216,7 +238,11 @@ function WriteSpectacles({ patientId, exams, invalidate }: { patientId: string; 
   const s = useSubmit(invalidate, t("Spectacle prescription signed"));
   const code = s.error?.body && typeof s.error.body === "object" ? (s.error.body as { code?: string }).code : undefined;
   const exam = exams.find((e) => e.id === examId);
-  const needsAdd = lensType !== "single-vision" && [exam?.right, exam?.left].some((m) => m && (m.sphere !== null || m.cylinder !== null) && m.add === null);
+  const contacts = kind === "contact-lenses";
+  const n = (v: string) => (v.trim() === "" ? null : Number(v));
+  const clEye = (e: typeof blankEye) => (e.sphere.trim() === "" && e.cylinder.trim() === "" ? null
+    : { sphere: n(e.sphere), cylinder: n(e.cylinder), axis: n(e.axis), add: n(e.add), baseCurve: n(e.baseCurve), diameter: n(e.diameter) });
+  const needsAdd = !contacts && lensType !== "single-vision" && [exam?.right, exam?.left].some((m) => m && (m.sphere !== null || m.cylinder !== null) && m.add === null);
   return (
     <div className="mt-4 rounded-lg border border-border bg-surface-sunken p-4" role="group" aria-label={t("Write a spectacle prescription")}>
       <h3 className="font-semibold">{t("Write a spectacle prescription")}</h3>
@@ -228,12 +254,35 @@ function WriteSpectacles({ patientId, exams, invalidate }: { patientId: string; 
         </Alert></div>
       ) : null}
       <form className="mt-3 grid gap-3 sm:grid-cols-2"
-        onSubmit={(e) => void s.run(e, () => post(`${VISION}/patients/${patientId}/spectacles`, {
+        onSubmit={(e) => void s.run(e, () => post(`${VISION}/patients/${patientId}/spectacles`, contacts ? {
+          kind, examId, lensType: clType, usage: wear, replacement, lensBrand: brand.trim() || null, right: clEye(clRight), left: clEye(clLeft),
+          notes: notes.trim() || null, signatureMeaning: meaning,
+        } : {
           examId, lensType, usage, pupillaryDistanceMm: pd.trim() ? Number(pd) : null, notes: notes.trim() || null, signatureMeaning: meaning,
         }))}>
-        <SelectField label={t("Examination")} value={examId} onChange={(e) => setExamId(e.target.value)}>
+        <SelectField label={t("Prescription for")} value={kind} onChange={(e) => setKind(e.target.value as "spectacles" | "contact-lenses")}>
+          <option value="spectacles">{t("Spectacles")}</option><option value="contact-lenses">{t("Contact lenses")}</option>
+        </SelectField>
+        <SelectField label={t("Examination")} value={examId} onChange={(e) => { setExamId(e.target.value); const ex = exams.find((x) => x.id === e.target.value); setClRight(fromExam(ex?.right)); setClLeft(fromExam(ex?.left)); }}>
           {exams.map((e) => <option key={e.id} value={e.id}>{formatDate(e.examinedAt)} · {e.examinedByName ?? "—"}</option>)}
         </SelectField>
+        {contacts ? (
+          <>
+            <SelectField label={t("Lens type")} value={clType} onChange={(e) => setClType(e.target.value)}>
+              {Object.entries(clTypeLabel).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
+            </SelectField>
+            <SelectField label={t("Wear")} value={wear} onChange={(e) => setWear(e.target.value)}>
+              {Object.entries(wearLabel).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
+            </SelectField>
+            <SelectField label={t("Replacement")} value={replacement} onChange={(e) => setReplacement(e.target.value)}>
+              {Object.entries(replacementLabel).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
+            </SelectField>
+            <TextField label={t("Brand or lens name (optional)")} value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={100} />
+            <ContactEye legend={t("Right eye (OD)")} value={clRight} set={setClRight} errors={s.error?.fieldErrors} side="right" />
+            <ContactEye legend={t("Left eye (OS)")} value={clLeft} set={setClLeft} errors={s.error?.fieldErrors} side="left" />
+          </>
+        ) : (
+          <>
         <SelectField label={t("Lens type")} value={lensType} onChange={(e) => setLensType(e.target.value)}>
           {Object.entries(lensTypeLabel).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
         </SelectField>
@@ -241,10 +290,12 @@ function WriteSpectacles({ patientId, exams, invalidate }: { patientId: string; 
           {Object.entries(usageLabel).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
         </SelectField>
         <TextField label={t("Pupillary distance (mm, optional)")} inputMode="decimal" value={pd} onChange={(e) => setPd(e.target.value)} error={s.error?.fieldErrors.pupillaryDistanceMm?.[0]} />
+          </>
+        )}
         <div className="sm:col-span-2">
           <TextField label={t("Notes (optional, e.g. anti-reflective coating)")} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} error={s.error?.fieldErrors.notes?.[0]} />
         </div>
-        {exam ? <div className="sm:col-span-2 rounded-md border border-border bg-surface-raised p-3">
+        {exam && !contacts ? <div className="sm:col-span-2 rounded-md border border-border bg-surface-raised p-3">
           <LensTable rx={{ id: "preview", number: t("preview"), examId, lensType, usage, pupillaryDistanceMm: null, notes: null, validUntil: "", signedAt: "", signedByName: null, signatureMeaning: "",
             status: "signed", voidReason: null, voidedAt: null,
             right: exam.right ? { sphere: exam.right.sphere, cylinder: exam.right.cylinder, axis: exam.right.axis, add: exam.right.add, visualAcuity: exam.right.visualAcuity } : null,
@@ -256,6 +307,25 @@ function WriteSpectacles({ patientId, exams, invalidate }: { patientId: string; 
         <div className="sm:col-span-2">{code !== "REAUTH_REQUIRED" ? <SubmitError error={s.error} /> : null}</div>
       </form>
     </div>
+  );
+}
+
+function ContactEye({ legend, side, value, set, errors }: {
+  legend: string; side: "right" | "left"; value: { sphere: string; cylinder: string; axis: string; add: string; baseCurve: string; diameter: string };
+  set: (v: { sphere: string; cylinder: string; axis: string; add: string; baseCurve: string; diameter: string }) => void; errors?: Record<string, string[]>;
+}) {
+  const t = useT();
+  const f = (k: keyof typeof value, label: string) => (
+    <TextField label={label} inputMode="decimal" value={value[k]} onChange={(e) => set({ ...value, [k]: e.target.value })} error={errors?.[`${side}.${k}`]?.[0]} />
+  );
+  return (
+    <fieldset className="rounded-lg border border-border p-3">
+      <legend className="px-1 text-sm font-semibold">{legend}</legend>
+      <div className="grid grid-cols-3 gap-2">
+        {f("sphere", t("Sphere (D)"))}{f("cylinder", t("Cylinder (D)"))}{f("axis", t("Axis (°)"))}
+        {f("add", t("Add (D)"))}{f("baseCurve", t("Base curve (mm)"))}{f("diameter", t("Diameter (mm)"))}
+      </div>
+    </fieldset>
   );
 }
 

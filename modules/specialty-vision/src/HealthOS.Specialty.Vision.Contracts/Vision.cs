@@ -47,6 +47,19 @@ public static class LensTypes
     public static readonly IReadOnlyList<string> All = [SingleVision, Bifocal, Progressive];
 }
 
+public static class PrescriptionKinds
+{
+    public const string Spectacles = "spectacles";
+    public const string ContactLenses = "contact-lenses";
+}
+
+public static class ContactLensTypes
+{
+    public static readonly IReadOnlyList<string> All = ["soft", "soft-toric", "rigid"];
+    public static readonly IReadOnlyList<string> Wear = ["daily-wear", "extended-wear"];
+    public static readonly IReadOnlyList<string> Replacements = ["daily", "two-weekly", "monthly", "quarterly", "yearly"];
+}
+
 public static class LensUsages
 {
     public const string Distance = "distance";
@@ -56,9 +69,10 @@ public static class LensUsages
 }
 
 /// <summary>One eye's lens power, copied from the examination when the prescription is signed.</summary>
-public sealed record LensDto(decimal? Sphere, decimal? Cylinder, int? Axis, decimal? Add, string? VisualAcuity);
+public sealed record LensDto(decimal? Sphere, decimal? Cylinder, int? Axis, decimal? Add, string? VisualAcuity, decimal? BaseCurve = null, decimal? Diameter = null);
 
 /// <summary>A signed spectacle prescription. Final once signed; a mistake is voided with a reason and a new one is written.</summary>
 public sealed record SpectaclePrescriptionDto(
     Guid Id, string Number, Guid ExamId, string LensType, string Usage, decimal? PupillaryDistanceMm, string? Notes, LensDto? Right, LensDto? Left,
-    DateOnly ValidUntil, DateTimeOffset SignedAt, string? SignedByName, string SignatureMeaning, string Status, string? VoidReason, DateTimeOffset? VoidedAt);
+    DateOnly ValidUntil, DateTimeOffset SignedAt, string? SignedByName, string SignatureMeaning, string Status, string? VoidReason, DateTimeOffset? VoidedAt,
+    string Kind = PrescriptionKinds.Spectacles, string? LensBrand = null, string? Replacement = null);
