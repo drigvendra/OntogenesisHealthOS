@@ -2,7 +2,7 @@
   "$schema": "../../packages/module-sdk/schema/module-manifest.v1.schema.json",
   "id": "specialty.dental",
   "kind": "pack",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "displayName": "Dental pack",
   "requiresCore": "^0.1.0",
   "dependencies": [
@@ -11,20 +11,22 @@
     { "id": "core.configuration", "version": "^0.1.0" },
     { "id": "core.identity", "version": "^0.2.0" },
     { "id": "core.workflows", "version": "^0.3.0" },
-    { "id": "core.documents", "version": "^0.1.0" }
+    { "id": "core.documents", "version": "^0.1.0" },
+    { "id": "core.tenancy", "version": "^0.1.1" }
   ],
   "license": { "productCode": "DENTAL", "feature": "pack" },
-  "capabilities": ["odontogram", "dental-treatment-plans", "dental-recalls", "dental-images"],
+  "capabilities": ["odontogram", "dental-treatment-plans", "dental-recalls", "dental-images", "periodontal-charts", "dental-lab-orders"],
   "permissions": [
     { "code": "specialty.dental.chart.read", "description": "View dental charts, treatment plans and recalls" },
-    { "code": "specialty.dental.chart.write", "description": "Record tooth-level findings, plan treatments and manage recalls" },
+    { "code": "specialty.dental.chart.write", "description": "Record tooth-level findings and periodontal charts, plan treatments, order lab work and manage recalls" },
     { "code": "specialty.dental.demo.seed", "description": "Add invented demo findings, plans and recalls to demo patients (only where the deployment allows demo data)" }
   ],
   "settings": [
-    { "key": "specialty.dental.recall.defaultMonths", "type": "Integer", "description": "Default interval for a dental recall.", "default": 6, "min": 1, "max": 36, "unit": "months", "allowedScopes": ["Global", "Specialty", "Organization", "Site"] }
+    { "key": "specialty.dental.recall.defaultMonths", "type": "Integer", "description": "Default interval for a dental recall.", "default": 6, "min": 1, "max": 36, "unit": "months", "allowedScopes": ["Global", "Specialty", "Organization", "Site"] },
+    { "key": "specialty.dental.labs", "type": "String", "description": "Dental laboratories the clinic works with, comma-separated (offered when ordering lab work).", "default": "", "allowedScopes": ["Global", "Organization", "Site"] }
   ],
   "ui": { "routes": [{ "path": "/clinic/dental", "app": "admin-web", "permission": "specialty.dental.chart.read" }] },
-  "contracts": { "provides": { "api": [{ "name": "specialty-dental-api", "version": "0.2.0" }], "events": [] } },
+  "contracts": { "provides": { "api": [{ "name": "specialty-dental-api", "version": "0.3.0" }], "events": [] } },
   "database": { "schema": "specialty_dental" },
   "dataRetention": { "defaultPolicy": "regulated-record", "destructiveUninstall": false },
   "healthChecks": []

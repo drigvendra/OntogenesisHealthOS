@@ -35,4 +35,4 @@ public sealed record DentalImageDto(
 
 public sealed record DentalChartDto(
     Guid PatientId, string PatientName, string Mrn, IReadOnlyList<ToothState> Teeth, IReadOnlyList<FindingDto> Findings,
-    IReadOnlyList<TreatmentItemDto> Plan, IReadOnlyList<RecallDto> Recalls, FindingFormInfo Form, IReadOnlyList<DentalImageDto>? Images = null);
+    IReadOnlyList<TreatmentItemDto> Plan, IReadOnlyList<RecallDto> Recalls, FindingFormInfo Form, IReadOnlyList<DentalImageDto>? Images = null, bool CanWrite = true);

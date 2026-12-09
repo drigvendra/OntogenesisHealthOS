@@ -160,7 +160,7 @@ public sealed class ClinicDayApiTests(PostgresFixture db) : IAsyncLifetime
         }, Ct), HttpStatusCode.Created);
         await Ok<EstimateDto>(await h.PostAsync($"/api/clinicos/estimates/{estimate.Id}/issue", null, Ct));
         await Pdf(h, $"/api/clinicos/estimates/{estimate.Id}/pdf");
-        await Ok<EstimateDto>(await h.PostAsJsonAsync($"/api/clinicos/estimates/{estimate.Id}/decision", new { accepted = true, method = "verbal", note = "Synthetic" }, Ct));
+        await Ok<EstimateDto>(await h.PostAsJsonAsync($"/api/clinicos/estimates/{estimate.Id}/decision", new { accepted = true, method = "in-person", note = "Synthetic" }, Ct));
         var converted = await Ok<EstimateDto>(await h.PostAsync($"/api/clinicos/estimates/{estimate.Id}/invoice", null, Ct));
         var invoiceId = converted.InvoiceId!.Value;
 

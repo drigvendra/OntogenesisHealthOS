@@ -93,10 +93,64 @@ public sealed class DentalDbContext(DbContextOptions<DentalDbContext> options) :
     public DbSet<TreatmentItem> Items => Set<TreatmentItem>();
     public DbSet<Recall> Recalls => Set<Recall>();
     public DbSet<DentalImage> Images => Set<DentalImage>();
+    public DbSet<PerioExam> PerioExams => Set<PerioExam>();
+    public DbSet<PerioTooth> PerioTeeth => Set<PerioTooth>();
+    public DbSet<LabOrder> LabOrders => Set<LabOrder>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<PerioExam>(e =>
+        {
+            e.ToTable("perio_exam");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.EncounterId).HasColumnName("encounter_id");
+            e.Property(x => x.RecordedAt).HasColumnName("recorded_at");
+            e.Property(x => x.RecordedBy).HasColumnName("recorded_by");
+            e.Property(x => x.Note).HasColumnName("note");
+            e.Property(x => x.CorrectsExamId).HasColumnName("corrects_exam_id");
+            e.Property(x => x.CorrectionReason).HasColumnName("correction_reason");
+        });
+        modelBuilder.Entity<PerioTooth>(e =>
+        {
+            e.ToTable("perio_tooth");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.ExamId).HasColumnName("exam_id");
+            e.Property(x => x.Tooth).HasColumnName("tooth");
+            e.Property(x => x.Missing).HasColumnName("missing");
+            e.Property(x => x.Sites).HasColumnName("sites").HasColumnType("jsonb");
+            e.Property(x => x.Mobility).HasColumnName("mobility");
+            e.Property(x => x.Furcation).HasColumnName("furcation");
+        });
+        modelBuilder.Entity<LabOrder>(e =>
+        {
+            e.ToTable("lab_order");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.Number).HasColumnName("number");
+            e.Property(x => x.TreatmentItemId).HasColumnName("treatment_item_id");
+            e.Property(x => x.LabName).HasColumnName("lab_name");
+            e.Property(x => x.WorkType).HasColumnName("work_type");
+            e.Property(x => x.Teeth).HasColumnName("teeth");
+            e.Property(x => x.Shade).HasColumnName("shade");
+            e.Property(x => x.Material).HasColumnName("material");
+            e.Property(x => x.Instructions).HasColumnName("instructions");
+            e.Property(x => x.DueOn).HasColumnName("due_on");
+            e.Property(x => x.Status).HasColumnName("status");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.CreatedBy).HasColumnName("created_by");
+            e.Property(x => x.SentAt).HasColumnName("sent_at");
+            e.Property(x => x.ReceivedAt).HasColumnName("received_at");
+            e.Property(x => x.FittedAt).HasColumnName("fitted_at");
+            e.Property(x => x.CancelledAt).HasColumnName("cancelled_at");
+            e.Property(x => x.CancelReason).HasColumnName("cancel_reason");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+        });
         modelBuilder.Entity<DentalImage>(e =>
         {
             e.ToTable("image");
@@ -199,7 +253,7 @@ public sealed record CloseRecallRequest(bool Cancelled);
 /// </summary>
 public sealed class DentalService(
     DentalDbContext db, IClinicRecords clinic, IPatientMessaging messaging, DentalImageService images, IWorkflowEngine workflows, IDefinitionProvider definitions, ISettingsReader settings,
-    IMemberDirectory members, IRequestContext ctx, TimeProvider clock)
+    IMemberDirectory members, HealthOS.Modules.Sdk.Security.IPermissionEvaluator permissions, IRequestContext ctx, TimeProvider clock)
 {
     public const string ReadPermission = "specialty.dental.chart.read";
     public const string WritePermission = "specialty.dental.chart.write";
@@ -273,7 +327,8 @@ public sealed class DentalService(
             new FindingFormInfo(version is null ? "built-in" : "published", version,
                 form.Fields.FirstOrDefault(f => f.Id == "finding")?.Options ?? [], form.Fields.FirstOrDefault(f => f.Id == "surface")?.Options ?? [],
                 form.Fields.Any(f => f.Id == "recallMonths")),
-            await images.ListAsync(patientId, ct).ConfigureAwait(false)));
+            await images.ListAsync(patientId, ct).ConfigureAwait(false),
+            (await permissions.EvaluateAsync(user, WritePermission, ct).ConfigureAwait(false)).Granted));
     }
 
     public async Task<DentalResult<DentalChartDto>> RecordFindingAsync(Guid patientId, RecordFindingRequest req, ClaimsPrincipal user, CancellationToken ct)
@@ -472,7 +527,7 @@ public sealed class DentalService(
             wf?.Available.Select(a => new StageAction(a.Id, a.Label, a.RequiresESignature)).ToList() ?? [], i.CreatedAt);
     }
 
-    private async Task<(string Code, string Message)?> RequirePatientAsync(Guid patientId, Guid? encounterId, CancellationToken ct)
+    internal async Task<(string Code, string Message)?> RequirePatientAsync(Guid patientId, Guid? encounterId, CancellationToken ct)
     {
         if (await clinic.OpenPatientAsync(patientId, "dental-record", ct).ConfigureAwait(false) is not { } patient)
         {

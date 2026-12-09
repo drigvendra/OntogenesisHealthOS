@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using HealthOS.Platform.Documents;
 
 namespace HealthOS.Specialty.Dental;
 
@@ -25,11 +27,38 @@ public sealed class DentalPackModule : HealthOsModule
         services.AddScoped<DentalImageService>();
         services.AddScoped<DentalDemoService>();
         services.AddScoped<HealthOS.Modules.Sdk.Composition.ISetupContributor, DentalSetup>();
+        services.AddScoped<PeriodontalService>();
+        services.AddScoped<LabOrderService>();
+        services.TryAddSingleton<IPdfRenderer, PdfRenderer>();
+        services.Configure<DocumentOptions>(configuration.GetSection("Documents"));
     }
 
     public override void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
         var g = endpoints.MapGroup("/api/specialty/dental").WithTags("specialty.dental");
+
+        g.MapGet("/patients/{patientId:guid}/perio", async (Guid patientId, PeriodontalService s, CancellationToken ct) => ToResult(await s.ListAsync(patientId, ct)))
+            .RequirePermission(DentalService.ReadPermission);
+        g.MapPost("/patients/{patientId:guid}/perio", async (Guid patientId, PerioExamRequest req, PeriodontalService s, CancellationToken ct) => ToResult(await s.RecordAsync(patientId, req, ct)))
+            .RequirePermission(DentalService.WritePermission);
+
+        g.MapGet("/lab-orders/options", async (LabOrderService s, CancellationToken ct) => TypedResults.Ok(await s.OptionsAsync(ct)))
+            .RequirePermission(DentalService.ReadPermission);
+        g.MapGet("/lab-orders/open", async (LabOrderService s, CancellationToken ct) => TypedResults.Ok(await s.OpenAsync(ct)))
+            .RequirePermission(DentalService.ReadPermission);
+        g.MapGet("/patients/{patientId:guid}/lab-orders", async (Guid patientId, LabOrderService s, CancellationToken ct) => ToResult(await s.ForPatientAsync(patientId, ct)))
+            .RequirePermission(DentalService.ReadPermission);
+        g.MapPost("/patients/{patientId:guid}/lab-orders", async (Guid patientId, LabOrderRequest req, LabOrderService s, CancellationToken ct) => ToResult(await s.CreateAsync(patientId, req, ct)))
+            .RequirePermission(DentalService.WritePermission);
+        g.MapPost("/patients/{patientId:guid}/lab-orders/{id:guid}/{action}",
+                async (Guid patientId, Guid id, string action, LabOrderActionRequest? req, LabOrderService s, CancellationToken ct) => ToResult(await s.ActAsync(patientId, id, action, req, ct)))
+            .RequirePermission(DentalService.WritePermission);
+        g.MapGet("/patients/{patientId:guid}/lab-orders/{id:guid}/slip.pdf", async (Guid patientId, Guid id, LabOrderService s, CancellationToken ct) =>
+            {
+                var r = await s.SlipAsync(patientId, id, ct);
+                return r.Value is { } pdf ? Results.File(pdf.Bytes, "application/pdf", pdf.FileName) : ToResult(r);
+            })
+            .RequirePermission(DentalService.ReadPermission);
 
         // Demo data for the patients ClinicOS demo data created (only where the deployment allows it, and only with no dental records yet).
         g.MapPost("/demo-data", async (DentalDemoRequest req, ClaimsPrincipal user, DentalDemoService s, CancellationToken ct) => ToResult(await s.SeedAsync(req, user, ct)))

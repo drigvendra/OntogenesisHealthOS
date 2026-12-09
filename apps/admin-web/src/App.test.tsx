@@ -540,6 +540,8 @@ describe("Specialty packs", () => {
       ...base("specialty.dental"),
       "/api/specialty/dental/patients/p-1/chart": () => ({ status: 200, body: chart }),
       "/api/specialty/dental/patients/p-1/findings": (init) => { sent = JSON.parse(String(init?.body)); return { status: 200, body: chart }; },
+      "/api/specialty/dental/patients/p-1/perio": () => ({ status: 200, body: [] }),
+      "/api/specialty/dental/patients/p-1/lab-orders": () => ({ status: 200, body: [] }),
     });
     const { container } = renderApp();
 
@@ -550,6 +552,83 @@ describe("Specialty packs", () => {
     fireEvent.click(screen.getByLabelText("occlusal"));
     fireEvent.click(screen.getByRole("button", { name: "Record" }));
     await waitFor(() => expect(sent).toEqual({ values: { tooth: 46, finding: "caries", surface: ["occlusal"] } }));
+    await expectNoAxeViolations(container);
+  });
+
+  it("records a periodontal chart for the teeth filled in and shows the latest with its counts", async () => {
+    window.history.pushState({}, "", "/clinic/dental/patients/p-1");
+    let sent: { teeth: unknown[] } | null = null;
+    const site = (depth: number | null, bleeding = false) => ({ depth, recession: 0, bleeding });
+    const exam = { id: "pe-1", recordedAt: "2026-01-01T00:00:00Z", recordedByName: "Dr Synthetic", note: null, correctsExamId: null, correctionReason: null, superseded: false,
+      teeth: [{ tooth: 16, missing: false, sites: [site(6, true), site(3), site(4), site(3), site(2), site(3)], mobility: 1, furcation: 1 }, { tooth: 18, missing: true, sites: [], mobility: null, furcation: null }],
+      summary: { teethPresent: 1, sitesMeasured: 6, bleedingSites: 1, bleedingPercent: 16.7, sitesDepth4To5: 1, sitesDepth6Plus: 1, meanDepth: 3.5 } };
+    mockApi({
+      ...base("specialty.dental"),
+      "/api/specialty/dental/patients/p-1/chart": () => ({ status: 200, body: {
+        patientId: "p-1", patientName: "Ravi Synthetic", mrn: "P-000001", teeth: [], findings: [], plan: [], recalls: [], images: [], canWrite: true,
+        form: { source: "published", version: 1, conditions: ["caries"], surfaces: ["occlusal"], hasRecall: false } } }),
+      "/api/specialty/dental/patients/p-1/perio": (init) => {
+        if (init?.method === "POST") { sent = JSON.parse(String(init.body)); }
+        return { status: 200, body: [exam] };
+      },
+      "/api/specialty/dental/patients/p-1/lab-orders": () => ({ status: 200, body: [] }),
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByText("Bleeding 16.7%")).toBeInTheDocument();
+    expect(screen.getByText("1 sites ≥ 6 mm")).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Upper teeth" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "New periodontal chart" }));
+    const form = screen.getByRole("form", { name: "New periodontal chart" });
+    expect(within(form).getByRole("button", { name: "Save periodontal chart" })).toBeDisabled();
+    fireEvent.change(within(form).getByLabelText("Tooth 16 DB depth"), { target: { value: "5" } });
+    fireEvent.click(within(form).getByLabelText("Tooth 16 DB bleeding"));
+    fireEvent.click(within(form).getByLabelText("Tooth 17 missing"));
+    expect(within(form).getByText("2 teeth charted. Only teeth you fill in are saved.")).toBeInTheDocument();
+    fireEvent.click(within(form).getByRole("button", { name: "Save periodontal chart" }));
+    await waitFor(() => expect(sent).not.toBeNull());
+    expect(sent!.teeth).toEqual([
+      { tooth: 16, missing: false, mobility: null, furcation: null, sites: [
+        { depth: 5, recession: null, bleeding: true }, { depth: null, recession: null, bleeding: false }, { depth: null, recession: null, bleeding: false },
+        { depth: null, recession: null, bleeding: false }, { depth: null, recession: null, bleeding: false }, { depth: null, recession: null, bleeding: false }] },
+      { tooth: 17, missing: true, sites: [], mobility: null, furcation: null },
+    ]);
+    await expectNoAxeViolations(container);
+  });
+
+  it("orders lab work and moves it to the lab", async () => {
+    window.history.pushState({}, "", "/clinic/dental/patients/p-1");
+    const calls: { url: string; body: unknown }[] = [];
+    const order = { id: "lo-1", number: "LAB-000001", patientId: "p-1", patientName: null, mrn: null, treatmentItemId: null, labName: "Synthetic Dental Lab", workType: "Crown", teeth: [46],
+      shade: "A2", material: "Zirconia", instructions: null, dueOn: "2026-02-01", overdue: false, status: "ordered", createdAt: "2026-01-01T00:00:00Z", createdByName: "Dr Synthetic",
+      sentAt: null, receivedAt: null, fittedAt: null, cancelledAt: null, cancelReason: null, actions: ["send", "cancel"] };
+    const record = (body: unknown) => (init?: RequestInit) => { if (init?.method === "POST") { calls.push({ url: "", body: JSON.parse(String(init.body)) }); } return { status: 200, body }; };
+    mockApi({
+      ...base("specialty.dental"),
+      "/api/specialty/dental/patients/p-1/chart": () => ({ status: 200, body: {
+        patientId: "p-1", patientName: "Ravi Synthetic", mrn: "P-000001", teeth: [], findings: [], recalls: [], images: [], canWrite: true,
+        plan: [{ id: "pi-1", tooth: 46, surfaces: "", procedure: "Zirconia crown", note: null, stage: "accepted", stageLabel: "Accepted", finished: false, available: [], createdAt: "2026-01-01T00:00:00Z" }],
+        form: { source: "published", version: 1, conditions: ["caries"], surfaces: ["occlusal"], hasRecall: false } } }),
+      "/api/specialty/dental/patients/p-1/perio": () => ({ status: 200, body: [] }),
+      "/api/specialty/dental/patients/p-1/lab-orders": record([order]),
+      "/api/specialty/dental/patients/p-1/lab-orders/lo-1/send": record({ ...order, status: "sent", actions: ["receive", "cancel"] }),
+      "/api/specialty/dental/lab-orders/options": () => ({ status: 200, body: { labs: ["Synthetic Dental Lab"], workTypes: ["Crown", "Bridge"] } }),
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByText(/LAB-000001 · Crown · teeth 46/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Mark sent to lab" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+
+    fireEvent.click(screen.getByRole("button", { name: "Order lab work" }));
+    const form = await screen.findByRole("form", { name: "Order lab work" });
+    fireEvent.change(within(form).getByLabelText("Laboratory"), { target: { value: "Synthetic Dental Lab" } });
+    fireEvent.change(within(form).getByLabelText("Teeth (FDI, e.g. 36, 37)"), { target: { value: "46" } });
+    fireEvent.change(within(form).getByLabelText("Shade (optional)"), { target: { value: "A2" } });
+    fireEvent.change(within(form).getByLabelText("For planned treatment (optional)"), { target: { value: "pi-1" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Order lab work" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]!.body).toEqual({ labName: "Synthetic Dental Lab", workType: "Crown", teeth: [46], shade: "A2", material: null, instructions: null, dueOn: null, treatmentItemId: "pi-1" });
     await expectNoAxeViolations(container);
   });
 

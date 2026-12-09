@@ -6,6 +6,7 @@ import { api, download, post } from "../api";
 import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
 import { NewEstimateButton, type PriceItem } from "./Estimates";
 import { useT } from "../i18n";
+import { LabOrdersCard, OpenLabOrdersCard, PerioCard } from "./DentalExtras";
 
 // ---------- types (pack APIs) ----------
 
@@ -20,7 +21,7 @@ interface DentalImage {
 }
 interface DentalChart {
   patientId: string; patientName: string; mrn: string; teeth: ToothState[]; findings: Finding[]; plan: PlanItem[]; recalls: RecallItem[];
-  form: { source: string; version: number | null; conditions: string[]; surfaces: string[]; hasRecall: boolean }; images: DentalImage[] | null;
+  form: { source: string; version: number | null; conditions: string[]; surfaces: string[]; hasRecall: boolean }; images: DentalImage[] | null; canWrite?: boolean;
 }
 
 const DENTAL = "/api/specialty/dental";
@@ -111,6 +112,7 @@ export function DentalHomePage() {
             ]} />
         ) : null}
       </Card>
+      <OpenLabOrdersCard />
     </div>
   );
 }
@@ -169,6 +171,8 @@ export function DentalChartPage() {
               <RecallsCard chart={c} invalidate={[path]} />
             </div>
           </div>
+          <PerioCard patientId={c.patientId} canWrite={c.canWrite !== false} />
+          <LabOrdersCard patientId={c.patientId} canWrite={c.canWrite !== false} plan={c.plan} />
         </>
       ) : null}
     </div>

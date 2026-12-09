@@ -16,6 +16,12 @@ A pack is active for a clinic when the clinic holds its licence and the module i
 | Treatment plan | Items move through the clinic's published **treatment-plan** workflow (proposed → accepted → in progress → completed / declined); completion needs `clinicos.notes.sign`. Items are managed by the pack, so the generic Workflows page cannot move them |
 | Recalls | Created directly or from a finding's "recall in (months)"; default interval `specialty.dental.recall.defaultMonths`; due list on Clinic → Dental recalls |
 
+### Periodontal charts and lab work (Dental pack 0.3.0)
+| Feature | Rules |
+|---|---|
+| Periodontal chart | Permanent teeth (11–48), six sites per tooth in the order DB, B, MB, DL, L, ML: probing depth 0–15 mm, recession −5 to 15 mm, bleeding on probing (needs a depth); mobility 0–3; furcation 0–3 on molars and upper first premolars only; a tooth can be charted as missing. Only the teeth filled in are saved. Charts are permanent (UPDATE/DELETE revoked); a correction is a new chart with a reason, and the original is shown as corrected. Counts (bleeding %, sites 4–5 mm and ≥ 6 mm, mean depth) are a display aid to compare visits — no diagnosis, classification or staging is made |
+| Lab work | An order names the laboratory (suggested from the setting `specialty.dental.labs`), the work (crown, bridge, denture, …), teeth, shade, material, instructions, the date needed and optionally the planned treatment it is for. It moves ordered → sent → received → fitted, one step at a time, or is cancelled with a reason; each step is timed and audited and orders are never deleted. Numbered LAB-NNNNNN per clinic. The **lab slip** PDF identifies the patient by record number, age and sex only. Open work, soonest due first, is listed on Clinic → Dental recalls |
+
 ## Vision pack
 | Feature | Rules |
 |---|---|
@@ -37,7 +43,7 @@ Both packs require the patient's recorded consent to treatment before clinical d
 4. Administration → Modules in the dental clinic: disable the Dental pack — the chart link disappears and ClinicOS still works; enable it again — the chart is unchanged.
 
 ## Known limitations
-- No graphical tooth surfaces (the chart shows surfaces as letters), no periodontal charting, no dental imaging.
+- No graphical tooth surfaces (the chart shows surfaces as letters); no orthodontic or implant-specific records; no exchange with laboratories other than the printed slip.
 - No visual-field, OCT or imaging data; no contact-lens prescriptions; no optical shop (frames, lens orders, stock).
 - Configuration of the finding and exam forms covers options and rules; new structured columns (e.g. extra refraction fields) need a pack release.
 - Technical controls only; no clinical-safety certification or medical-device claim.

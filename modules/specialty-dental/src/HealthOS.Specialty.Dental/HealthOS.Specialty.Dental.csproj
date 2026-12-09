@@ -25,6 +25,8 @@
     <ProjectReference Include="..\..\..\core-workflows\src\HealthOS.Core.Workflows.Contracts\HealthOS.Core.Workflows.Contracts.csproj" />
     <ProjectReference Include="..\..\..\core-identity\src\HealthOS.Core.Identity.Contracts\HealthOS.Core.Identity.Contracts.csproj" />
     <ProjectReference Include="..\..\..\core-documents\src\HealthOS.Core.Documents.Contracts\HealthOS.Core.Documents.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\core-tenancy\src\HealthOS.Core.Tenancy.Contracts\HealthOS.Core.Tenancy.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\..\packages\platform-documents\src\HealthOS.Platform.Documents\HealthOS.Platform.Documents.csproj" />
   </ItemGroup>
 
 </Project>
