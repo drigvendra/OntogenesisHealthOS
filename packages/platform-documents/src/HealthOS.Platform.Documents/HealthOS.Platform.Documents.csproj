@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <PackageReference Include="PDFsharp-MigraDoc" />
+    <PackageReference Include="QRCoder" />
   </ItemGroup>
 
 </Project>

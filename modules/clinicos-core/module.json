@@ -35,6 +35,8 @@
   ],
   "settings": [
     { "key": "clinicos.billing.currency", "type": "Enum", "description": "Currency used for invoices and receipts.", "default": "INR", "options": ["INR", "EUR"], "allowedScopes": ["Global", "Country", "Organization"] },
+    { "key": "clinicos.billing.upiId", "type": "String", "description": "The clinic's UPI ID (e.g. clinicname@okaxis) for UPI payment requests on invoices and WhatsApp messages. Leave empty to not offer UPI.", "default": "", "allowedScopes": ["Global", "Organization", "Site"] },
+    { "key": "clinicos.billing.upiPayeeName", "type": "String", "description": "Name shown to the payer in their UPI app (defaults to the clinic's name on documents).", "default": "", "allowedScopes": ["Global", "Organization", "Site"] },
     { "key": "clinicos.billing.taxMode", "type": "Enum", "description": "none: plain invoices without tax; gst: tax invoices with GST per line (rates and SAC codes from the price list; confirm them with your accountant).", "default": "none", "options": ["none", "gst"], "allowedScopes": ["Global", "Country", "Organization"] },
     { "key": "clinicos.reminders.enabled", "type": "Boolean", "description": "Send appointment and recall reminders to patients who have consented to be contacted.", "default": true, "allowedScopes": ["Global", "Country", "Organization", "Site"] },
     { "key": "clinicos.reminders.channel", "type": "Enum", "description": "How reminders are delivered (needs a configured provider).", "default": "sms", "options": ["sms", "whatsapp"], "allowedScopes": ["Global", "Country", "Organization", "Site"] },

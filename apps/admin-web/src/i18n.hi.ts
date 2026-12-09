@@ -479,4 +479,13 @@ export const hi: Record<string, string> = {
   "Change": "बदलें",
   "Add photo": "फ़ोटो जोड़ें",
   "Remove": "हटाएँ",
+  // Sharing and UPI
+  "Add the clinic's UPI ID in Configuration (clinicos.billing.upiId) to show a payment QR with the exact amount here.": "सही राशि वाला भुगतान QR यहाँ दिखाने के लिए कॉन्फ़िगरेशन में क्लिनिक की UPI ID (clinicos.billing.upiId) जोड़ें।",
+  "Copied": "कॉपी हो गया",
+  "Copy payment link": "भुगतान लिंक कॉपी करें",
+  "HealthOS is not told when the patient pays: record the payment once it shows in your UPI app.": "मरीज़ के भुगतान की जानकारी HealthOS को नहीं मिलती: UPI ऐप में भुगतान दिखने पर उसे दर्ज करें।",
+  "Pay by UPI": "UPI से भुगतान",
+  "The patient scans with any UPI app; the amount and invoice number are filled in.": "मरीज़ किसी भी UPI ऐप से स्कैन करे; राशि और बिल नंबर अपने-आप भर जाते हैं।",
+  "UPI QR code for {amount}": "{amount} के लिए UPI QR कोड",
+  "WhatsApp": "WhatsApp",
 };

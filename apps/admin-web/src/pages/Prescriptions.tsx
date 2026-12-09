@@ -1,3 +1,4 @@
+import { WhatsAppButton } from "./Share";
 import { Alert, Badge, Button, Card, SelectField, TextField } from "@healthos/ui-kit";
 import { AlertTriangle, FileDown, Pill, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -193,7 +194,7 @@ function SignedPrescription({ encounterId, p, canVoid, invalidate }: { encounter
   const [pdfError, setPdfError] = useState<string | null>(null);
   return (
     <Card title={`Prescription ${p.number}`} icon={<Pill />} tone="rose"
-      actions={p.status === "voided" ? <Badge tone="danger">Voided</Badge> : <Badge tone="success">Signed</Badge>}
+      actions={p.status === "voided" ? <Badge tone="danger">Voided</Badge> : <span className="flex items-center gap-2"><Badge tone="success">Signed</Badge><WhatsAppButton patientId={p.patientId} kind="prescription" id={p.id} /></span>}
       description={`Signed by ${p.signedByName ?? "—"} on ${formatDate(p.signedAt)} — “${p.signatureMeaning}”${p.allergiesReviewed ? " · allergies reviewed" : ""}${p.voidReason ? ` · voided: ${p.voidReason}` : ""}`}>
       <table className="w-full text-sm">
         <caption className="sr-only">Medicines</caption>

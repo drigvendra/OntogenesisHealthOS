@@ -1,3 +1,4 @@
+import { UpiCard, WhatsAppButton } from "./Share";
 import { ExportButton } from "./Reports";
 import { Alert, Badge, Button, Card, DataTable, PageHeader, SelectField, StatCard, TextField } from "@healthos/ui-kit";
 import { ArrowLeft, Banknote, BadgeCheck, CalendarDays, ClipboardList, Download, FileText, Plus, Receipt, Tags, Trash2, Undo2, Wallet } from "lucide-react";
@@ -136,7 +137,8 @@ export function InvoicePage() {
       {i ? (
         <>
           <PageHeader icon={<Receipt />} tone="green" title={`${gst ? "Tax invoice" : "Invoice"} ${i.number}`}
-            actions={i.status !== "draft" ? <PdfButton path={`${path}/pdf`} fileName={`${i.number}.pdf`} /> : undefined}
+            actions={i.status !== "draft" ? <div className="flex flex-wrap items-start gap-2"><PdfButton path={`${path}/pdf`} fileName={`${i.number}.pdf`} />
+              {i.status === "issued" ? <WhatsAppButton patientId={i.patientId} kind="invoice" id={i.id} /> : null}</div> : undefined}
             description={<span className="flex flex-wrap items-center gap-2">{i.patientName} · {statusBadge(i)}
               {i.issuedAt ? <span>issued {formatDate(i.issuedAt)}</span> : null}
               {gst ? <Badge tone="info">{i.interState ? "IGST (other state)" : "CGST + SGST"}</Badge> : null}</span>} />
@@ -185,6 +187,7 @@ export function InvoicePage() {
               ) : null}
             </div>
             <div className="space-y-6">
+              {i.status === "issued" && i.balanceMinor > 0 && i.currency === "INR" ? <UpiCard invoiceId={i.id} /> : null}
               {i.status === "issued" ? (
                 <Card title="Balance" icon={<Wallet />} tone="green">
                   <p className="text-2xl font-semibold tabular-nums">{money(i.balanceMinor, i.currency)}</p>

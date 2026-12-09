@@ -1,3 +1,4 @@
+import { WhatsAppButton } from "./Share";
 import {
   Alert, Badge, Button, Card, DataTable, EmptyState, HelpPanel, PageHeader, SelectField, Sparkline, StatCard, TextAreaField, TextField,
 } from "@healthos/ui-kit";
@@ -571,6 +572,7 @@ function AppointmentActions({ a, caps }: { a: Appointment; caps: ClinicCapabilit
           navigate(`/clinic/encounters/${enc.id}`);
         })}>{t("Start encounter")}</Button>
       ) : null}
+      {caps?.manageAppointments && a.status === "booked" && new Date(a.startsAt) > new Date() ? <WhatsAppButton patientId={a.patientId} kind="appointment" id={a.id} /> : null}
       {caps?.manageAppointments && a.status === "booked" && new Date(a.startsAt) <= new Date()
         ? <Button variant="ghost" disabled={s.busy} onClick={() => act("no-show")}>{t("No-show")}</Button> : null}
       {caps?.manageAppointments && (a.status === "booked" || a.status === "checked-in") ? (

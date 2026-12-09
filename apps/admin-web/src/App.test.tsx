@@ -850,6 +850,34 @@ describe("Billing", () => {
     await expectNoAxeViolations(container);
   });
 
+  it("shows a UPI QR for the balance and shares the invoice on WhatsApp", async () => {
+    window.history.pushState({}, "", "/clinic/billing/i-1");
+    const tab = { opener: {} as unknown, location: { href: "about:blank" }, close: vi.fn() };
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    let shared: unknown = null;
+    mockApi({
+      ...base,
+      "/api/clinicos/invoices/i-1": () => ({ status: 200, body: invoice }),
+      "/api/clinicos/invoices/i-1/upi": () => ({ status: 200, body: {
+        link: "upi://pay?pa=synthetic%40okaxis&am=1652.00", qrPngBase64: "iVBORw0KGgo=", amountMinor: 165200, currency: "INR", payeeUpiId: "synthetic@okaxis", payeeName: "Synthetic Dental", note: "INV-000001",
+      } }),
+      "/api/clinicos/patients/p-1/share/whatsapp": (init) => {
+        shared = JSON.parse(String(init?.body));
+        return { status: 200, body: { channel: "whatsapp", url: "https://wa.me/919876543210?text=Hello", text: "Hello", phoneMasked: "••••••••3210" } };
+      },
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByRole("img", { name: "UPI QR code for 1652.00" })).toBeInTheDocument();
+    expect(screen.getByText(/synthetic@okaxis · INV-000001/)).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+    fireEvent.click(screen.getByRole("button", { name: "WhatsApp" }));
+    await waitFor(() => expect(tab.location.href).toBe("https://wa.me/919876543210?text=Hello"));
+    expect(shared).toEqual({ kind: "invoice", id: "i-1" });
+    expect(tab.opener).toBeNull();
+    open.mockRestore();
+  });
+
   it("shows the day close by payment method", async () => {
     window.history.pushState({}, "", "/clinic/billing");
     mockApi({

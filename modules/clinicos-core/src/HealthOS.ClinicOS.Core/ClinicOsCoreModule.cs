@@ -36,6 +36,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         services.AddScoped<ClinicReports>();
         services.AddScoped<ClinicAnalyticsService>();
         services.AddScoped<PatientPhotoService>();
+        services.AddScoped<ShareService>();
         services.AddScoped<IClinicRecords, ClinicRecords>();
         services.AddScoped<ClinicDocuments>();
         services.AddScoped<PrescriptionService>();
@@ -138,6 +139,12 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         g.MapPut("/patients/{id:guid}", async (Guid id, UpdatePatientRequest req, PatientService patients, CancellationToken ct) =>
                 ToResult(await patients.UpdateAsync(id, req, ct)))
             .RequirePermission(PatientService.RegisterPermission);
+
+        g.MapPost("/patients/{id:guid}/share/whatsapp", async (Guid id, ShareRequest req, ClaimsPrincipal user, ShareService share, CancellationToken ct) =>
+                ToResult(await share.WhatsAppAsync(id, req, user, ct)))
+            .RequirePermission(PatientService.ReadPermission);
+        g.MapGet("/invoices/{id:guid}/upi", async (Guid id, ShareService share, CancellationToken ct) => ToResult(await share.UpiAsync(id, ct)))
+            .RequirePermission(BillingService.Permission);
 
         g.MapGet("/patients/{id:guid}/photo", (Guid id, PatientPhotoService photos, CancellationToken ct) => photos.GetAsync(id, ct))
             .RequirePermission(PatientService.ReadPermission);

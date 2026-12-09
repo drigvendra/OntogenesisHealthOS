@@ -1,3 +1,4 @@
+import { WhatsAppButton } from "./Share";
 import { ExportButton } from "./Reports";
 import { Alert, Badge, Button, Card, DataTable, EmptyState, HelpPanel, PageHeader, SelectField, TextField } from "@healthos/ui-kit";
 import { ArrowLeft, CheckCircle2, ClipboardList, FileDown, Plus, Receipt, Search, Tags, Trash2, XCircle } from "lucide-react";
@@ -194,7 +195,8 @@ export function EstimatePage() {
         <>
           <PageHeader icon={<ClipboardList />} tone="green" title={`Estimate ${e.number}`}
             description={<span className="flex flex-wrap items-center gap-2">{e.patientName} · valid until {dateOnly(e.validUntil)} · <EstimateStatus e={e} /></span>}
-            actions={e.status !== "draft" ? <EstimatePdf path={path} number={e.number} /> : undefined} />
+            actions={e.status !== "draft" ? <div className="flex flex-wrap items-start gap-2"><EstimatePdf path={path} number={e.number} />
+              <WhatsAppButton patientId={e.patientId} kind="estimate" id={e.id} /></div> : undefined} />
           {e.status === "draft" ? <EstimateEditor key={e.lines.map((l) => l.id).join()} e={e} path={path} /> : <EstimateView e={e} />}
           {e.status === "issued" && !e.expired ? <Decision path={path} /> : null}
           {e.status === "issued" && e.expired ? <Alert tone="warning" title="This estimate has expired">Prepare a new estimate with current prices.</Alert> : null}

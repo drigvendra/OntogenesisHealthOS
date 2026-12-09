@@ -20,6 +20,7 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
     <PackageVersion Include="PDFsharp-MigraDoc" Version="6.2.4" />
+    <PackageVersion Include="QRCoder" Version="1.6.0" />
     <PackageVersion Include="Semver" Version="3.0.0" />
     <!-- Transitive pins (vulnerability fixes): PDFsharp-MigraDoc brings 8.0.x versions. -->
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
