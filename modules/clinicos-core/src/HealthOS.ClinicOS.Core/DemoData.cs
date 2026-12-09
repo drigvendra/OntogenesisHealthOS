@@ -12,7 +12,7 @@ public sealed record DemoSeedRequest(string? Profile);
 
 public sealed record DemoSeedResult(
     int Practitioners, int PriceItems, int Patients, int Appointments, int Encounters, int Invoices, int Estimates, int FollowUps,
-    IReadOnlyList<Guid> PatientIds, IReadOnlyList<string> Skipped);
+    IReadOnlyList<Guid> PatientIds, IReadOnlyList<string> Skipped, int BookingRequests = 0);
 
 /// <summary>
 /// Fills an empty clinic with invented (synthetic) patients and a realistic week, so staff can try the system before go-live
@@ -314,12 +314,33 @@ public sealed class DemoDataService(
             }
         }
 
+        // Two online booking requests waiting for the front desk (as if made on the clinic's booking page), two days ahead,
+        // at times the demo appointments leave free.
+        var bookingRequests = 0;
+        if (practitioners.Count > 0)
+        {
+            var inTwoDays = today.AddDays(2);
+            foreach (var (name, phone, at, why) in new[] { ("Kiran Synthetic", "919876500011", new TimeOnly(11, 0), "Toothache"), ("Neha Synthetic", "919876500012", new TimeOnly(19, 30), "Check-up") })
+            {
+                var local = inTwoDays.ToDateTime(at);
+                db.Set<BookingRequest>().Add(new BookingRequest
+                {
+                    Id = Guid.CreateVersion7(now), TenantId = ctx.TenantId!.Value, Reference = $"B-DEMO{bookingRequests + 1:00}", PractitionerId = practitioners[0],
+                    StartsAt = new DateTimeOffset(local, zone.GetUtcOffset(local)).ToUniversalTime(), Minutes = 30, Name = name, Phone = phone,
+                    Reason = why + " (demo data)", CreatedAt = now,
+                });
+                bookingRequests++;
+            }
+
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        }
+
         var result = new DemoSeedResult(addedPractitioners, priceItems, patientIds.Count + (duplicate.Value is null ? 0 : 1), appointments, encounters, invoices,
-            estimateCount, followUps, patientIds, skipped);
+            estimateCount, followUps, patientIds, skipped, bookingRequests);
         await db.AppendAuditAsync(new AuditRecord("clinicos.demo.seeded", "tenant", ctx.TenantId!.Value.ToString(),
             Details: new Dictionary<string, object?>
             {
-                ["profile"] = profile, ["patients"] = result.Patients, ["appointments"] = appointments, ["encounters"] = encounters, ["invoices"] = invoices, ["skipped"] = skipped.Count,
+                ["profile"] = profile, ["patients"] = result.Patients, ["appointments"] = appointments, ["encounters"] = encounters, ["invoices"] = invoices, ["bookingRequests"] = bookingRequests, ["skipped"] = skipped.Count,
             }), ct).ConfigureAwait(false);
         return ClinicResult<DemoSeedResult>.Ok(result);
     }

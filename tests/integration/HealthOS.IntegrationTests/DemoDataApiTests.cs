@@ -97,6 +97,8 @@ public sealed class DemoDataApiTests(PostgresFixture db) : IAsyncLifetime
         Assert.True(seeded.Appointments >= 5, $"{seeded.Appointments} appointments");
         Assert.Equal(1, seeded.Estimates);
         Assert.Equal(3, seeded.FollowUps);
+        Assert.Equal(2, seeded.BookingRequests);
+        Assert.Equal(2, (await Ok<List<BookingRequestDto>>(await on.GetAsync("/api/clinicos/booking-requests?status=pending", Ct))).Count);
 
         var patients = await Ok<List<PatientSummary>>(await on.GetAsync("/api/clinicos/patients?q=Sharma", Ct));
         Assert.Equal(2, patients.Count);
@@ -125,6 +127,9 @@ public sealed class DemoDataApiTests(PostgresFixture db) : IAsyncLifetime
         Assert.Equal(9, dental.Findings);
         Assert.Equal(6, dental.PlanItems);
         Assert.Equal(4, dental.Recalls);
+        Assert.Equal((1, 2), (dental.PerioCharts, dental.LabOrders));
+        Assert.Single(await Ok<List<PerioExamDto>>(await on.GetAsync($"/api/specialty/dental/patients/{seeded.PatientIds[0]}/perio", Ct)));
+        Assert.Equal("sent", Assert.Single(await Ok<List<LabOrderDto>>(await on.GetAsync($"/api/specialty/dental/patients/{seeded.PatientIds[0]}/lab-orders", Ct))).Status);
         var dentalChart = await Ok<JsonElement>(await on.GetAsync($"/api/specialty/dental/patients/{seeded.PatientIds[0]}/chart", Ct));
         Assert.Equal(3, dentalChart.GetProperty("findings").GetArrayLength());
         Assert.Equal(HttpStatusCode.Conflict, (await on.PostAsJsonAsync("/api/specialty/dental/demo-data", new DentalDemoRequest(seeded.PatientIds), Ct)).StatusCode);
