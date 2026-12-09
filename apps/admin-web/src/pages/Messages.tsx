@@ -59,7 +59,7 @@ export function MessagesPage() {
           <QueryState error={list.error} isPending={list.isPending} label="messages" />
           {list.data ? (
             <DataTable caption="Patient messages" rows={list.data} rowKey={(m) => m.id}
-              empty={<EmptyState icon={<BellRing />} title="No reminders yet" description="Reminders appear here as appointments and recalls come up." />}
+              empty={<EmptyState illustration="calendar" icon={<BellRing />} title="No reminders yet" description="Reminders appear here as appointments and recalls come up." />}
               columns={[
                 { header: "Patient", cell: (m) => <Link className="font-medium text-link hover:underline" to={`/clinic/patients/${m.patientId}`}>{m.patientName}</Link> },
                 { header: "Reminder", cell: (m) => <span>{kindLabel(m.kind)}<span className="block text-xs text-text-muted">for {formatDate(m.eventAt)}</span></span> },

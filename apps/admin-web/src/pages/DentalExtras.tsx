@@ -318,7 +318,7 @@ export function OpenLabOrdersCard() {
     <Card title={t("Lab work in progress")} icon={<FlaskConical />} tone="violet">
       <QueryState error={open.error} isPending={open.isPending} label={t("lab orders")} />
       {open.data ? (
-        <DataTable caption={t("Lab work in progress")} rows={open.data} rowKey={(o) => o.id} empty={<EmptyState icon={<FlaskConical />} title={t("No lab work in progress")} />}
+        <DataTable caption={t("Lab work in progress")} rows={open.data} rowKey={(o) => o.id} empty={<EmptyState illustration="tooth" icon={<FlaskConical />} title={t("No lab work in progress")} />}
           columns={[
             { header: t("Patient"), cell: (o) => <Link className="font-medium text-link hover:underline" to={`/clinic/dental/patients/${o.patientId}`}>{o.patientName} ({o.mrn})</Link> },
             { header: t("Work"), cell: (o) => `${o.number} · ${o.workType}` },

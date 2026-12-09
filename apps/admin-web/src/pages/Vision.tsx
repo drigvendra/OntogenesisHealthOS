@@ -41,7 +41,7 @@ export function VisionHomePage() {
       <Card title={t("Follow-ups due")} icon={<Bell />} tone="amber">
         <QueryState error={due.error} isPending={due.isPending} label={t("follow-ups")} />
         {due.data ? (
-          <DataTable caption={t("Follow-ups due")} rows={due.data} rowKey={(f) => f.id} empty={<EmptyState icon={<Bell />} title={t("No follow-ups due")} />}
+          <DataTable caption={t("Follow-ups due")} rows={due.data} rowKey={(f) => f.id} empty={<EmptyState illustration="eye" icon={<Bell />} title={t("No follow-ups due")} />}
             columns={[
               { header: t("Patient"), cell: (f) => <Link className="font-medium text-link hover:underline" to={`/clinic/vision/patients/${f.patientId}`}>{f.patientName} ({f.mrn})</Link> },
               { header: t("Procedure"), cell: (f) => `${f.procedureName} · ${eyeName(f.eye, t)}` },

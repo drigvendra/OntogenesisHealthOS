@@ -36,7 +36,7 @@ export function WorkflowsPage() {
           <QueryState error={instances.error} isPending={instances.isPending} label="workflow items" />
           {instances.data ? (
             <DataTable caption="Workflow items" rows={instances.data} rowKey={(w) => w.id}
-              empty={<EmptyState icon={<Workflow />} title="Nothing in progress" description="Start a workflow with the form on this page." />}
+              empty={<EmptyState illustration="chart" icon={<Workflow />} title="Nothing in progress" description="Start a workflow with the form on this page." />}
               columns={[
                 { header: "Subject", cell: (w) => <Link className="font-medium text-link hover:underline" to={w.subjectLink ?? `/workflows/${w.id}`}>{w.subjectType} · {w.subjectId}</Link> },
                 { header: "Workflow", cell: (w) => `${w.definitionCode} v${w.definitionVersion}` },
@@ -70,7 +70,7 @@ function StartWorkflow() {
   if (definitions.data && definitions.data.length === 0) {
     return (
       <Card title="Start a workflow" icon={<Play />}>
-        <EmptyState icon={<GitBranch />} title="No published workflows" description="Publish a workflow definition in Configuration first." />
+        <EmptyState illustration="chart" icon={<GitBranch />} title="No published workflows" description="Publish a workflow definition in Configuration first." />
       </Card>
     );
   }

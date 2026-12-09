@@ -70,7 +70,7 @@ export function NotificationsPage() {
       <Card title={unread > 0 ? `${unread} unread` : "All caught up"} icon={<Bell />}>
         <QueryState error={list.error} isPending={list.isPending} label="notifications" />
         {list.data && list.data.length === 0 ? (
-          <EmptyState icon={<BellOff />} title="No notifications" description="When a workflow step is waiting for you or an item is overdue, you'll see it here." />
+          <EmptyState illustration="done" icon={<BellOff />} title="No notifications" description="When a workflow step is waiting for you or an item is overdue, you'll see it here." />
         ) : null}
         {list.data && list.data.length > 0 ? (
           <ul className="divide-y divide-border">

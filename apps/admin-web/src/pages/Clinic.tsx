@@ -405,7 +405,7 @@ function BookAppointment({ patientId, invalidate }: { patientId: string; invalid
   const s = useSubmit(invalidate, "Appointment booked");
   const chosen = practitioner || practitioners.data?.[0]?.id || "";
   if (practitioners.data?.length === 0) {
-    return <Card title="Book an appointment" icon={<CalendarDays />} tone="violet"><EmptyState icon={<Stethoscope />} title="No practitioners yet" description="Add practitioners under Clinic → Practitioners." /></Card>;
+    return <Card title="Book an appointment" icon={<CalendarDays />} tone="violet"><EmptyState illustration="patients" icon={<Stethoscope />} title="No practitioners yet" description="Add practitioners under Clinic → Practitioners." /></Card>;
   }
   return (
     <Card title="Book an appointment" icon={<CalendarDays />} tone="violet">
@@ -470,7 +470,7 @@ function AppointmentTable({ rows, caps, showPatient = true }: { rows: Appointmen
   const t = useT();
   return (
     <DataTable caption={t("Appointments")} rows={rows} rowKey={(a) => a.id}
-      empty={<EmptyState icon={<CalendarDays />} title={t("No appointments")} />}
+      empty={<EmptyState illustration="calendar" icon={<CalendarDays />} title={t("No appointments")} />}
       columns={[
         { header: t("Time"), cell: (a) => <span>{showPatient ? time(a.startsAt) : formatDate(a.startsAt)}</span> },
         ...(showPatient ? [{ header: t("Patient"), cell: (a: Appointment) => <Link className="font-medium text-link hover:underline" to={`/clinic/patients/${a.patientId}`}>{a.patientName}</Link> }] : []),

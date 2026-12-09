@@ -1,3 +1,4 @@
+import { Illustration } from "./Illustrations";
 import { IconTile, type Tone } from "./Tone";
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
@@ -136,7 +137,12 @@ export function DataTable<T>({ caption, columns, rows, rowKey, empty }: {
   empty: ReactNode;
 }) {
   if (rows.length === 0) {
-    return typeof empty === "string" ? <p className="rounded-lg bg-surface-sunken px-4 py-6 text-center text-sm text-text-muted">{empty}</p> : <>{empty}</>;
+    return typeof empty === "string" ? (
+      <div className="flex flex-col items-center rounded-lg bg-surface-sunken/60 px-4 py-5 text-center">
+        <Illustration name="empty" className="h-16 w-24" />
+        <p className="mt-1 text-sm text-text-muted">{empty}</p>
+      </div>
+    ) : <>{empty}</>;
   }
 
   return (

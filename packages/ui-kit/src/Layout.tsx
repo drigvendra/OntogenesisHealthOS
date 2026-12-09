@@ -1,3 +1,4 @@
+import { Illustration, type IllustrationName } from "./Illustrations";
 import { IconTile, toneSolid, toneTile, type Tone } from "./Tone";
 import { CheckCircle2, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
@@ -44,10 +45,11 @@ function HeaderPattern({ tone }: { tone: Tone }) {
   );
 }
 
-export function EmptyState({ icon, title, description, action }: { icon: ReactNode; title: string; description?: string; action?: ReactNode }) {
+export function EmptyState({ icon, title, description, action, illustration }: { icon?: ReactNode; title: string; description?: string; action?: ReactNode; illustration?: IllustrationName }) {
   return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed border-border bg-surface-sunken px-6 py-10 text-center">
-      <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface-raised text-text-muted shadow-[var(--shadow-card)] [&>svg]:h-6 [&>svg]:w-6" aria-hidden="true">{icon}</span>
+    <div className="flex flex-col items-center rounded-xl border border-dashed border-border bg-surface-sunken/60 px-6 py-8 text-center">
+      {illustration || !icon ? <Illustration name={illustration ?? "empty"} className="mb-2 h-24 w-36" />
+        : <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface-raised text-text-muted shadow-[var(--shadow-card)] [&>svg]:h-6 [&>svg]:w-6" aria-hidden="true">{icon}</span>}
       <p className="font-medium">{title}</p>
       {description ? <p className="mt-1 max-w-md text-sm text-text-muted">{description}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}

@@ -1,4 +1,4 @@
-import { Alert, Card, StatCard } from "@healthos/ui-kit";
+import { Alert, Card, Illustration, StatCard } from "@healthos/ui-kit";
 import { ArrowRight, Blocks, Building, Building2, FileCog, KeyRound, ScrollText, Users, MapPin } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
@@ -26,6 +26,7 @@ export function HomePage({ user, tenants }: { user: CurrentUser; tenants: Tenant
               ? "You are signed in as a platform operator. Create and onboard customer organizations from Tenants."
               : "Choose an organization to start working."}
         </p>
+        <div className="pointer-events-none absolute bottom-2 right-6 hidden rounded-2xl bg-white/90 p-2 md:block"><Illustration name="chart" className="h-24 w-32" /></div>
         <svg className="pointer-events-none absolute -bottom-24 -right-16 h-72 w-72 opacity-20" viewBox="0 0 200 200" aria-hidden="true">
           {[90, 65, 40].map((r) => <circle key={r} cx="100" cy="100" r={r} fill="none" stroke="white" strokeWidth="1" />)}
         </svg>

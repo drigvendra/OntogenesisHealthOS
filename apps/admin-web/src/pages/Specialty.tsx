@@ -148,7 +148,7 @@ export function DentalHomePage() {
       <Card title="Recalls due" icon={<Bell />} tone="amber">
         <QueryState error={due.error} isPending={due.isPending} label="recalls" />
         {due.data ? (
-          <DataTable caption="Recalls due" rows={due.data} rowKey={(r) => r.id} empty={<EmptyState icon={<Bell />} title="No recalls due" />}
+          <DataTable caption="Recalls due" rows={due.data} rowKey={(r) => r.id} empty={<EmptyState illustration="tooth" icon={<Bell />} title="No recalls due" />}
             columns={[
               { header: "Patient", cell: (r) => <Link className="font-medium text-link hover:underline" to={`/clinic/dental/patients/${r.patientId}`}>{r.patientName} ({r.mrn})</Link> },
               { header: "Due", cell: (r) => (r.overdue ? <Badge tone="danger">Overdue · {dateOnly(r.dueOn)}</Badge> : dateOnly(r.dueOn)) },

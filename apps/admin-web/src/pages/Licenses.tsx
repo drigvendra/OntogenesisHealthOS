@@ -5,7 +5,7 @@ import { formatDate, QueryState, useApi } from "../common";
 
 export function EntitlementTable({ rows }: { rows: Entitlement[] }) {
   return (
-    <DataTable caption="Entitlements" rows={rows} rowKey={(e) => e.feature} empty={<EmptyState icon={<KeyRound />} title="No licensed features" description="Licences are granted by Ontogenesis when a product is purchased or a trial starts." />}
+    <DataTable caption="Entitlements" rows={rows} rowKey={(e) => e.feature} empty={<EmptyState illustration="empty" icon={<KeyRound />} title="No licensed features" description="Licences are granted by Ontogenesis when a product is purchased or a trial starts." />}
       columns={[
         { header: "Feature", cell: (e) => e.feature },
         { header: "Status", cell: (e) => <Badge tone={e.state === "Active" ? "success" : "warning"}>{e.state === "ReadOnly" ? "Expired — read-only" : e.state}</Badge> },

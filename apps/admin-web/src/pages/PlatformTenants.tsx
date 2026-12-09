@@ -21,7 +21,7 @@ export function PlatformTenantsPage() {
       <Card title="Tenants in this region" icon={<Building />} tone="rose">
         <QueryState error={tenants.error} isPending={tenants.isPending} label="tenants" />
         {tenants.data ? (
-          <DataTable caption="Tenants" rows={tenants.data} rowKey={(t) => t.id} empty={<EmptyState icon={<Building />} title="No tenants yet" description="Create the first customer organization below, then onboard it with a ready-made profile." />}
+          <DataTable caption="Tenants" rows={tenants.data} rowKey={(t) => t.id} empty={<EmptyState illustration="clinic" icon={<Building />} title="No tenants yet" description="Create the first customer organization below, then onboard it with a ready-made profile." />}
             columns={[
               { header: "Name", cell: (t) => <Link className="underline" to={`/platform/tenants/${t.id}`}>{t.name}</Link> },
               { header: "Code", cell: (t) => t.code },

@@ -9,3 +9,5 @@ export { Avatar, EmptyState, HelpPanel, PageHeader, StatCard, ToastProvider, use
 export { Logo, LogoMark } from "./Logo";
 export { IconTile, toneSolid, toneTile } from "./Tone";
 export type { Tone } from "./Tone";
+export { Illustration } from "./Illustrations";
+export type { IllustrationName } from "./Illustrations";

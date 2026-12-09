@@ -265,7 +265,7 @@ export function QualityDocumentsPage() {
           <QueryState error={docs.error} isPending={docs.isPending} label="documents" />
           {docs.data ? (
             <DataTable caption="Controlled documents" rows={docs.data} rowKey={(d) => d.id}
-              empty={<EmptyState icon={<Search />} title="No documents" description={caps?.author ? "Create the first document with the form on this page." : "Nothing has been published for you yet."} />}
+              empty={<EmptyState illustration="documents" icon={<Search />} title="No documents" description={caps?.author ? "Create the first document with the form on this page." : "Nothing has been published for you yet."} />}
               columns={[
                 { header: "Number", cell: (d) => <Link className="font-mono font-medium text-link hover:underline" to={`/quality/documents/${d.id}`}>{d.number}</Link> },
                 { header: "Title", cell: (d) => d.title },
@@ -525,7 +525,7 @@ export function TrainingPage() {
         <QueryState error={mine.error} isPending={mine.isPending} label="training" />
         {mine.data ? (
           <DataTable caption="My training" rows={mine.data} rowKey={(a) => a.id}
-            empty={<EmptyState icon={<GraduationCap />} title="No training assigned" description="Documents you need to read appear here when they are published." />}
+            empty={<EmptyState illustration="documents" icon={<GraduationCap />} title="No training assigned" description="Documents you need to read appear here when they are published." />}
             columns={[
               { header: "Document", cell: (a) => <span><span className="font-mono font-medium">{a.documentNumber}</span> {a.documentTitle}</span> },
               { header: "Revision", cell: (a) => a.revision },
@@ -600,7 +600,7 @@ export function DeviationsPage() {
           <QueryState error={list.error} isPending={list.isPending} label="deviations" />
           {list.data ? (
             <DataTable caption="Deviations" rows={list.data} rowKey={(d) => d.id}
-              empty={<EmptyState icon={<CheckCircle2 />} title={openOnly ? "No open deviations" : "No deviations"} description="Reported deviations appear here." />}
+              empty={<EmptyState illustration="done" icon={<CheckCircle2 />} title={openOnly ? "No open deviations" : "No deviations"} description="Reported deviations appear here." />}
               columns={[
                 { header: "Number", cell: (d) => <Link className="font-mono font-medium text-link hover:underline" to={`/quality/deviations/${d.id}`}>{d.number}</Link> },
                 { header: "Title", cell: (d) => d.title },

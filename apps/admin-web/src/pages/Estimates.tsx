@@ -56,7 +56,7 @@ export function PriceListPage() {
           <QueryState error={list.error} isPending={list.isPending} label="price list" />
           {list.data ? (
             <DataTable caption="Price list" rows={rows} rowKey={(p) => p.id}
-              empty={<EmptyState icon={<Tags />} title="No treatments yet" description="Add your treatments and prices with the form on this page." />}
+              empty={<EmptyState illustration="empty" icon={<Tags />} title="No treatments yet" description="Add your treatments and prices with the form on this page." />}
               columns={[
                 { header: "Code", cell: (p) => <code className="text-xs">{p.code}</code> },
                 { header: "Treatment", cell: (p) => <span className={p.active ? "" : "text-text-muted line-through"}>{p.name}</span> },
@@ -151,7 +151,7 @@ export function EstimatesPage() {
 
 export function EstimateTable({ rows, showPatient = true }: { rows: EstimateSummary[]; showPatient?: boolean }) {
   return (
-    <DataTable caption="Estimates" rows={rows} rowKey={(e) => e.id} empty={<EmptyState icon={<Search />} title="No estimates" />}
+    <DataTable caption="Estimates" rows={rows} rowKey={(e) => e.id} empty={<EmptyState illustration="documents" icon={<Search />} title="No estimates" />}
       columns={[
         { header: "Number", cell: (e) => <Link className="font-mono font-medium text-link hover:underline" to={`/clinic/estimates/${e.id}`}>{e.number}</Link> },
         ...(showPatient ? [{ header: "Patient", cell: (e: EstimateSummary) => `${e.patientName} (${e.mrn})` }] : []),

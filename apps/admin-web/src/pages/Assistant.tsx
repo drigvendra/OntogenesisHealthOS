@@ -117,7 +117,7 @@ function AskTab() {
         </Card>
         <Card title="My recent questions" icon={<BookOpen />}>
           <QueryState error={mine.error} isPending={mine.isPending} label="drafts" />
-          {mine.data && mine.data.length === 0 ? <EmptyState icon={<Bot />} title="No questions yet" description="Your AI drafts and their review status appear here." /> : null}
+          {mine.data && mine.data.length === 0 ? <EmptyState illustration="chart" icon={<Bot />} title="No questions yet" description="Your AI drafts and their review status appear here." /> : null}
           <div className="space-y-3">{mine.data?.slice(0, 10).map((d) => <DraftCard key={d.id} draft={d} />)}</div>
         </Card>
       </div>
@@ -142,7 +142,7 @@ function ReviewTab() {
   return (
     <Card title="Drafts waiting for review" icon={<ClipboardCheck />} tone="indigo" description="You cannot review your own drafts.">
       <QueryState error={queue.error} isPending={queue.isPending} label="review queue" />
-      {queue.data && queue.data.length === 0 ? <EmptyState icon={<Check />} title="Nothing to review" description="New AI drafts from your colleagues will appear here." /> : null}
+      {queue.data && queue.data.length === 0 ? <EmptyState illustration="done" icon={<Check />} title="Nothing to review" description="New AI drafts from your colleagues will appear here." /> : null}
       <SubmitError error={s.error} />
       <div className="space-y-3">
         {queue.data?.map((d) => (
@@ -179,7 +179,7 @@ function SourcesTab() {
         <QueryState error={indexed.error} isPending={indexed.isPending} label="knowledge sources" />
         {indexed.data ? (
           <DataTable caption="Knowledge sources" rows={indexed.data} rowKey={(d) => d.documentId}
-            empty={<EmptyState icon={<Library />} title="No sources yet" description="Add text documents from the library." />}
+            empty={<EmptyState illustration="documents" icon={<Library />} title="No sources yet" description="Add text documents from the library." />}
             columns={[
               { header: "Document", cell: (d) => <Link className="font-medium text-link hover:underline" to={`/documents/${d.documentId}`}>{d.title}</Link> },
               { header: "Version", cell: (d) => `v${d.documentVersion}` },

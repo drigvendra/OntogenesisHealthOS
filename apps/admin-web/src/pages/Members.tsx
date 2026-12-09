@@ -21,7 +21,7 @@ export function MembersPage() {
       <Card title="Members" icon={<Users />} tone="blue">
         <QueryState error={members.error} isPending={members.isPending} label="members" />
         {members.data ? (
-          <DataTable caption="Members" rows={members.data} rowKey={(m) => m.userId} empty={<EmptyState icon={<UserPlus />} title="No members yet" description="Add colleagues by email once they have signed in." />}
+          <DataTable caption="Members" rows={members.data} rowKey={(m) => m.userId} empty={<EmptyState illustration="patients" icon={<UserPlus />} title="No members yet" description="Add colleagues by email once they have signed in." />}
             columns={[
               { header: "Name", cell: (m) => m.displayName ?? "—" },
               { header: "Email", cell: (m) => m.email ?? "—" },

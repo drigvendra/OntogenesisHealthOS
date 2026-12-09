@@ -22,7 +22,7 @@ export function StructurePage() {
       <Card title="Organizations" icon={<Building2 />} tone="slate">
         <QueryState error={orgs.error} isPending={orgs.isPending} label="organizations" />
         {orgs.data ? (
-          <DataTable caption="Organizations" rows={orgs.data} rowKey={(o) => o.id} empty={<EmptyState icon={<Building2 />} title="No organizations yet" description="Add the legal entity or group your sites belong to." />}
+          <DataTable caption="Organizations" rows={orgs.data} rowKey={(o) => o.id} empty={<EmptyState illustration="clinic" icon={<Building2 />} title="No organizations yet" description="Add the legal entity or group your sites belong to." />}
             columns={[{ header: "Name", cell: (o) => o.name }]} />
         ) : null}
         <NewOrganization />
@@ -31,7 +31,7 @@ export function StructurePage() {
       <Card title="Sites" icon={<MapPin />} tone="rose">
         <QueryState error={sites.error} isPending={sites.isPending} label="sites" />
         {sites.data ? (
-          <DataTable caption="Sites" rows={sites.data} rowKey={(s) => s.id} empty={<EmptyState icon={<MapPin />} title="No sites yet" description="Add a clinic, lab or office. Create an organization first." />}
+          <DataTable caption="Sites" rows={sites.data} rowKey={(s) => s.id} empty={<EmptyState illustration="clinic" icon={<MapPin />} title="No sites yet" description="Add a clinic, lab or office. Create an organization first." />}
             columns={[
               { header: "Code", cell: (s) => s.code },
               { header: "Name", cell: (s) => s.name },

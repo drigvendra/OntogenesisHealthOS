@@ -27,7 +27,7 @@ export function DocumentsPage() {
           <QueryState error={docs.error} isPending={docs.isPending} label="documents" />
           {docs.data ? (
             <DataTable caption="Documents" rows={docs.data} rowKey={(d) => d.id}
-              empty={<EmptyState icon={<FileUp />} title="No documents yet" description="Upload the first file with the form on this page." />}
+              empty={<EmptyState illustration="documents" icon={<FileUp />} title="No documents yet" description="Upload the first file with the form on this page." />}
               columns={[
                 { header: "Title", cell: (d) => <Link className="font-medium text-link hover:underline" to={`/documents/${d.id}`}>{d.title}</Link> },
                 { header: "Classification", cell: (d) => <Badge tone={classificationTone(d.classification)}>{d.classification}</Badge> },

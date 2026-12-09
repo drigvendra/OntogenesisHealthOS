@@ -1,4 +1,4 @@
-import { Logo, LogoMark } from "@healthos/ui-kit";
+import { Illustration, Logo, LogoMark } from "@healthos/ui-kit";
 import { Blocks, Fingerprint, LockKeyhole, ScrollText } from "lucide-react";
 
 const points = [
@@ -38,7 +38,8 @@ export function SignInPage({ loginHref }: { loginHref: string }) {
       <main className="flex items-center justify-center p-8">
         <div className="w-full max-w-sm">
           <div className="mb-8 lg:hidden"><Logo product="HealthOS" tone="dark" /></div>
-          <LogoMark size={48} className="mb-6 hidden lg:block" />
+          <Illustration name="clinic" className="mb-4 h-32 w-48" />
+          <LogoMark size={40} className="mb-4 hidden lg:block" />
           <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
           <p className="mb-8 mt-2 text-text-muted">Use your organization account to continue.</p>
           <a

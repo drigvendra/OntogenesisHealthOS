@@ -37,7 +37,7 @@ export function AuditPage({ scope }: { scope: "tenant" | "platform" }) {
       <Card title="Recent events" icon={<ScrollText />} tone="slate">
         <QueryState error={events.error} isPending={events.isPending} label="audit events" />
         {events.data ? (
-          <DataTable caption="Audit events" rows={events.data} rowKey={(e) => String(e.seq)} empty={<EmptyState icon={<ScrollText />} title="No events yet" description="Actions in this organization will appear here." />}
+          <DataTable caption="Audit events" rows={events.data} rowKey={(e) => String(e.seq)} empty={<EmptyState illustration="documents" icon={<ScrollText />} title="No events yet" description="Actions in this organization will appear here." />}
             columns={[
               { header: "#", cell: (e) => e.seq },
               { header: "When", cell: (e) => formatDate(e.occurredAt) },
