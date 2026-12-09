@@ -460,4 +460,12 @@ export const hi: Record<string, string> = {
   // Text size
   "Larger text": "बड़े अक्षर",
   "Smaller text": "छोटे अक्षर",
+  // Command box
+  "Jump to…": "जाएँ…",
+  "Nothing found": "कुछ नहीं मिला",
+  "Results": "परिणाम",
+  "Search or jump": "खोजें या जाएँ",
+  "Take a payment": "भुगतान लें",
+  "Type a page, an action or a patient's name…": "पेज, काम या मरीज़ का नाम लिखें…",
+  "↑ ↓ to move · Enter to open · Esc to close": "↑ ↓ से चलें · Enter से खोलें · Esc से बंद करें",
 };

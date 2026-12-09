@@ -1148,6 +1148,27 @@ describe("App frame", () => {
     await expectNoAxeViolations(container);
   });
 
+  it("opens the command box with Ctrl+K and jumps to a page", async () => {
+    mockApi({
+      "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+      "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+      "/api/core/navigation": () => ({ status: 200, body: clinicNav }),
+      "/api/clinicos/me": () => ({ status: 200, body: {} }),
+      "/api/clinicos/reports/analytics": () => ({ status: 404 }),
+    });
+    const { container } = renderApp();
+    await screen.findByRole("link", { name: "Reports" });
+
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const dialog = await screen.findByRole("dialog", { name: "Search or jump" });
+    fireEvent.change(within(dialog).getByRole("combobox"), { target: { value: "repo" } });
+    expect(within(dialog).getByRole("option", { name: /Reports/ })).toHaveAttribute("aria-selected", "true");
+    await expectNoAxeViolations(container);
+    fireEvent.keyDown(within(dialog).getByRole("combobox"), { key: "Enter" });
+    await waitFor(() => expect(window.location.pathname).toBe("/clinic/reports"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("finds a patient from the top bar and opens the record", async () => {
     mockApi({
       "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
@@ -1161,7 +1182,7 @@ describe("App frame", () => {
     const box = await screen.findByRole("combobox", { name: "Find a patient" });
     fireEvent.change(box, { target: { value: "Meera" } });
     const option = await screen.findByRole("option", { name: /Meera Synthetic/ });
-    fireEvent.click(within(option).getByRole("button"));
+    fireEvent.click(option);
     await waitFor(() => expect(window.location.pathname).toBe("/clinic/patients/p-9"));
   });
 });

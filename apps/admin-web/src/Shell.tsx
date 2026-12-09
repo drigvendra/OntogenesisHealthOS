@@ -87,6 +87,7 @@ export function PatientSearch() {
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" aria-hidden="true" />
         <input
           type="search" role="combobox" aria-expanded={open && results.length > 0} aria-controls={listId} aria-autocomplete="list"
+          aria-activedescendant={open && results[active] ? `${listId}-${active}` : undefined}
           placeholder={t("Find a patient: name, ID or phone")} value={q}
           className="w-full rounded-lg border border-border bg-surface py-2 pl-9 pr-3 text-sm text-text placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/30"
           onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(0); }}
@@ -105,15 +106,13 @@ export function PatientSearch() {
           {results.length === 0 ? (
             <li className="px-3 py-2 text-sm text-text-muted">{hits.isPending ? t("Searching…") : t("No patient found")}</li>
           ) : results.map((p, i) => (
-            <li key={p.id} role="option" aria-selected={i === active}>
-              <button type="button" onMouseEnter={() => setActive(i)} onClick={() => go(p)}
-                className={`flex w-full items-center gap-3 px-3 py-2 text-left text-sm ${i === active ? "bg-surface-sunken" : ""}`}>
+            <li key={p.id} id={`${listId}-${i}`} role="option" aria-selected={i === active} onMouseEnter={() => setActive(i)} onClick={() => go(p)}
+              className={`flex cursor-pointer items-center gap-3 px-3 py-2 text-sm ${i === active ? "bg-surface-sunken" : ""}`}>
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-link" aria-hidden="true"><User className="h-4 w-4" /></span>
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{p.givenName} {p.familyName}</span>
                   <span className="block text-xs text-text-muted">{p.mrn} · {p.dateOfBirth} · {p.sex}</span>
                 </span>
-              </button>
             </li>
           ))}
         </ul>

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
 import {
-  ALargeSmall, AlertTriangle, BarChart3, Blocks, Bot, Building2, FileCog, FileText, Gauge, GraduationCap, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users,
+  ALargeSmall, AlertTriangle, CalendarPlus, UserPlus, BarChart3, Blocks, Bot, Building2, FileCog, FileText, Gauge, GraduationCap, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users,
   Building, History, ClipboardCheck, FileCheck, HeartPulse, CalendarDays, CalendarRange, Stethoscope, ListTodo, Wallet, Toothbrush, Eye, Stamp, ClipboardList, Tags, BellRing,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -9,6 +9,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react
 import { fetchSession, loginUrl, logout, put, type CurrentUser, type NavigationItem, type TenantSummary } from "./api";
 import { useApi } from "./common";
 import { BrandTheme, ClinicBrand, PatientSearch, usePermissions } from "./Shell";
+import { CommandPalette, type PaletteEntry } from "./CommandPalette";
 import { LanguageSwitcher, useT } from "./i18n";
 import { HomePage } from "./pages/Home";
 import { StructurePage } from "./pages/Structure";
@@ -169,6 +170,12 @@ function SignedIn({ user }: { user: CurrentUser }) {
     item.current = ["/", "/quality", "/clinic", "/clinic/dental", "/clinic/vision"].includes(item.href) ? location.pathname === item.href : location.pathname.startsWith(item.href);
   }
 
+  const paletteEntries: PaletteEntry[] = [
+    ...(inTenant && hasClinic && can("clinicos.patients.register") ? [{ label: t("New patient"), href: "/clinic/patients", group: t("Actions"), icon: <UserPlus />, tone: "blue" as const, keywords: "register add" }] : []),
+    ...(inTenant && hasClinic && can("clinicos.appointments.manage") ? [{ label: t("Book appointment"), href: "/clinic/calendar", group: t("Actions"), icon: <CalendarPlus />, tone: "violet" as const, keywords: "book schedule" }] : []),
+    ...(inTenant && hasClinic && can("clinicos.billing.manage") ? [{ label: t("Take a payment"), href: "/clinic/billing", group: t("Actions"), icon: <Wallet />, tone: "green" as const, keywords: "invoice receipt bill" }] : []),
+    ...sections.flatMap((sec) => sec.items.map((i) => ({ label: i.label, href: i.href, icon: i.icon, tone: i.tone, group: sec.title ?? t("Home") }))),
+  ];
   const name = user.displayName ?? user.subjectId;
   return (
     <AppShell
@@ -183,6 +190,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
       topBar={
         <>
           {inTenant ? <BrandTheme /> : null}
+          <CommandPalette entries={paletteEntries} searchPatients={inTenant && hasClinic && can("clinicos.patients.read")} />
           <TenantSwitcher user={user} tenants={tenants.data ?? []} />
           {inTenant ? <NotificationBell /> : null}
           <LanguageSwitcher />
