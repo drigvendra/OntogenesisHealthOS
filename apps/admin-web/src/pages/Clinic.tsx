@@ -2,7 +2,7 @@ import {
   Alert, Badge, Button, Card, DataTable, EmptyState, HelpPanel, PageHeader, SelectField, StatCard, TextAreaField, TextField,
 } from "@healthos/ui-kit";
 import {
-  ArrowLeft, Banknote, BadgeCheck, BellRing, CalendarPlus, CheckCircle2, Clock, FileDown, CalendarDays, ClipboardPlus, FileText, HeartPulse, ListTodo, LogIn, PenLine, Plus, Printer, Receipt,
+  AlertTriangle, ArrowLeft, Banknote, BadgeCheck, BellRing, CalendarPlus, CheckCircle2, Clock, FileDown, CalendarDays, ClipboardPlus, FileText, HeartPulse, ListTodo, LogIn, PenLine, Plus, Printer, Receipt,
   RotateCcw, Search, Stethoscope, UserPlus, UserRound, Users, Wallet,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -274,8 +274,7 @@ export function PatientPage() {
       <QueryState error={chart.error} isPending={chart.isPending} label="patient" />
       {c ? (
         <>
-          <PageHeader icon={<UserRound />} title={`${c.patient.familyName}, ${c.patient.givenName}`}
-            description={`${c.patient.mrn} · born ${dateOnly(c.patient.dateOfBirth)} (age ${ageOf(c.patient.dateOfBirth)}) · ${c.patient.sex}${c.patient.phone ? ` · ${c.patient.phone}` : ""}`} />
+          <PatientHeader chart={c} dental={nav.some((n) => n.moduleId === "specialty.dental")} vision={nav.some((n) => n.moduleId === "specialty.vision")} />
           <MergedNotice patient={c.patient} />
           <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
             <div className="space-y-6">
@@ -314,6 +313,50 @@ export function PatientPage() {
         </>
       ) : null}
     </div>
+  );
+}
+
+/** Who the patient is and what everyone must notice first: allergies, missing consent, money owed; with the common next steps. */
+function PatientHeader({ chart: c, dental, vision }: { chart: PatientChart; dental: boolean; vision: boolean }) {
+  const t = useT();
+  const p = c.patient;
+  const allergies = p.allergies.filter((a) => a.status === "active");
+  const consented = p.consents.some((x) => x.status === "granted" && x.kind === "treatment");
+  const owed = c.invoices.filter((i) => i.status === "issued").reduce((sum, i) => sum + i.balanceMinor, 0);
+  const currency = c.invoices[0]?.currency ?? "INR";
+  const initials = `${p.givenName[0] ?? ""}${p.familyName[0] ?? ""}`.toUpperCase();
+  const next = c.appointments.filter((a) => a.status === "booked" && new Date(a.startsAt) > new Date()).sort((x, y) => x.startsAt.localeCompare(y.startsAt))[0];
+  return (
+    <section aria-label={t("Patient")} className="overflow-hidden rounded-2xl border border-border bg-surface-raised shadow-[var(--shadow-card)]">
+      <div className="flex flex-wrap items-start gap-5 p-6">
+        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-brand-600 text-xl font-semibold text-white" aria-hidden="true">{initials}</span>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl font-semibold tracking-tight">{p.givenName} {p.familyName}</h1>
+          <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+            <div className="flex gap-1.5"><dt className="text-text-muted">{t("Patient ID")}</dt><dd className="font-medium tabular-nums">{p.mrn}</dd></div>
+            <div className="flex gap-1.5"><dt className="text-text-muted">{t("Age")}</dt><dd className="font-medium">{ageOf(p.dateOfBirth)} · {p.sex}</dd></div>
+            <div className="flex gap-1.5"><dt className="text-text-muted">{t("Born")}</dt><dd className="font-medium">{dateOnly(p.dateOfBirth)}</dd></div>
+            {p.phone ? <div className="flex gap-1.5"><dt className="text-text-muted">{t("Phone")}</dt><dd className="font-medium">{p.phone}</dd></div> : null}
+            {p.email ? <div className="flex gap-1.5"><dt className="text-text-muted">{t("Email")}</dt><dd className="font-medium">{p.email}</dd></div> : null}
+            {next ? <div className="flex gap-1.5"><dt className="text-text-muted">{t("Next visit")}</dt><dd className="font-medium">{formatDate(next.startsAt)}</dd></div> : null}
+          </dl>
+          <ul className="mt-3 flex flex-wrap gap-2" aria-label={t("Alerts")}>
+            {allergies.length ? (
+              <li className="inline-flex items-center gap-1.5 rounded-full bg-danger-50 px-3 py-1 text-xs font-semibold text-danger-text">
+                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />{t("Allergies")}: {allergies.map((a) => a.substance).join(", ")}
+              </li>
+            ) : <li className="inline-flex items-center rounded-full bg-surface-sunken px-3 py-1 text-xs text-text-muted">{t("No allergies recorded")}</li>}
+            {!consented ? <li className="inline-flex items-center gap-1.5 rounded-full bg-warning-50 px-3 py-1 text-xs font-semibold text-warning-text">{t("No consent to treatment")}</li> : null}
+            {owed > 0 ? <li className="inline-flex items-center gap-1.5 rounded-full bg-warning-50 px-3 py-1 text-xs font-semibold text-warning-text">{t("Balance due {amount}", { amount: money(owed, currency) })}</li> : null}
+            {p.mergedIntoId ? <li className="inline-flex items-center rounded-full bg-surface-sunken px-3 py-1 text-xs font-semibold">{t("Merged record")}</li> : null}
+          </ul>
+        </div>
+        <div className="flex flex-wrap gap-2" data-print="hide">
+          {dental ? <Link to={`/clinic/dental/patients/${p.id}`} className={quickActionPrimary}>{t("Dental chart")}</Link> : null}
+          {vision ? <Link to={`/clinic/vision/patients/${p.id}`} className={quickActionPrimary}>{t("Eye record")}</Link> : null}
+        </div>
+      </div>
+    </section>
   );
 }
 

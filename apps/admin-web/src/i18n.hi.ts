@@ -441,4 +441,18 @@ export const hi: Record<string, string> = {
   "follow-ups overdue": "फ़ॉलो-अप समय से पीछे",
   "notes unsigned for over 24 hours": "नोट 24 घंटे से अधिक बिना हस्ताक्षर",
   "{n} still to come": "{n} अभी आने बाकी",
+  // Patient header
+  "Age": "उम्र",
+  "Alerts": "चेतावनियाँ",
+  "Allergies": "एलर्जी",
+  "Balance due {amount}": "बकाया {amount}",
+  "Born": "जन्म",
+  "Dental chart": "दंत चार्ट",
+  "Email": "ईमेल",
+  "Merged record": "मिलाया गया रिकॉर्ड",
+  "Next visit": "अगली विज़िट",
+  "No allergies recorded": "कोई एलर्जी दर्ज नहीं",
+  "No consent to treatment": "उपचार की सहमति नहीं",
+  "Patient ID": "मरीज़ ID",
+  "Phone": "फ़ोन",
 };

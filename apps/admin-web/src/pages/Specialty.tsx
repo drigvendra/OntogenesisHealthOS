@@ -55,12 +55,16 @@ export function StepButtons({ actions, path, invalidate, needsComment }: { actio
 
 // ---------- dental ----------
 
-const conditionStyle: Record<string, string> = {
-  caries: "bg-danger-600 text-white",
-  fracture: "bg-warning-50 text-warning-text border-warning-700",
-  missing: "bg-surface-sunken text-text-muted line-through",
-  restoration: "bg-brand-600 text-white",
-  sound: "bg-success-600 text-white",
+/** Fill (surface) and swatch colours per finding; text never carries the colour alone — every tooth also has a label. */
+const conditionFill: Record<string, string> = {
+  caries: "fill-danger-600",
+  fracture: "fill-warning-700",
+  restoration: "fill-brand-600",
+  sound: "fill-success-600",
+  other: "fill-accent-500",
+};
+const conditionSwatch: Record<string, string> = {
+  caries: "bg-danger-600", fracture: "bg-warning-700", restoration: "bg-brand-600", sound: "bg-success-600", other: "bg-accent-500", missing: "bg-border-strong",
 };
 
 const UPPER = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28];
@@ -68,29 +72,69 @@ const LOWER = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
 const UPPER_PRIMARY = [55, 54, 53, 52, 51, 61, 62, 63, 64, 65];
 const LOWER_PRIMARY = [85, 84, 83, 82, 81, 71, 72, 73, 74, 75];
 
-export function Odontogram({ teeth, selected, onSelect, primary }: { teeth: ToothState[]; selected: number | null; onSelect: (t: number) => void; primary: boolean }) {
+/**
+ * One tooth seen from above, with its five surfaces: buccal/labial (outer edge), lingual/palatal (inner edge), mesial (towards
+ * the midline), distal and occlusal/incisal (centre). Upper teeth have the buccal surface on top, lower teeth at the bottom,
+ * as on a paper chart; the side facing the midline is mesial.
+ */
+function ToothGlyph({ tooth, state }: { tooth: number; state: ToothState | undefined }) {
+  const quadrant = Math.floor(tooth / 10);
+  const upper = quadrant === 1 || quadrant === 2 || quadrant === 5 || quadrant === 6;
+  const rightSide = quadrant === 1 || quadrant === 4 || quadrant === 5 || quadrant === 8; // patient's right = viewer's left
+  const letters = state?.surfaces ?? "";
+  const whole = state && !letters && state.condition !== "missing";
+  const fill = (letter: string) => (state && (whole || letters.includes(letter)) ? conditionFill[state.condition] ?? "fill-brand-800" : "fill-surface-raised");
+  const top = upper ? "B" : "L";
+  const bottom = upper ? "L" : "B";
+  const left = rightSide ? "D" : "M";
+  const right = rightSide ? "M" : "D";
+  const stroke = "stroke-border-strong";
+  return (
+    <svg viewBox="0 0 40 40" className="h-9 w-9" aria-hidden="true">
+      <g strokeWidth="1.5" className={stroke} opacity={state?.condition === "missing" ? 0.35 : 1}>
+        <polygon points="2,2 38,2 28,12 12,12" className={fill(top)} />
+        <polygon points="2,38 38,38 28,28 12,28" className={fill(bottom)} />
+        <polygon points="2,2 12,12 12,28 2,38" className={fill(left)} />
+        <polygon points="38,2 28,12 28,28 38,38" className={fill(right)} />
+        <rect x="12" y="12" width="16" height="16" className={fill("O")} />
+      </g>
+      {state?.condition === "missing" ? <path d="M6 6 L34 34 M34 6 L6 34" className="stroke-text" strokeWidth="2.5" strokeLinecap="round" /> : null}
+    </svg>
+  );
+}
+
+export function Odontogram({ teeth, selected, onSelect, primary, planned }: {
+  teeth: ToothState[]; selected: number | null; onSelect: (t: number) => void; primary: boolean; planned?: Set<number>;
+}) {
   const byTooth = new Map(teeth.map((t) => [t.tooth, t]));
-  const row = (numbers: number[], label: string) => (
-    <div role="group" aria-label={label} className="flex justify-center gap-1">
+  const row = (numbers: number[], label: string, upper: boolean) => (
+    <div role="group" aria-label={label} className="flex justify-center gap-0.5 sm:gap-1">
       {numbers.map((n, i) => {
         const state = byTooth.get(n);
+        const number = <span className={`text-[11px] font-semibold tabular-nums ${selected === n ? "text-link" : "text-text-muted"}`}>{n}</span>;
         return (
           <button key={n} type="button" onClick={() => onSelect(n)} aria-pressed={selected === n}
-            aria-label={`Tooth ${n}${state ? `: ${state.condition}${state.surfaces ? ` (${state.surfaces})` : ""}` : ""}`}
-            className={`flex h-12 w-9 flex-col items-center justify-center rounded-md border text-xs font-medium transition ${i === numbers.length / 2 ? "ml-3" : ""}
-              ${state ? conditionStyle[state.condition] ?? "bg-brand-800 text-white" : "bg-surface-raised"} ${selected === n ? "ring-2 ring-brand-600 ring-offset-1" : "border-border"}`}>
-            <span>{n}</span>
-            {state?.surfaces ? <span className="text-[10px] opacity-80">{state.surfaces}</span> : null}
+            aria-label={`Tooth ${n}${state ? `: ${state.condition}${state.surfaces ? ` (${state.surfaces})` : ""}` : ""}${planned?.has(n) ? ", treatment planned" : ""}`}
+            title={state ? `${n}: ${state.condition}${state.surfaces ? ` (${state.surfaces})` : ""}` : String(n)}
+            className={`relative flex flex-col items-center gap-0.5 rounded-lg px-0.5 py-1 transition hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-brand-600
+              ${i === numbers.length / 2 ? "ml-2 sm:ml-4" : ""} ${selected === n ? "bg-brand-50 ring-2 ring-brand-600" : ""}`}>
+            {upper ? number : null}
+            <ToothGlyph tooth={n} state={state} />
+            {upper ? null : number}
+            {planned?.has(n) ? <span className={`absolute ${upper ? "bottom-0" : "top-0"} h-1.5 w-1.5 rounded-full bg-accent-500`} aria-hidden="true" /> : null}
           </button>
         );
       })}
     </div>
   );
   return (
-    <div className="space-y-3 overflow-x-auto py-2">
-      {row(primary ? UPPER_PRIMARY : UPPER, "Upper jaw")}
-      <div className="mx-auto h-px max-w-xl bg-border" />
-      {row(primary ? LOWER_PRIMARY : LOWER, "Lower jaw")}
+    <div className="overflow-x-auto py-2">
+      <div className="mx-auto w-max space-y-2">
+        <p className="flex justify-between px-1 text-[11px] font-medium uppercase tracking-wide text-text-muted"><span>Patient's right</span><span>Patient's left</span></p>
+        {row(primary ? UPPER_PRIMARY : UPPER, "Upper jaw", true)}
+        <div className="h-px bg-border-strong" />
+        {row(primary ? LOWER_PRIMARY : LOWER, "Lower jaw", false)}
+      </div>
     </div>
   );
 }
@@ -134,9 +178,11 @@ export function DentalChartPage() {
           <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
             <div className="space-y-6">
               <Card title="Odontogram" icon={<Toothbrush />} actions={<Button variant="secondary" onClick={() => setPrimary(!primary)}>{primary ? "Permanent teeth" : "Primary teeth"}</Button>}>
-                <Odontogram teeth={c.teeth} selected={selected} onSelect={setSelected} primary={primary} />
-                <ul className="mt-3 flex flex-wrap gap-3 text-xs text-text-muted" aria-label="Legend">
-                  {Object.keys(conditionStyle).map((k) => <li key={k} className="flex items-center gap-1"><span className={`inline-block size-3 rounded ${conditionStyle[k]}`} /> {k}</li>)}
+                <Odontogram teeth={c.teeth} selected={selected} onSelect={setSelected} primary={primary}
+                  planned={new Set(c.plan.filter((p) => !p.finished && p.tooth !== null).map((p) => p.tooth!))} />
+                <ul className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-text-muted" aria-label="Legend">
+                  {Object.keys(conditionSwatch).map((k) => <li key={k} className="flex items-center gap-1.5"><span className={`inline-block size-3 rounded-sm ${conditionSwatch[k]}`} aria-hidden="true" /> {k}</li>)}
+                  <li className="flex items-center gap-1.5"><span className="inline-block size-2 rounded-full bg-accent-500" aria-hidden="true" /> treatment planned</li>
                 </ul>
               </Card>
               <Card title="Findings" icon={<History />} description="Findings are permanent. A mistake is marked as entered in error, never deleted.">
