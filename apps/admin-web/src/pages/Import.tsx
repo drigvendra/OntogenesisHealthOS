@@ -44,7 +44,7 @@ export function PatientImportPage() {
         description={t("Bring your existing patient list in from a spreadsheet saved as CSV. Check the file first; nothing is saved until you import.")} />
       <Alert tone="warning" title="Synthetic data only">This environment is for development and demonstration. Never import real patients.</Alert>
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <Card title={t("1. Choose the file")} icon={<Upload />}>
+        <Card title={t("1. Choose the file")} icon={<Upload />} tone="blue">
           <div className="space-y-3">
             <label className="block text-sm font-medium">
               {t("CSV file (up to 2 MB, 5,000 patients)")}
@@ -71,9 +71,9 @@ export function PatientImportPage() {
         <Card title={result.committed ? t("Import finished") : t("2. Check the result")}>
           <div className="grid gap-3 sm:grid-cols-4">
             <StatCard icon={<Rows3 />} label={t("Rows")} value={result.total} />
-            {result.committed ? <StatCard icon={<CheckCircle2 />} label={t("Imported")} value={result.imported} /> : <StatCard icon={<CheckCircle2 />} label={t("Ready")} value={result.ready} />}
+            {result.committed ? <StatCard icon={<CheckCircle2 />} tone="green" label={t("Imported")} value={result.imported} /> : <StatCard icon={<CheckCircle2 />} tone="green" label={t("Ready")} value={result.ready} />}
             <StatCard icon={<Copy />} label={t("Possible duplicates")} value={result.possibleDuplicates} />
-            <StatCard icon={<AlertTriangle />} label={t("With problems")} value={result.errors} />
+            <StatCard icon={<AlertTriangle />} tone="rose" label={t("With problems")} value={result.errors} />
           </div>
           {result.unrecognisedColumns.length > 0 ? (
             <p className="mt-3 text-sm text-text-muted">Columns not imported: {result.unrecognisedColumns.join(", ")}</p>

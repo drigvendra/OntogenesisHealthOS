@@ -15,10 +15,10 @@ export function MembersPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Users />} title="Members & roles"
+      <PageHeader icon={<Users />} tone="blue" title="Members & roles"
         description="Who can access this organization and what they may do. Permissions come only from roles; sensitive permissions also require multi-factor sign-in." />
 
-      <Card title="Members" icon={<Users />}>
+      <Card title="Members" icon={<Users />} tone="blue">
         <QueryState error={members.error} isPending={members.isPending} label="members" />
         {members.data ? (
           <DataTable caption="Members" rows={members.data} rowKey={(m) => m.userId} empty={<EmptyState icon={<UserPlus />} title="No members yet" description="Add colleagues by email once they have signed in." />}
@@ -33,7 +33,7 @@ export function MembersPage() {
         <AddMember />
       </Card>
 
-      <Card title="Roles" icon={<ShieldCheck />} description="Roles bundle permissions. The tenant-admin role is managed by the platform.">
+      <Card title="Roles" icon={<ShieldCheck />} tone="green" description="Roles bundle permissions. The tenant-admin role is managed by the platform.">
         <QueryState error={roles.error} isPending={roles.isPending} label="roles" />
         {roles.data ? (
           <DataTable caption="Roles" rows={roles.data} rowKey={(r) => r.id} empty="No roles yet."

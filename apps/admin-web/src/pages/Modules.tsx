@@ -39,7 +39,7 @@ export function ModulesPage() {
   const products = modules.data?.filter((m) => m.kind !== "platform") ?? [];
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Blocks />} title="Modules"
+      <PageHeader icon={<Blocks />} tone="slate" title="Modules"
         description="Switch licensed products and specialty packs on or off for your organization. Disabling hides a module; its records are kept." />
       {needs ? (
         <Alert tone="warning" title="Other modules must be enabled first">
@@ -48,7 +48,7 @@ export function ModulesPage() {
         </Alert>
       ) : null}
       <SubmitError error={s.error} />
-      <Card title="Products and packs" icon={<Blocks />}>
+      <Card title="Products and packs" icon={<Blocks />} tone="slate">
         <QueryState error={modules.error} isPending={modules.isPending} label="modules" />
         <DataTable caption="Product modules" rows={products} rowKey={(m) => m.id} empty="No product modules are installed in this deployment."
           columns={[

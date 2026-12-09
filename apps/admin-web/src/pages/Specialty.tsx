@@ -144,8 +144,8 @@ export function DentalHomePage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label="Clinic" />
-      <PageHeader icon={<Toothbrush />} title="Dental recalls" description="Patients due for a recall in the next 30 days, and any overdue." />
-      <Card title="Recalls due" icon={<Bell />}>
+      <PageHeader icon={<Toothbrush />} tone="teal" title="Dental recalls" description="Patients due for a recall in the next 30 days, and any overdue." />
+      <Card title="Recalls due" icon={<Bell />} tone="amber">
         <QueryState error={due.error} isPending={due.isPending} label="recalls" />
         {due.data ? (
           <DataTable caption="Recalls due" rows={due.data} rowKey={(r) => r.id} empty={<EmptyState icon={<Bell />} title="No recalls due" />}
@@ -174,10 +174,10 @@ export function DentalChartPage() {
       <QueryState error={chart.error} isPending={chart.isPending} label="dental chart" />
       {c ? (
         <>
-          <PageHeader icon={<Toothbrush />} title={`Dental chart · ${c.patientName}`} description={`${c.mrn} · FDI notation · finding form: ${c.form.source}${c.form.version ? ` v${c.form.version}` : ""}`} />
+          <PageHeader icon={<Toothbrush />} tone="teal" title={`Dental chart · ${c.patientName}`} description={`${c.mrn} · FDI notation · finding form: ${c.form.source}${c.form.version ? ` v${c.form.version}` : ""}`} />
           <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
             <div className="space-y-6">
-              <Card title="Odontogram" icon={<Toothbrush />} actions={<Button variant="secondary" onClick={() => setPrimary(!primary)}>{primary ? "Permanent teeth" : "Primary teeth"}</Button>}>
+              <Card title="Odontogram" icon={<Toothbrush />} tone="teal" actions={<Button variant="secondary" onClick={() => setPrimary(!primary)}>{primary ? "Permanent teeth" : "Primary teeth"}</Button>}>
                 <Odontogram teeth={c.teeth} selected={selected} onSelect={setSelected} primary={primary}
                   planned={new Set(c.plan.filter((p) => !p.finished && p.tooth !== null).map((p) => p.tooth!))} />
                 <ul className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-text-muted" aria-label="Legend">
@@ -185,7 +185,7 @@ export function DentalChartPage() {
                   <li className="flex items-center gap-1.5"><span className="inline-block size-2 rounded-full bg-accent-500" aria-hidden="true" /> treatment planned</li>
                 </ul>
               </Card>
-              <Card title="Findings" icon={<History />} description="Findings are permanent. A mistake is marked as entered in error, never deleted.">
+              <Card title="Findings" icon={<History />} tone="slate" description="Findings are permanent. A mistake is marked as entered in error, never deleted.">
                 <DataTable caption="Findings" rows={c.findings} rowKey={(f) => f.id} empty="No findings recorded."
                   columns={[
                     { header: "Tooth", cell: (f) => <span className={f.enteredInError ? "line-through" : ""}>{f.tooth}{f.surfaces ? ` ${f.surfaces}` : ""}</span> },
@@ -194,7 +194,7 @@ export function DentalChartPage() {
                     { header: "Action", cell: (f) => (f.enteredInError ? f.errorReason : <MarkInError path={`${DENTAL}/patients/${c.patientId}/findings/${f.id}/entered-in-error`} invalidate={[path]} />) },
                   ]} />
               </Card>
-              <Card title="Treatment plan" icon={<ListTodo />} actions={<PlanEstimate chart={c} />}>
+              <Card title="Treatment plan" icon={<ListTodo />} tone="amber" actions={<PlanEstimate chart={c} />}>
                 {c.plan.length === 0 ? <p className="text-sm text-text-muted">No planned treatment.</p> : null}
                 <ul className="space-y-3">
                   {c.plan.map((i) => (
@@ -259,7 +259,7 @@ function FindingForm({ chart, tooth, invalidate }: { chart: DentalChart; tooth: 
   const [recall, setRecall] = useState("");
   const s = useSubmit(invalidate, "Finding recorded");
   return (
-    <Card title={tooth ? `Record a finding · tooth ${tooth}` : "Record a finding"} icon={<ClipboardPlus />} description="Select a tooth on the chart first. Options come from your organization's dental-finding form.">
+    <Card title={tooth ? `Record a finding · tooth ${tooth}` : "Record a finding"} icon={<ClipboardPlus />} tone="teal" description="Select a tooth on the chart first. Options come from your organization's dental-finding form.">
       <form className="space-y-3" onSubmit={(e) => void s.run(e, () => post(`${DENTAL}/patients/${chart.patientId}/findings`, {
         values: {
           tooth, finding: condition, ...(surfaces.length ? { surface: surfaces } : {}), ...(note ? { findingNote: note } : {}), ...(recall ? { recallMonths: Number(recall) } : {}),
@@ -310,7 +310,7 @@ function RecallsCard({ chart, invalidate }: { chart: DentalChart; invalidate: st
   const s = useSubmit(invalidate, "Recall scheduled");
   const close = useSubmit(invalidate, "Recall closed");
   return (
-    <Card title="Recalls" icon={<Bell />}>
+    <Card title="Recalls" icon={<Bell />} tone="amber">
       <ul className="space-y-2 text-sm">
         {chart.recalls.length === 0 ? <li className="text-text-muted">No recalls.</li> : null}
         {chart.recalls.map((r) => (
@@ -335,7 +335,7 @@ function RecallsCard({ chart, invalidate }: { chart: DentalChart; invalidate: st
 export function SpecialtyLinks({ patientId, dental, vision }: { patientId: string; dental: boolean; vision: boolean }): ReactNode {
   if (!dental && !vision) return null;
   return (
-    <Card title="Specialty records" icon={<ClipboardPlus />}>
+    <Card title="Specialty records" icon={<ClipboardPlus />} tone="teal">
       <div className="flex flex-wrap gap-3">
         {dental ? <Link className="inline-flex items-center gap-2 font-medium text-link hover:underline" to={`/clinic/dental/patients/${patientId}`}><Toothbrush className="size-4" /> Dental chart</Link> : null}
         {vision ? <Link className="inline-flex items-center gap-2 font-medium text-link hover:underline" to={`/clinic/vision/patients/${patientId}`}><Eye className="size-4" /> Eye record</Link> : null}
@@ -380,7 +380,7 @@ function DentalImages({ chart, tooth, invalidate }: { chart: DentalChart; tooth:
   const base = `${DENTAL}/patients/${chart.patientId}/images`;
   const images = (chart.images ?? []).filter((i) => !onlyTooth || tooth === null || i.tooth === tooth);
   return (
-    <Card title="Images" icon={<FileImage />} description="X-rays and photos. JPEG and PNG are shown here; DICOM files are kept for your imaging software.">
+    <Card title="Images" icon={<FileImage />} tone="blue" description="X-rays and photos. JPEG and PNG are shown here; DICOM files are kept for your imaging software.">
       <form className="space-y-2" onSubmit={(e) => e.preventDefault()}>
         <div className="grid grid-cols-2 gap-2">
           <SelectField label="Kind" value={kind} onChange={(e) => setKind(e.target.value)}>{IMAGE_KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</SelectField>

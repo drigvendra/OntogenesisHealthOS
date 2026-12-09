@@ -457,4 +457,7 @@ export const hi: Record<string, string> = {
   "Phone": "फ़ोन",
   // Export
   "Export": "एक्सपोर्ट",
+  // Text size
+  "Larger text": "बड़े अक्षर",
+  "Smaller text": "छोटे अक्षर",
 };

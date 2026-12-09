@@ -45,7 +45,7 @@ export function PerioCard({ patientId, canWrite }: { patientId: string; canWrite
   const [entering, setEntering] = useState(false);
   const latest = exams.data?.find((e) => !e.superseded) ?? null;
   return (
-    <Card title={t("Periodontal chart")} icon={<Activity />}
+    <Card title={t("Periodontal chart")} icon={<Activity />} tone="rose"
       description={t("Probing depth, recession and bleeding at six sites per tooth. Counts help compare visits; they are not a diagnosis.")}
       actions={canWrite && !entering ? <Button variant="secondary" icon={<Plus />} onClick={() => setEntering(true)}>{t("New periodontal chart")}</Button> : null}>
       <QueryState error={exams.error} isPending={exams.isPending} label={t("periodontal charts")} />
@@ -216,7 +216,7 @@ export function LabOrdersCard({ patientId, canWrite, plan }: { patientId: string
   const orders = useApi<LabOrder[]>(path);
   const [adding, setAdding] = useState(false);
   return (
-    <Card title={t("Lab work")} icon={<FlaskConical />} description={t("Crowns, bridges, dentures and appliances made by a dental laboratory, from order to fitting.")}
+    <Card title={t("Lab work")} icon={<FlaskConical />} tone="violet" description={t("Crowns, bridges, dentures and appliances made by a dental laboratory, from order to fitting.")}
       actions={canWrite && !adding ? <Button variant="secondary" icon={<Plus />} onClick={() => setAdding(true)}>{t("Order lab work")}</Button> : null}>
       <QueryState error={orders.error} isPending={orders.isPending} label={t("lab orders")} />
       {adding ? <LabOrderForm patientId={patientId} plan={plan.filter((p) => !p.finished)} invalidate={[path, `${DENTAL}/lab-orders/open`]} onDone={() => setAdding(false)} /> : null}
@@ -315,7 +315,7 @@ export function OpenLabOrdersCard() {
   const t = useT();
   const open = useApi<LabOrder[]>(`${DENTAL}/lab-orders/open`);
   return (
-    <Card title={t("Lab work in progress")} icon={<FlaskConical />}>
+    <Card title={t("Lab work in progress")} icon={<FlaskConical />} tone="violet">
       <QueryState error={open.error} isPending={open.isPending} label={t("lab orders")} />
       {open.data ? (
         <DataTable caption={t("Lab work in progress")} rows={open.data} rowKey={(o) => o.id} empty={<EmptyState icon={<FlaskConical />} title={t("No lab work in progress")} />}

@@ -21,7 +21,7 @@ export function AuditPage({ scope }: { scope: "tenant" | "platform" }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<ScrollText />} title={scope === "tenant" ? "Audit log" : "Platform audit log"}
+      <PageHeader icon={<ScrollText />} tone="slate" title={scope === "tenant" ? "Audit log" : "Platform audit log"}
         description="Every administrative action and every refused request, in order. Entries cannot be edited or deleted, and each is linked to the previous one by a cryptographic hash." />
       <Card title="Integrity" icon={<Fingerprint />} actions={<Button variant="secondary" onClick={() => void verify()} disabled={checking}>Verify chain</Button>}>
         {verification === null ? (
@@ -34,7 +34,7 @@ export function AuditPage({ scope }: { scope: "tenant" | "platform" }) {
           </Alert>
         )}
       </Card>
-      <Card title="Recent events" icon={<ScrollText />}>
+      <Card title="Recent events" icon={<ScrollText />} tone="slate">
         <QueryState error={events.error} isPending={events.isPending} label="audit events" />
         {events.data ? (
           <DataTable caption="Audit events" rows={events.data} rowKey={(e) => String(e.seq)} empty={<EmptyState icon={<ScrollText />} title="No events yet" description="Actions in this organization will appear here." />}

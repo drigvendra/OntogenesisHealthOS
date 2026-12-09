@@ -45,12 +45,47 @@
   --color-warning-700: oklch(0.52 0.12 70);
   --color-info-50: oklch(0.96 0.02 250);
 
+  /* Area accents: a soft tile (50) and a strong mark (600) per area; text on tiles uses the 700 step. */
+  --color-teal-50: oklch(0.95 0.035 185);
+  --color-teal-600: oklch(0.56 0.11 185);
+  --color-teal-700: oklch(0.42 0.09 185);
+  --color-blue-50: oklch(0.95 0.03 250);
+  --color-blue-600: oklch(0.56 0.15 255);
+  --color-blue-700: oklch(0.43 0.14 258);
+  --color-green-50: oklch(0.95 0.04 150);
+  --color-green-600: oklch(0.58 0.14 150);
+  --color-green-700: oklch(0.43 0.11 150);
+  --color-violet-50: oklch(0.95 0.03 300);
+  --color-violet-600: oklch(0.56 0.17 300);
+  --color-violet-700: oklch(0.44 0.16 300);
+  --color-amber-50: oklch(0.96 0.05 80);
+  --color-amber-600: oklch(0.7 0.15 70);
+  --color-amber-700: oklch(0.5 0.12 60);
+  --color-indigo-50: oklch(0.95 0.03 275);
+  --color-indigo-600: oklch(0.53 0.17 275);
+  --color-indigo-700: oklch(0.43 0.16 275);
+  --color-rose-50: oklch(0.95 0.03 10);
+  --color-rose-600: oklch(0.6 0.18 10);
+  --color-rose-700: oklch(0.47 0.16 12);
+  --color-slate-50: oklch(0.95 0.006 250);
+  --color-slate-600: oklch(0.5 0.03 250);
+  --color-slate-700: oklch(0.4 0.03 250);
+
   --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, "Noto Sans Devanagari", "Nirmala UI", "Mangal", sans-serif;
   --shadow-card: 0 1px 2px oklch(0 0 0 / 0.04), 0 1px 3px oklch(0 0 0 / 0.06);
   --shadow-pop: 0 10px 30px oklch(0 0 0 / 0.12), 0 2px 6px oklch(0 0 0 / 0.08);
 }
 
 @layer base {
+  /* Density: compact (default) fits more on a clinic screen; comfortable is larger for those who prefer it. */
+  html {
+    font-size: 15px;
+  }
+
+  html[data-density="comfortable"] {
+    font-size: 16px;
+  }
+
   html {
     -webkit-font-smoothing: antialiased;
     font-feature-settings: "cv11", "ss01";
@@ -98,6 +133,22 @@
     --color-warning-50: oklch(0.29 0.05 85);
     --color-warning-700: oklch(0.85 0.12 85);
     --color-info-50: oklch(0.27 0.04 250);
+    --color-teal-50: oklch(0.3 0.05 185);
+    --color-teal-700: oklch(0.85 0.09 185);
+    --color-blue-50: oklch(0.3 0.06 255);
+    --color-blue-700: oklch(0.85 0.08 255);
+    --color-green-50: oklch(0.3 0.05 150);
+    --color-green-700: oklch(0.85 0.1 150);
+    --color-violet-50: oklch(0.31 0.07 300);
+    --color-violet-700: oklch(0.86 0.08 300);
+    --color-amber-50: oklch(0.32 0.06 75);
+    --color-amber-700: oklch(0.88 0.1 80);
+    --color-indigo-50: oklch(0.31 0.07 275);
+    --color-indigo-700: oklch(0.86 0.08 275);
+    --color-rose-50: oklch(0.31 0.07 12);
+    --color-rose-700: oklch(0.86 0.08 12);
+    --color-slate-50: oklch(0.3 0.015 250);
+    --color-slate-700: oklch(0.86 0.02 250);
     --shadow-card: 0 1px 2px oklch(0 0 0 / 0.35);
     --shadow-pop: 0 10px 30px oklch(0 0 0 / 0.5);
   }
@@ -129,6 +180,22 @@
   --color-warning-50: oklch(0.29 0.05 85);
   --color-warning-700: oklch(0.85 0.12 85);
   --color-info-50: oklch(0.27 0.04 250);
+  --color-teal-50: oklch(0.3 0.05 185);
+  --color-teal-700: oklch(0.85 0.09 185);
+  --color-blue-50: oklch(0.3 0.06 255);
+  --color-blue-700: oklch(0.85 0.08 255);
+  --color-green-50: oklch(0.3 0.05 150);
+  --color-green-700: oklch(0.85 0.1 150);
+  --color-violet-50: oklch(0.31 0.07 300);
+  --color-violet-700: oklch(0.86 0.08 300);
+  --color-amber-50: oklch(0.32 0.06 75);
+  --color-amber-700: oklch(0.88 0.1 80);
+  --color-indigo-50: oklch(0.31 0.07 275);
+  --color-indigo-700: oklch(0.86 0.08 275);
+  --color-rose-50: oklch(0.31 0.07 12);
+  --color-rose-700: oklch(0.86 0.08 12);
+  --color-slate-50: oklch(0.3 0.015 250);
+  --color-slate-700: oklch(0.86 0.02 250);
   --shadow-card: 0 1px 2px oklch(0 0 0 / 0.35);
   --shadow-pop: 0 10px 30px oklch(0 0 0 / 0.5);
 }

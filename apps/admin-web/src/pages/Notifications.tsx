@@ -57,7 +57,7 @@ export function NotificationsPage() {
   const unread = list.data?.filter((n) => !n.readAt).length ?? 0;
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Bell />} title="Notifications"
+      <PageHeader icon={<Bell />} tone="amber" title="Notifications"
         description="Things that need your attention in this organization. Only you can see your notifications."
         actions={unread > 0 ? <Button variant="secondary" icon={<CheckCheck />} onClick={() => void post("/api/core/notifications/read-all", {}).then(refresh)}>Mark all as read</Button> : null} />
 

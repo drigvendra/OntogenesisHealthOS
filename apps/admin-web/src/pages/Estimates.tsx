@@ -49,9 +49,9 @@ export function PriceListPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic/billing" label="Billing" />
-      <PageHeader icon={<Tags />} title="Price list" description="Your clinic's treatments and their prices. Estimates take the current price; issued estimates and invoices never change when prices do." />
+      <PageHeader icon={<Tags />} tone="green" title="Price list" description="Your clinic's treatments and their prices. Estimates take the current price; issued estimates and invoices never change when prices do." />
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
-        <Card title="Treatments" icon={<Tags />}>
+        <Card title="Treatments" icon={<Tags />} tone="green">
           <div className="mb-4 max-w-sm"><TextField label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Code, name or category" /></div>
           <QueryState error={list.error} isPending={list.isPending} label="price list" />
           {list.data ? (
@@ -104,7 +104,7 @@ function AddPriceItem({ gst }: { gst: boolean }) {
   const s = useSubmit([`${PRICES}?all=true`, PRICES], "Treatment added");
   const minor = toMinor(f.price);
   return (
-    <Card title="Add a treatment" icon={<Plus />}>
+    <Card title="Add a treatment" icon={<Plus />} tone="teal">
       <form className="space-y-3" onSubmit={(e) => void s.run(e, () => post(PRICES, {
         code: f.code, name: f.name, category: f.category || null, priceMinor: minor,
         taxRateBp: f.taxRate ? Math.round(Number(f.taxRate) * 100) : 0, sacCode: f.sac || null,
@@ -134,8 +134,8 @@ export function EstimatesPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic/billing" label="Billing" />
-      <PageHeader icon={<ClipboardList />} title="Treatment estimates" description="Priced treatment plans for patients. Once issued an estimate is fixed; when the patient accepts, it becomes an invoice." />
-      <Card title="Estimates" icon={<ClipboardList />} actions={<div className="flex items-end gap-2"><SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+      <PageHeader icon={<ClipboardList />} tone="green" title="Treatment estimates" description="Priced treatment plans for patients. Once issued an estimate is fixed; when the patient accepts, it becomes an invoice." />
+      <Card title="Estimates" icon={<ClipboardList />} tone="green" actions={<div className="flex items-end gap-2"><SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
         <option value="">All</option><option value="draft">Draft</option><option value="issued">Awaiting decision</option><option value="accepted">Accepted</option><option value="declined">Declined</option>
       </SelectField>
       <ExportButton fileName={`estimates${status ? `-${status}` : ""}.csv`} header={["Number", "Date", "Patient", "Patient ID", "Status", "Valid until", "Currency", "Total"]}
@@ -192,7 +192,7 @@ export function EstimatePage() {
       <QueryState error={est.error} isPending={est.isPending} label="estimate" />
       {e ? (
         <>
-          <PageHeader icon={<ClipboardList />} title={`Estimate ${e.number}`}
+          <PageHeader icon={<ClipboardList />} tone="green" title={`Estimate ${e.number}`}
             description={<span className="flex flex-wrap items-center gap-2">{e.patientName} · valid until {dateOnly(e.validUntil)} · <EstimateStatus e={e} /></span>}
             actions={e.status !== "draft" ? <EstimatePdf path={path} number={e.number} /> : undefined} />
           {e.status === "draft" ? <EstimateEditor key={e.lines.map((l) => l.id).join()} e={e} path={path} /> : <EstimateView e={e} />}
@@ -223,7 +223,7 @@ function EstimatePdf({ path, number }: { path: string; number: string }) {
 
 function EstimateView({ e }: { e: Estimate }) {
   return (
-    <Card title="Treatments" icon={<ClipboardList />}>
+    <Card title="Treatments" icon={<ClipboardList />} tone="green">
       <DataTable caption="Estimate lines" rows={e.lines} rowKey={(l) => l.id} empty="No treatments."
         columns={[
           { header: "Treatment", cell: (l) => l.description },
@@ -256,7 +256,7 @@ function EstimateEditor({ e, path }: { e: Estimate; path: string }) {
   });
   const total = lines.reduce((sum, l) => sum + (toMinor(l.price) ?? 0) * (Number(l.quantity) || 0), 0);
   return (
-    <Card title="Treatments" icon={<ClipboardList />} actions={<Badge tone="warning">Draft</Badge>} description="Choose treatments from your price list or type your own. Prices can be adjusted for this patient.">
+    <Card title="Treatments" icon={<ClipboardList />} tone="green" actions={<Badge tone="warning">Draft</Badge>} description="Choose treatments from your price list or type your own. Prices can be adjusted for this patient.">
       <form className="space-y-3" onSubmit={(ev) => void save.run(ev, () => put(path, payload()))}>
         <ol className="space-y-3">
           {lines.map((l, i) => (
@@ -301,7 +301,7 @@ function Decision({ path }: { path: string }) {
   const s = useSubmit([path], "Decision recorded");
   const decide = (accepted: boolean) => void s.run(null, () => post(`${path}/decision`, { accepted, method, note: note || null }));
   return (
-    <Card title="Patient's decision" icon={<CheckCircle2 />} description="Record what the patient decided and how they told you.">
+    <Card title="Patient's decision" icon={<CheckCircle2 />} tone="green" description="Record what the patient decided and how they told you.">
       <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
         <SelectField label="How" value={method} onChange={(e) => setMethod(e.target.value)}>
           <option value="in-person">In person</option><option value="phone">By phone</option><option value="written">In writing</option><option value="other">Other</option>
@@ -325,7 +325,7 @@ function ToInvoice({ e, path }: { e: Estimate; path: string }) {
   }
 
   return (
-    <Card title="Bill the treatment" icon={<Receipt />} description="Creates a draft invoice with the accepted treatments and prices. You can adjust it before issuing.">
+    <Card title="Bill the treatment" icon={<Receipt />} tone="green" description="Creates a draft invoice with the accepted treatments and prices. You can adjust it before issuing.">
       <SubmitError error={s.error} />
       <Button icon={<Receipt />} disabled={s.busy} onClick={() => void s.run(null, async () => {
         const updated = await post<Estimate>(`${path}/invoice`, {});

@@ -13,13 +13,13 @@ export function StructurePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Building2 />} title="Organization structure"
+      <PageHeader icon={<Building2 />} tone="slate" title="Organization structure"
         description="Organizations, sites and departments. Sites carry their own time zone; roles and data can later be limited to a site." />
       <HelpPanel title="How the structure is used">
         <p>An <strong>organization</strong> is a legal entity or group. A <strong>site</strong> is a physical location such as a clinic, lab or office. <strong>Departments</strong> sit within a site.</p>
       </HelpPanel>
 
-      <Card title="Organizations" icon={<Building2 />}>
+      <Card title="Organizations" icon={<Building2 />} tone="slate">
         <QueryState error={orgs.error} isPending={orgs.isPending} label="organizations" />
         {orgs.data ? (
           <DataTable caption="Organizations" rows={orgs.data} rowKey={(o) => o.id} empty={<EmptyState icon={<Building2 />} title="No organizations yet" description="Add the legal entity or group your sites belong to." />}
@@ -28,7 +28,7 @@ export function StructurePage() {
         <NewOrganization />
       </Card>
 
-      <Card title="Sites" icon={<MapPin />}>
+      <Card title="Sites" icon={<MapPin />} tone="rose">
         <QueryState error={sites.error} isPending={sites.isPending} label="sites" />
         {sites.data ? (
           <DataTable caption="Sites" rows={sites.data} rowKey={(s) => s.id} empty={<EmptyState icon={<MapPin />} title="No sites yet" description="Add a clinic, lab or office. Create an organization first." />}

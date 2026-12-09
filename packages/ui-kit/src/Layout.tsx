@@ -1,35 +1,46 @@
+import { IconTile, toneSolid, toneTile, type Tone } from "./Tone";
 import { CheckCircle2, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
-export function PageHeader({ icon, title, description, actions }: { icon?: ReactNode; title: string; description?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ icon, title, description, actions, tone = "teal" }: { icon?: ReactNode; title: string; description?: ReactNode; actions?: ReactNode; tone?: Tone }) {
   return (
-    <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
-      <div className="flex items-start gap-4">
-        {icon ? (
-          <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-link [&>svg]:h-5 [&>svg]:w-5" aria-hidden="true">
-            {icon}
-          </span>
-        ) : null}
+    <div className="relative mb-6 flex flex-wrap items-start justify-between gap-4 overflow-hidden rounded-2xl border border-border bg-surface-raised px-5 py-5 shadow-[var(--shadow-card)] md:px-6">
+      <HeaderPattern tone={tone} />
+      <div className="relative flex items-start gap-4">
+        {icon ? <IconTile tone={tone} solid size="lg">{icon}</IconTile> : null}
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          <h1 className="text-xl font-semibold tracking-tight md:text-2xl">{title}</h1>
           {description ? <p className="mt-1 max-w-3xl text-sm text-text-muted">{description}</p> : null}
         </div>
       </div>
-      {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="relative flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   );
 }
 
-export function StatCard({ icon, label, value, hint }: { icon: ReactNode; label: string; value: ReactNode; hint?: string }) {
+export function StatCard({ icon, label, value, hint, tone = "teal", trend }: { icon: ReactNode; label: string; value: ReactNode; hint?: string; tone?: Tone; trend?: ReactNode }) {
   return (
-    <div className="rounded-xl border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-text-muted">{label}</p>
-        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-link [&>svg]:h-4 [&>svg]:w-4" aria-hidden="true">{icon}</span>
+    <div className="relative overflow-hidden rounded-xl border border-border bg-surface-raised p-4 shadow-[var(--shadow-card)] md:p-5">
+      <span className={`absolute inset-x-0 top-0 h-1 ${toneSolid[tone]}`} aria-hidden="true" />
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-medium text-text-muted">{label}</p>
+        <IconTile tone={tone}>{icon}</IconTile>
       </div>
-      <p className="mt-3 text-3xl font-semibold tracking-tight">{value}</p>
+      <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums md:text-[1.75rem]">{value}</p>
+      {trend ? <div className="mt-2">{trend}</div> : null}
       {hint ? <p className="mt-1 text-xs text-text-muted">{hint}</p> : null}
     </div>
+  );
+}
+
+/** Decorative pattern for page headers: soft rings in the area's colour at the right edge (hidden from assistive technology). */
+function HeaderPattern({ tone }: { tone: Tone }) {
+  return (
+    <svg className={`pointer-events-none absolute -right-10 -top-16 h-56 w-56 opacity-60 ${toneTile[tone].split(" ")[1]}`} viewBox="0 0 200 200" aria-hidden="true">
+      {[90, 70, 50, 30].map((r) => <circle key={r} cx="120" cy="80" r={r} fill="none" stroke="currentColor" strokeOpacity={0.18} strokeWidth="1.2" />)}
+      <circle cx="150" cy="50" r="6" fill="currentColor" fillOpacity={0.25} />
+      <circle cx="70" cy="140" r="3" fill="currentColor" fillOpacity={0.2} />
+    </svg>
   );
 }
 

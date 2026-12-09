@@ -1,12 +1,15 @@
 import { Menu, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Logo } from "./Logo";
+import { toneSolid, type Tone } from "./Tone";
 
 export interface NavItem {
   label: string;
   href: string;
   icon?: ReactNode;
   current?: boolean;
+  /** Area colour of the item's icon tile. */
+  tone?: Tone;
 }
 
 export interface NavSection {
@@ -41,7 +44,7 @@ export function AppShell({
 }) {
   const [open, setOpen] = useState(false);
   const linkClass =
-    "flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-sidebar-text transition-colors hover:bg-sidebar-active hover:text-white " +
+    "flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm text-sidebar-text transition-colors hover:bg-sidebar-active hover:text-white " +
     "aria-[current=page]:bg-sidebar-active aria-[current=page]:font-medium aria-[current=page]:text-white " +
     "focus-visible:outline-2 focus-visible:outline-brand-500";
 
@@ -54,7 +57,9 @@ export function AppShell({
             {section.items.map((item) => {
               const content = (
                 <>
-                  <span className="h-4 w-4 shrink-0 [&>svg]:h-4 [&>svg]:w-4" aria-hidden="true">{item.icon}</span>
+                  {item.tone
+                    ? <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-white ${toneSolid[item.tone]} [&>svg]:h-3.5 [&>svg]:w-3.5`} aria-hidden="true">{item.icon}</span>
+                    : <span className="h-4 w-4 shrink-0 [&>svg]:h-4 [&>svg]:w-4" aria-hidden="true">{item.icon}</span>}
                   <span>{item.label}</span>
                 </>
               );

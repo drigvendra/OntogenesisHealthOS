@@ -29,7 +29,7 @@ export function MergedRecordsCard({ patient, path, canMerge }: { patient: Patien
   const s = useSubmit([path], "Merge undone");
   if (records.length === 0 && !canMerge) return null;
   return (
-    <Card title="Merged records" icon={<GitMerge />}
+    <Card title="Merged records" icon={<GitMerge />} tone="blue"
       description={records.length ? "Their appointments, visits, bills, allergies and consents appear on this record. Nothing was changed in them." : undefined}
       actions={canMerge && !patient.mergedIntoId ? <MergeButton patient={patient} path={path} /> : undefined}>
       {records.length === 0 ? <p className="text-sm text-text-muted">No records merged into this one.</p> : (

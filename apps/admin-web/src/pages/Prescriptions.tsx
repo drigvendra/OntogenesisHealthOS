@@ -44,7 +44,7 @@ export function AllergyCard({ patientId, allergies, invalidate, canEdit }: { pat
   const s = useSubmit(invalidate, "Allergy recorded");
   const err = useSubmit(invalidate, "Marked as entered in error");
   return (
-    <Card title="Allergies" icon={<AlertTriangle />}>
+    <Card title="Allergies" icon={<AlertTriangle />} tone="rose">
       {active.length === 0
         ? <p className="text-sm text-text-muted">No allergies recorded. That is not the same as “no known allergies” — ask the patient.</p>
         : (
@@ -105,7 +105,7 @@ function Composer({ encounterId, draft, invalidate }: { encounterId: string; dra
   const set = (i: number, k: keyof RxItem, v: string) => setItems(items.map((it, n) => (n === i ? { ...it, [k]: v || null } : it)));
   const clean = () => items.filter((i) => i.medicine.trim()).map((i) => ({ ...i, dose: i.dose ?? "", frequency: i.frequency ?? "", duration: i.duration ?? "" }));
   return (
-    <Card title={draft ? `Prescription ${draft.number} (draft)` : "Prescription"} icon={<Pill />} actions={<Badge tone="warning">Draft · not signed</Badge>}
+    <Card title={draft ? `Prescription ${draft.number} (draft)` : "Prescription"} icon={<Pill />} tone="rose" actions={<Badge tone="warning">Draft · not signed</Badge>}
       description="Written by the clinician. HealthOS does not suggest medicines or check interactions.">
       <datalist id="rx-frequencies">{FREQUENCIES.map((f) => <option key={f} value={f} />)}</datalist>
       <datalist id="rx-durations">{DURATIONS.map((f) => <option key={f} value={f} />)}</datalist>
@@ -192,7 +192,7 @@ function SignedPrescription({ encounterId, p, canVoid, invalidate }: { encounter
   const v = useSubmit(invalidate, "Prescription voided");
   const [pdfError, setPdfError] = useState<string | null>(null);
   return (
-    <Card title={`Prescription ${p.number}`} icon={<Pill />}
+    <Card title={`Prescription ${p.number}`} icon={<Pill />} tone="rose"
       actions={p.status === "voided" ? <Badge tone="danger">Voided</Badge> : <Badge tone="success">Signed</Badge>}
       description={`Signed by ${p.signedByName ?? "—"} on ${formatDate(p.signedAt)} — “${p.signatureMeaning}”${p.allergiesReviewed ? " · allergies reviewed" : ""}${p.voidReason ? ` · voided: ${p.voidReason}` : ""}`}>
       <table className="w-full text-sm">

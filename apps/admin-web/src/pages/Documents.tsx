@@ -20,10 +20,10 @@ export function DocumentsPage() {
   const docs = useApi<DocumentSummary[]>(DOCUMENTS);
   return (
     <div className="space-y-6">
-      <PageHeader icon={<FileText />} title="Documents"
+      <PageHeader icon={<FileText />} tone="slate" title="Documents"
         description="Controlled files for this organization. Every upload becomes a new immutable version with a SHA-256 fingerprint; nothing is overwritten or deleted." />
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <Card title="Library" icon={<FileText />}>
+        <Card title="Library" icon={<FileText />} tone="slate">
           <QueryState error={docs.error} isPending={docs.isPending} label="documents" />
           {docs.data ? (
             <DataTable caption="Documents" rows={docs.data} rowKey={(d) => d.id}
@@ -55,7 +55,7 @@ function UploadDocument() {
   const s = useSubmit([DOCUMENTS], "Document uploaded");
 
   return (
-    <Card title="Upload a document" icon={<Upload />}>
+    <Card title="Upload a document" icon={<Upload />} tone="blue">
       <form className="space-y-3" onSubmit={(e) => void s.run(e, () => {
         const form = new FormData();
         form.append("title", title);
@@ -109,9 +109,9 @@ export function DocumentPage() {
       <QueryState error={doc.error} isPending={doc.isPending} label="document" />
       {doc.data ? (
         <>
-          <PageHeader icon={<FileText />} title={doc.data.title}
+          <PageHeader icon={<FileText />} tone="slate" title={doc.data.title}
             description={<>Current version v{doc.data.currentVersion} · <Badge tone={classificationTone(doc.data.classification)}>{doc.data.classification}</Badge></>} />
-          <Card title="Versions" icon={<History />} description="Each version is stored once and never changed. Verify recomputes the fingerprint from the stored bytes.">
+          <Card title="Versions" icon={<History />} tone="slate" description="Each version is stored once and never changed. Verify recomputes the fingerprint from the stored bytes.">
             <DataTable caption="Versions" rows={[...doc.data.versions].reverse()} rowKey={(v) => String(v.version)} empty="No versions."
               columns={[
                 { header: "Version", cell: (v) => `v${v.version}` },

@@ -66,15 +66,15 @@ function TenantDashboard() {
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={<Users />} label="Members" value={show(members.data?.length, members.error)} hint="People with access to this organization" />
-        <StatCard icon={<MapPin />} label="Sites" value={show(sites.data?.length, sites.error)} hint="Clinics, labs or offices" />
-        <StatCard icon={<Blocks />} label="Active products" value={show(activeProducts?.length, modules.error)} hint="Licensed and switched on" />
-        <StatCard icon={<ScrollText />} label="Audit events" value={show(recentAudit, audit.error)} hint="Recorded in the last 7 days" />
+        <StatCard icon={<Users />} tone="blue" label="Members" value={show(members.data?.length, members.error)} hint="People with access to this organization" />
+        <StatCard icon={<MapPin />} tone="rose" label="Sites" value={show(sites.data?.length, sites.error)} hint="Clinics, labs or offices" />
+        <StatCard icon={<Blocks />} tone="slate" label="Active products" value={show(activeProducts?.length, modules.error)} hint="Licensed and switched on" />
+        <StatCard icon={<ScrollText />} tone="slate" label="Audit events" value={show(recentAudit, audit.error)} hint="Recorded in the last 7 days" />
       </div>
 
       <SetupChecklistCard />
 
-      <Card title="Quick actions" description="Common administration tasks" icon={<ArrowRight />}>
+      <Card title="Quick actions" description="Common administration tasks" icon={<ArrowRight />} tone="indigo">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <QuickAction href="/structure" icon={<Building2 />} title="Organization structure" text="Organizations, sites and departments" />
           <QuickAction href="/members" icon={<Users />} title="Members & roles" text="Invite colleagues and assign roles" />
@@ -84,7 +84,7 @@ function TenantDashboard() {
       </Card>
 
       {nav.data && nav.data.length > 0 ? (
-        <Card title="Your products" description="Modules licensed and active for this organization" icon={<Blocks />}>
+        <Card title="Your products" description="Modules licensed and active for this organization" icon={<Blocks />} tone="slate">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {nav.data.filter((n, i, all) => all.findIndex((x) => x.moduleId === n.moduleId) === i).map((n) => {
               return (
@@ -105,7 +105,7 @@ function OperatorStart() {
   const tenants = useApi<TenantSummary[]>("/api/platform/tenants");
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      <StatCard icon={<Building />} label="Tenants in this region" value={tenants.error ? "—" : tenants.data?.length ?? "…"} hint="Customer organizations you operate" />
+      <StatCard icon={<Building />} tone="rose" label="Tenants in this region" value={tenants.error ? "—" : tenants.data?.length ?? "…"} hint="Customer organizations you operate" />
       <div className="sm:col-span-1 xl:col-span-2">
         <QuickAction href="/platform/tenants" icon={<Building />} title="Create and onboard a tenant" text="Pick a ready-made profile: clinic, dental, eye care, pharma QA or equipment service" />
       </div>

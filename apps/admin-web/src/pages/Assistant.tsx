@@ -56,7 +56,7 @@ export function AssistantPage() {
   const usage = useApi<AiUsage>(USAGE);
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Bot />} title="AI knowledge assistant"
+      <PageHeader icon={<Bot />} tone="indigo" title="AI knowledge assistant"
         description="Answers questions using only your organization's approved documents, with numbered citations. Every answer is a draft until another authorised person reviews it." />
 
       {usage.data && !usage.data.serviceConfigured ? (
@@ -140,7 +140,7 @@ function ReviewTab() {
   }
 
   return (
-    <Card title="Drafts waiting for review" icon={<ClipboardCheck />} description="You cannot review your own drafts.">
+    <Card title="Drafts waiting for review" icon={<ClipboardCheck />} tone="indigo" description="You cannot review your own drafts.">
       <QueryState error={queue.error} isPending={queue.isPending} label="review queue" />
       {queue.data && queue.data.length === 0 ? <EmptyState icon={<Check />} title="Nothing to review" description="New AI drafts from your colleagues will appear here." /> : null}
       <SubmitError error={s.error} />

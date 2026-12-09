@@ -38,7 +38,7 @@ export function SetupChecklistCard() {
     <Card
       title={complete ? t("Setup complete") : t("Set up your organization")}
       description={t("{done} of {total} steps done. Steps tick themselves off as the work is done.", { done: c.completed, total: c.required })}
-      icon={<ListChecks />}
+      icon={<ListChecks />} tone="indigo"
       actions={complete ? (
         <button type="button" className="text-sm font-medium text-link hover:underline" aria-expanded={open} onClick={() => setShowAll((v) => !v)}>
           {open ? t("Hide steps") : t("Show steps")}

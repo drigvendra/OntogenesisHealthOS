@@ -37,8 +37,8 @@ export function VisionHomePage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label={t("Clinic")} />
-      <PageHeader icon={<Eye />} title={t("Eye procedure follow-ups")} description={t("Follow-up visits due in the next 14 days, and any overdue.")} />
-      <Card title={t("Follow-ups due")} icon={<Bell />}>
+      <PageHeader icon={<Eye />} tone="blue" title={t("Eye procedure follow-ups")} description={t("Follow-up visits due in the next 14 days, and any overdue.")} />
+      <Card title={t("Follow-ups due")} icon={<Bell />} tone="amber">
         <QueryState error={due.error} isPending={due.isPending} label={t("follow-ups")} />
         {due.data ? (
           <DataTable caption={t("Follow-ups due")} rows={due.data} rowKey={(f) => f.id} empty={<EmptyState icon={<Bell />} title={t("No follow-ups due")} />}
@@ -80,10 +80,10 @@ export function VisionRecordPage() {
       <QueryState error={rec.error} isPending={rec.isPending} label={t("eye record")} />
       {r ? (
         <>
-          <PageHeader icon={<Eye />} title={`${t("Eye record")} · ${r.patientName}`}
+          <PageHeader icon={<Eye />} tone="blue" title={`${t("Eye record")} · ${r.patientName}`}
             description={t("{mrn} · exam form: {source}. Right eye (OD) is always shown first.", { mrn: r.mrn, source: r.formSource })} />
           <ExamForm patientId={r.patientId} invalidate={[path]} />
-          <Card title={t("Examinations")} icon={<Glasses />}
+          <Card title={t("Examinations")} icon={<Glasses />} tone="blue"
             description={t("IOP above {n} mmHg is highlighted as above the reference range (display aid only, not a diagnosis).", { n: r.iopUpperReference })}>
             <DataTable caption={t("Eye examinations")} rows={r.exams} rowKey={(e) => e.id} empty={t("No examinations yet.")}
               columns={[
@@ -94,7 +94,7 @@ export function VisionRecordPage() {
               ]} />
           </Card>
           <SpectaclesCard record={r} invalidate={[path]} />
-          <Card title={t("Procedures and follow-ups")} icon={<ScanEye />}>
+          <Card title={t("Procedures and follow-ups")} icon={<ScanEye />} tone="blue">
             {r.procedures.length === 0 ? <p className="text-sm text-text-muted">{t("No procedures recorded.")}</p> : null}
             <ul className="space-y-4">
               {r.procedures.map((p) => (
@@ -167,7 +167,7 @@ function SpectaclesCard({ record, invalidate }: { record: VisionRecord; invalida
   const list = record.spectacles ?? [];
   const current = record.exams.filter((e) => !e.superseded && (e.right?.sphere !== null && e.right?.sphere !== undefined || e.right?.cylinder != null || e.left?.sphere != null || e.left?.cylinder != null));
   return (
-    <Card title={t("Spectacle and contact lens prescriptions")} icon={<FileSignature />}
+    <Card title={t("Spectacle and contact lens prescriptions")} icon={<FileSignature />} tone="indigo"
       description={t("Written from an examination and signed by the prescriber. A signed prescription cannot be changed; void it and write a new one.")}>
       {list.length === 0 ? <p className="text-sm text-text-muted">{t("No spectacle prescriptions yet.")}</p> : null}
       <ul className="space-y-4">
@@ -350,7 +350,7 @@ function ExamForm({ patientId, invalidate }: { patientId: string; invalidate: st
   const s = useSubmit(invalidate, t("Examination recorded"));
   const eyes = [right.include ? toEntry("right", right) : null, left.include ? toEntry("left", left) : null].filter(Boolean);
   return (
-    <Card title={t("Record an examination")} icon={<Glasses />} description={t("Each eye is recorded separately. Refraction in 0.25 D steps; an axis is needed with a cylinder.")}>
+    <Card title={t("Record an examination")} icon={<Glasses />} tone="blue" description={t("Each eye is recorded separately. Refraction in 0.25 D steps; an axis is needed with a cylinder.")}>
       <form className="space-y-4" onSubmit={(e) => void s.run(e, () => post(`${VISION}/patients/${patientId}/exams`, { eyes }))}>
         <div className="grid gap-4 md:grid-cols-2">
           <EyeFieldset legend={t("Right eye (OD)")} f={right} set={setRight} />

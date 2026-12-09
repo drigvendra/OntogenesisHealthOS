@@ -29,7 +29,7 @@ export function BillingPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label="Clinic" />
-      <PageHeader icon={<Wallet />} title="Billing"
+      <PageHeader icon={<Wallet />} tone="green" title="Billing"
         description="Invoices, payments and credit notes. Issued invoices are never edited: corrections and refunds are credit notes."
         actions={<span className="flex flex-wrap gap-2">
           <Link className="inline-flex items-center gap-1 text-sm font-medium text-link hover:underline" to="/clinic/price-list"><Tags className="size-4" /> Price list</Link>
@@ -37,7 +37,7 @@ export function BillingPage() {
         </span>} />
       <DayClose />
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
-        <Card title="Invoices" icon={<Receipt />} actions={<div className="flex items-end gap-2"><SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+        <Card title="Invoices" icon={<Receipt />} tone="green" actions={<div className="flex items-end gap-2"><SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All</option><option value="draft">Draft</option><option value="issued">Issued</option><option value="void">Void</option>
         </SelectField>
         <ExportButton fileName={`invoices${status ? `-${status}` : ""}.csv`} header={["Number", "Date", "Patient", "Patient ID", "Status", "Currency", "Total", "Paid", "Balance"]}
@@ -59,16 +59,16 @@ function DayClose() {
   const cash = useApi<CashDay>(`${API}/reports/cash${day ? `?day=${day}` : ""}`);
   const c = cash.data;
   return (
-    <Card title={`Day close${c ? ` · ${new Date(`${c.day}T00:00:00`).toLocaleDateString()}` : ""}`} icon={<CalendarDays />}
+    <Card title={`Day close${c ? ` · ${new Date(`${c.day}T00:00:00`).toLocaleDateString()}` : ""}`} icon={<CalendarDays />} tone="violet"
       description={c ? `Money received and refunded on this day (${c.timeZone}).` : undefined}
       actions={<TextField label="Day" type="date" value={day} onChange={(e) => setDay(e.target.value)} />}>
       <QueryState error={cash.error} isPending={cash.isPending} label="day close" />
       {c ? (
         <>
           <div className="grid gap-4 sm:grid-cols-3">
-            <StatCard icon={<Banknote />} label="Received" value={money(c.receivedMinor, c.currency)} hint={`${c.receipts} receipts`} />
+            <StatCard icon={<Banknote />} tone="green" label="Received" value={money(c.receivedMinor, c.currency)} hint={`${c.receipts} receipts`} />
             <StatCard icon={<Undo2 />} label="Refunded" value={money(c.refundedMinor, c.currency)} hint={`${c.creditNotes} credit notes`} />
-            <StatCard icon={<Wallet />} label="Net" value={money(c.netMinor, c.currency)} />
+            <StatCard icon={<Wallet />} tone="green" label="Net" value={money(c.netMinor, c.currency)} />
           </div>
           {c.methods.length > 0 ? (
             <table className="mt-4 w-full text-sm">
@@ -97,7 +97,7 @@ function AccountsExport() {
   const [to, setTo] = useState("");
   const [error, setError] = useState<string | null>(null);
   return (
-    <Card title="Export for your accountant" icon={<Download />} description="Invoices and credit notes with taxable value and CGST / SGST / IGST, as CSV.">
+    <Card title="Export for your accountant" icon={<Download />} tone="slate" description="Invoices and credit notes with taxable value and CGST / SGST / IGST, as CSV.">
       <div className="grid grid-cols-2 gap-2">
         <TextField label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} hint="Empty = last 30 days" />
         <TextField label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
@@ -135,7 +135,7 @@ export function InvoicePage() {
       <QueryState error={inv.error} isPending={inv.isPending} label="invoice" />
       {i ? (
         <>
-          <PageHeader icon={<Receipt />} title={`${gst ? "Tax invoice" : "Invoice"} ${i.number}`}
+          <PageHeader icon={<Receipt />} tone="green" title={`${gst ? "Tax invoice" : "Invoice"} ${i.number}`}
             actions={i.status !== "draft" ? <PdfButton path={`${path}/pdf`} fileName={`${i.number}.pdf`} /> : undefined}
             description={<span className="flex flex-wrap items-center gap-2">{i.patientName} · {statusBadge(i)}
               {i.issuedAt ? <span>issued {formatDate(i.issuedAt)}</span> : null}
@@ -143,7 +143,7 @@ export function InvoicePage() {
           {i.status === "void" ? <Alert tone="warning" title="Void">{i.voidReason}</Alert> : null}
           <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
             <div className="space-y-6">
-              <Card title="Lines" icon={<FileText />}>
+              <Card title="Lines" icon={<FileText />} tone="slate">
                 <DataTable caption="Invoice lines" rows={i.lines} rowKey={(l) => l.id} empty="No lines yet."
                   columns={[
                     { header: "Description", cell: (l) => <span>{l.description}{l.discountReason ? <span className="block text-xs text-text-muted">Discount: {l.discountReason}</span> : null}</span> },
@@ -162,7 +162,7 @@ export function InvoicePage() {
                 <Totals i={i} />
                 {i.status === "draft" ? <AddLine path={path} gst={gst} canDiscount={!!caps?.discount} /> : null}
               </Card>
-              <Card title="Payments" icon={<Banknote />}>
+              <Card title="Payments" icon={<Banknote />} tone="green">
                 <DataTable caption="Payments" rows={i.payments} rowKey={(p) => p.id} empty="No payments recorded."
                   columns={[
                     { header: "Receipt", cell: (p) => <Link className="font-mono text-link hover:underline" to={`/clinic/billing/${i.id}/receipts/${p.id}`}>{p.receiptNumber}</Link> },
@@ -186,7 +186,7 @@ export function InvoicePage() {
             </div>
             <div className="space-y-6">
               {i.status === "issued" ? (
-                <Card title="Balance" icon={<Wallet />}>
+                <Card title="Balance" icon={<Wallet />} tone="green">
                   <p className="text-2xl font-semibold tabular-nums">{money(i.balanceMinor, i.currency)}</p>
                   <p className="text-sm text-text-muted">
                     {money(i.paidMinor - i.refundedMinor, i.currency)} paid (net) of {money(i.totalMinor - i.creditedMinor, i.currency)}
@@ -197,7 +197,7 @@ export function InvoicePage() {
               ) : null}
               {i.status === "issued" ? <CreditNoteForm invoice={i} path={path} /> : null}
               {i.status === "draft" ? (
-                <Card title="Issue" icon={<BadgeCheck />}>
+                <Card title="Issue" icon={<BadgeCheck />} tone="green">
                   {gst ? (
                     <label className="mb-3 flex items-center gap-2 text-sm">
                       <input type="checkbox" checked={i.interState} disabled={options.busy}
@@ -211,7 +211,7 @@ export function InvoicePage() {
                 </Card>
               ) : null}
               {i.status !== "void" && i.payments.length === 0 && !i.creditedMinor ? (
-                <Card title="Void" icon={<Receipt />}>
+                <Card title="Void" icon={<Receipt />} tone="green">
                   <form className="space-y-2" onSubmit={(e) => void voiding.run(e, () => post(`${path}/void`, { reason: voidReason }))}>
                     <TextField label="Reason" value={voidReason} onChange={(e) => setVoidReason(e.target.value)} required maxLength={500} />
                     <SubmitError error={voiding.error} />

@@ -186,7 +186,7 @@ export function QualityOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<ShieldCheck />} title="Quality"
+      <PageHeader icon={<ShieldCheck />} tone="green" title="Quality"
         description="Controlled documents, training, deviations and CAPA for your organization. Figures are counted from the records when you open this page."
         actions={caps?.reports ? (
           <Button variant="secondary" icon={<Download />} onClick={() => void download(`${BASE}/reports/training-matrix.csv`, "training-matrix.csv")
@@ -199,10 +199,10 @@ export function QualityOverviewPage() {
           <QueryState error={summary.error} isPending={summary.isPending} label="quality summary" />
           {s ? (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <StatCard icon={<FileCheck />} label="Effective documents" value={s.documents.effective}
+              <StatCard icon={<FileCheck />} tone="blue" label="Effective documents" value={s.documents.effective}
                 hint={`${s.documents.inReview} in review · ${s.documents.awaitingPublication} awaiting publication · ${s.documents.drafting} drafting`} />
               <StatCard icon={<CalendarClock />} label="Periodic reviews overdue" value={s.documents.reviewOverdue} hint={`${s.documents.obsolete} obsolete documents`} />
-              <StatCard icon={<GraduationCap />} label="Training completion" value={s.training.completionRate === null ? "—" : `${s.training.completionRate}%`}
+              <StatCard icon={<GraduationCap />} tone="amber" label="Training completion" value={s.training.completionRate === null ? "—" : `${s.training.completionRate}%`}
                 hint={`${s.training.completed} of ${s.training.assigned} acknowledged · ${s.training.overdue} overdue`} />
               <StatCard icon={<Siren />} label="Open deviations" value={s.deviations.open}
                 hint={`${s.deviations.critical} critical · ${s.deviations.major} major · ${s.deviations.overdueActions} CAPA actions overdue`} />
@@ -246,10 +246,10 @@ export function QualityDocumentsPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/quality" label="Quality" />
-      <PageHeader icon={<FileText />} title="Controlled documents"
+      <PageHeader icon={<FileText />} tone="slate" title="Controlled documents"
         description="Each document has a number, revisions and exactly one effective version. Published revisions are fingerprinted and can never be edited." />
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <Card title="Document register" icon={<ClipboardList />}>
+        <Card title="Document register" icon={<ClipboardList />} tone="green">
           <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_220px]">
             <TextField label="Search by number or title" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="e.g. SOP-0001" />
             <SelectField label="Show" value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -328,7 +328,7 @@ export function QualityDocumentPage() {
       <QueryState error={detail.error} isPending={detail.isPending} label="document" />
       {d ? (
         <>
-          <PageHeader icon={<FileText />} title={`${d.number} · ${d.title}`}
+          <PageHeader icon={<FileText />} tone="slate" title={`${d.number} · ${d.title}`}
             description={<span className="flex flex-wrap items-center gap-2">{typeLabel[d.type]} · owner {d.ownerName ?? "—"} · <DocumentStatus d={d} />
               {d.effectiveFrom ? <span>· effective since {formatDay(d.effectiveFrom)}</span> : null}
               {d.nextReviewDue ? <span>· next review {formatDay(d.nextReviewDue)}</span> : null}</span>} />
@@ -339,7 +339,7 @@ export function QualityDocumentPage() {
               {selected !== null ? <RevisionPanel key={selected} docPath={path} doc={d} revision={selected} caps={caps} /> : null}
             </div>
             <div className="space-y-6">
-              <Card title="Revisions" icon={<History />}>
+              <Card title="Revisions" icon={<History />} tone="slate">
                 <ul className="space-y-2">
                   {revisions.map((r) => (
                     <li key={r.id}>
@@ -373,7 +373,7 @@ function RevisionPanel({ docPath, doc, revision, caps }: { docPath: string; doc:
       {r ? (
         <>
           {r.canEdit ? <DraftEditor revision={r} docPath={docPath} invalidate={invalidate} /> : (
-            <Card title={`Revision ${r.summary.revision}: ${r.summary.title}`} icon={<FileCheck />}
+            <Card title={`Revision ${r.summary.revision}: ${r.summary.title}`} icon={<FileCheck />} tone="blue"
               actions={<RevisionBadge status={r.summary.status} effectiveness={r.summary.effectiveness} />}
               description={r.summary.approvedAt ? `Approved by ${r.summary.approvedByName ?? "—"} on ${formatDay(r.summary.approvedAt)}` : undefined}>
               <article className="rounded-lg border border-border bg-surface p-5"><RichText text={r.content} /></article>
@@ -384,7 +384,7 @@ function RevisionPanel({ docPath, doc, revision, caps }: { docPath: string; doc:
             </Card>
           )}
           {r.workflow && doc.status === "active" && (r.summary.status === "draft" || r.summary.status === "in-review") ? (
-            <Card title="Review and approval" icon={<ClipboardCheck />}
+            <Card title="Review and approval" icon={<ClipboardCheck />} tone="indigo"
               description={`Current step: ${r.workflow.stateLabel}${r.workflow.dueAt ? ` · due ${formatDate(r.workflow.dueAt)}` : ""}`}>
               <WorkflowActions actions={r.workflow.available} path={`${docPath}/actions`} invalidate={invalidate}
                 empty="Nothing for you to do on this revision right now. Another person may need to take the next step." />
@@ -396,7 +396,7 @@ function RevisionPanel({ docPath, doc, revision, caps }: { docPath: string; doc:
             </Card>
           ) : null}
           {r.summary.status === "approved" && caps?.publish && doc.status === "active" ? <PublishForm docPath={docPath} invalidate={invalidate} /> : null}
-          {r.workflow ? <Card title="Approval history" icon={<History />}><WorkflowHistory steps={r.workflow.history} /></Card> : null}
+          {r.workflow ? <Card title="Approval history" icon={<History />} tone="slate"><WorkflowHistory steps={r.workflow.history} /></Card> : null}
         </>
       ) : null}
     </>
@@ -410,7 +410,7 @@ function DraftEditor({ revision, docPath, invalidate }: { revision: Revision; do
   const [preview, setPreview] = useState(false);
   const s = useSubmit(invalidate, "Draft saved");
   return (
-    <Card title={`Revision ${revision.summary.revision} (draft)`} icon={<PenLine />} actions={<RevisionBadge status="draft" />}
+    <Card title={`Revision ${revision.summary.revision} (draft)`} icon={<PenLine />} tone="teal" actions={<RevisionBadge status="draft" />}
       description="Write in plain text. Lines starting with #, - or 1. become headings and lists. Never include patient information.">
       <form className="space-y-3" onSubmit={(e) => void s.run(e, () => put(`${docPath}/draft`, { title, content, changeSummary: summary }))}>
         <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} required minLength={3} maxLength={200} />
@@ -435,7 +435,7 @@ function PublishForm({ docPath, invalidate }: { docPath: string; invalidate: str
   const [days, setDays] = useState("");
   const s = useSubmit(invalidate, "Published");
   return (
-    <Card title="Publish" icon={<CheckCircle2 />} description="Publishing stores a permanent copy, makes the revision effective on the chosen date and assigns read-and-understood training.">
+    <Card title="Publish" icon={<CheckCircle2 />} tone="green" description="Publishing stores a permanent copy, makes the revision effective on the chosen date and assigns read-and-understood training.">
       <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => void s.run(e, () => post(`${docPath}/publish`, {
         effectiveFrom: effective ? new Date(effective).toISOString() : null, trainingPermission: audience, trainingDueDays: days ? Number(days) : null,
       }))}>
@@ -514,14 +514,14 @@ export function TrainingPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/quality" label="Quality" />
-      <PageHeader icon={<GraduationCap />} title="Training"
+      <PageHeader icon={<GraduationCap />} tone="amber" title="Training"
         description="Read each assigned document and confirm you have understood it. Your acknowledgement is recorded permanently." />
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard icon={<ListChecks />} label="To do" value={mine.data ? todo.length : "—"} />
+        <StatCard icon={<ListChecks />} tone="indigo" label="To do" value={mine.data ? todo.length : "—"} />
         <StatCard icon={<CalendarClock />} label="Overdue" value={mine.data ? todo.filter((a) => a.status === "overdue").length : "—"} />
-        <StatCard icon={<CheckCircle2 />} label="Completed" value={mine.data ? mine.data.filter((a) => a.status === "completed").length : "—"} />
+        <StatCard icon={<CheckCircle2 />} tone="green" label="Completed" value={mine.data ? mine.data.filter((a) => a.status === "completed").length : "—"} />
       </div>
-      <Card title="My training" icon={<GraduationCap />}>
+      <Card title="My training" icon={<GraduationCap />} tone="amber">
         <QueryState error={mine.error} isPending={mine.isPending} label="training" />
         {mine.data ? (
           <DataTable caption="My training" rows={mine.data} rowKey={(a) => a.id}
@@ -541,7 +541,7 @@ export function TrainingPage() {
       </Card>
       {reading ? <Acknowledge assignment={reading} onClose={() => setReading(null)} /> : null}
       {caps?.manageTraining ? (
-        <Card title="Everyone's training" icon={<ClipboardList />}
+        <Card title="Everyone's training" icon={<ClipboardList />} tone="green"
           actions={<SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All</option><option value="open">Open</option><option value="overdue">Overdue</option><option value="completed">Completed</option><option value="superseded">Superseded</option>
           </SelectField>}>
@@ -567,7 +567,7 @@ function Acknowledge({ assignment, onClose }: { assignment: TrainingAssignment; 
   const [confirmed, setConfirmed] = useState(false);
   const s = useSubmit([MY_TRAINING], "Acknowledged");
   return (
-    <Card title={`${assignment.documentNumber} revision ${assignment.revision}`} icon={<FileText />}
+    <Card title={`${assignment.documentNumber} revision ${assignment.revision}`} icon={<FileText />} tone="slate"
       actions={<Button variant="ghost" onClick={onClose}>Close</Button>}>
       <QueryState error={rev.error} isPending={rev.isPending} label="document" />
       {rev.data ? <article className="max-h-[28rem] overflow-y-auto rounded-lg border border-border bg-surface p-5"><RichText text={rev.data.content} /></article> : null}
@@ -592,7 +592,7 @@ export function DeviationsPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/quality" label="Quality" />
-      <PageHeader icon={<AlertTriangle />} title="Deviations & CAPA"
+      <PageHeader icon={<AlertTriangle />} tone="rose" title="Deviations & CAPA"
         description="Report departures from procedures, investigate the root cause, and track corrective and preventive actions until they are shown to be effective." />
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <Card title="Deviations" icon={<Siren />}
@@ -623,7 +623,7 @@ function ReportDeviation() {
   const navigate = useNavigate();
   const s = useSubmit([DEVIATIONS, `${DEVIATIONS}?open=true`], "Deviation reported");
   return (
-    <Card title="Report a deviation" icon={<AlertTriangle />} description="Describe what happened. Do not include patient names or other identifiers.">
+    <Card title="Report a deviation" icon={<AlertTriangle />} tone="rose" description="Describe what happened. Do not include patient names or other identifiers.">
       <form className="space-y-3" onSubmit={(e) => void s.run(e, async () => {
         const created = await post<Deviation>(DEVIATIONS, { ...f, immediateAction: f.immediateAction || null, occurredAt: f.occurredAt ? new Date(f.occurredAt).toISOString() : null });
         navigate(`/quality/deviations/${created.id}`);
@@ -661,13 +661,13 @@ export function DeviationPage() {
       <QueryState error={dev.error} isPending={dev.isPending} label="deviation" />
       {d ? (
         <>
-          <PageHeader icon={<AlertTriangle />} title={`${d.number} · ${d.title}`}
+          <PageHeader icon={<AlertTriangle />} tone="rose" title={`${d.number} · ${d.title}`}
             description={<span className="flex flex-wrap items-center gap-2"><Badge tone={impactTone(d.impact)}>{d.impact}</Badge> {d.category} · reported by {d.reportedByName ?? "—"} on {formatDay(d.reportedAt)} ·
               {d.closed ? <Badge tone="success">{d.stateLabel}</Badge> : <Badge tone="info">{d.stateLabel}</Badge>}
               {d.workflow?.overdue ? <Badge tone="danger">overdue</Badge> : null}</span>} />
           <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
             <div className="space-y-6">
-              <Card title="Report" icon={<ClipboardList />}>
+              <Card title="Report" icon={<ClipboardList />} tone="green">
                 <dl className="grid gap-4 text-sm sm:grid-cols-2">
                   <Field label="What happened" wide>{d.description}</Field>
                   <Field label="Immediate action">{d.immediateAction ?? "—"}</Field>
@@ -677,11 +677,11 @@ export function DeviationPage() {
               </Card>
               <RootCause d={d} path={path} invalidate={invalidate} canEdit={!!caps?.manageDeviations && !d.closed} />
               <CapaList d={d} path={path} invalidate={invalidate} canManage={!!caps?.manageDeviations} />
-              {d.workflow ? <Card title="History" icon={<History />}><WorkflowHistory steps={d.workflow.history} /></Card> : null}
+              {d.workflow ? <Card title="History" icon={<History />} tone="slate"><WorkflowHistory steps={d.workflow.history} /></Card> : null}
             </div>
             <div className="space-y-6">
               {d.workflow && !d.closed ? (
-                <Card title="Next steps" icon={<ClipboardCheck />} description={d.workflow.dueAt ? `Current stage due ${formatDate(d.workflow.dueAt)}` : undefined}>
+                <Card title="Next steps" icon={<ClipboardCheck />} tone="indigo" description={d.workflow.dueAt ? `Current stage due ${formatDate(d.workflow.dueAt)}` : undefined}>
                   <WorkflowActions actions={d.workflow.available} path={`${path}/actions`} invalidate={invalidate}
                     empty="Nothing for you to do here right now. Deviation managers move it forward; closure needs another person's signature." />
                 </Card>
@@ -712,7 +712,7 @@ function RootCause({ d, path, invalidate, canEdit }: { d: Deviation; path: strin
   const [text, setText] = useState(d.rootCause ?? "");
   const s = useSubmit(invalidate, "Root cause saved");
   return (
-    <Card title="Investigation" icon={<Search />}>
+    <Card title="Investigation" icon={<Search />} tone="blue">
       {canEdit ? (
         <form className="space-y-3" onSubmit={(e) => void s.run(e, () => put(`${path}/root-cause`, { rootCause: text }))}>
           <TextAreaField label="Root cause" value={text} onChange={(e) => setText(e.target.value)} required maxLength={4000} rows={4} />

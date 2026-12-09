@@ -104,7 +104,7 @@ export function ClinicHomePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<HeartPulse />} title={t("Today")} description={dateLine}
+      <PageHeader icon={<HeartPulse />} tone="teal" title={t("Today")} description={dateLine}
         actions={
           <div className="flex flex-wrap gap-2" data-print="hide">
             {caps?.register ? <Link to="/clinic/patients" className={quickAction}><UserPlus className="h-4 w-4" aria-hidden="true" />{t("New patient")}</Link> : null}
@@ -115,22 +115,22 @@ export function ClinicHomePage() {
       <SetupBanner />
       {caps?.demoData ? <DemoDataCard /> : null}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={<CalendarDays />} label={t("Appointments today")} value={today.data ? today.data.length : "—"} hint={t("{n} still to come", { n: remaining })} />
-        <StatCard icon={<Clock />} label={t("Waiting now")} value={today.data ? waiting : "—"} hint={t("Checked in, not yet seen")} />
+        <StatCard icon={<CalendarDays />} tone="violet" label={t("Appointments today")} value={today.data ? today.data.length : "—"} hint={t("{n} still to come", { n: remaining })} />
+        <StatCard icon={<Clock />} tone="amber" label={t("Waiting now")} value={today.data ? waiting : "—"} hint={t("Checked in, not yet seen")} />
         {s ? (
           <>
-            <StatCard icon={<Stethoscope />} label={t("Encounters (30 days)")} value={s.encounters} hint={t("{n} notes unsigned for over 24 hours", { n: s.unsignedNotesOlderThan24Hours })} />
-            <StatCard icon={<Wallet />} label={t("Collected (30 days)")} value={money(s.collectedMinor, s.currency)} hint={t("{amount} outstanding", { amount: money(s.outstandingMinor, s.currency) })} />
+            <StatCard icon={<Stethoscope />} tone="teal" label={t("Encounters (30 days)")} value={s.encounters} hint={t("{n} notes unsigned for over 24 hours", { n: s.unsignedNotesOlderThan24Hours })} />
+            <StatCard icon={<Wallet />} tone="green" label={t("Collected (30 days)")} value={money(s.collectedMinor, s.currency)} hint={t("{amount} outstanding", { amount: money(s.outstandingMinor, s.currency) })} />
           </>
         ) : null}
       </div>
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
-        <Card title={t("Today's schedule")} icon={<CalendarDays />} actions={<Link className="text-sm font-medium text-link hover:underline" to="/clinic/appointments">{t("Full schedule")}</Link>}>
+        <Card title={t("Today's schedule")} icon={<CalendarDays />} tone="violet" actions={<Link className="text-sm font-medium text-link hover:underline" to="/clinic/appointments">{t("Full schedule")}</Link>}>
           <QueryState error={today.error} isPending={today.isPending} label={t("appointments")} />
           {today.data ? <AppointmentTable rows={today.data} caps={caps} /> : null}
         </Card>
         <div className="space-y-6">
-          <Card title={t("Waiting now")} icon={<Clock />}>
+          <Card title={t("Waiting now")} icon={<Clock />} tone="amber">
             {waitingList.length === 0 ? <p className="text-sm text-text-muted">{t("Nobody is waiting.")}</p> : (
               <ul className="divide-y divide-border">
                 {waitingList.map((a) => (
@@ -146,7 +146,7 @@ export function ClinicHomePage() {
             )}
           </Card>
           {s ? (
-            <Card title={t("Needs attention")} icon={<BellRing />}>
+            <Card title={t("Needs attention")} icon={<BellRing />} tone="amber">
               {attention.length === 0 ? <p className="flex items-center gap-2 text-sm text-text-muted"><CheckCircle2 className="h-4 w-4 text-success-text" aria-hidden="true" />{t("All caught up.")}</p> : (
                 <ul className="space-y-2">
                   {attention.map((x) => (
@@ -175,7 +175,7 @@ function PatientSearch() {
   const [submitted, setSubmitted] = useState("");
   const results = useApi<PatientSummary[]>(submitted.length >= 2 ? `${API}/patients?q=${encodeURIComponent(submitted)}` : null);
   return (
-    <Card title={t("Find a patient")} icon={<Search />}>
+    <Card title={t("Find a patient")} icon={<Search />} tone="blue">
       <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); setSubmitted(q.trim()); }}>
         <div className="flex-1"><TextField label={t("Name, MRN or date of birth (YYYY-MM-DD)")} value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <Button type="submit" variant="secondary" icon={<Search />}>{t("Search")}</Button>
@@ -204,7 +204,7 @@ export function PatientsPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label={t("Clinic")} />
-      <PageHeader icon={<Users />} title={t("Patients")} description={t("Search the register or add a new patient. Opening a patient's record is logged in the audit trail.")}
+      <PageHeader icon={<Users />} tone="blue" title={t("Patients")} description={t("Search the register or add a new patient. Opening a patient's record is logged in the audit trail.")}
         actions={caps?.importPatients ? <Link to="/clinic/patients/import" className="text-sm font-medium text-link hover:underline">{t("Import from a spreadsheet")}</Link> : undefined} />
       <SyntheticNotice />
       <div className="grid gap-6 lg:grid-cols-2">
@@ -224,7 +224,7 @@ function RegisterPatient() {
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => { setF({ ...f, [k]: e.target.value }); setCandidates(null); };
   const s = useSubmit([], t("Patient registered"));
   return (
-    <Card title={t("Register a patient")} icon={<UserPlus />}>
+    <Card title={t("Register a patient")} icon={<UserPlus />} tone="blue">
       <form className="space-y-3" onSubmit={(e) => void s.run(e, async () => {
         try {
           const created = await post<Patient>(`${API}/patients`, { ...f, phone: f.phone || null, email: f.email || null, duplicateOverrideReason: candidates ? reason : null });
@@ -279,8 +279,8 @@ export function PatientPage() {
           <MergedNotice patient={c.patient} />
           <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
             <div className="space-y-6">
-              <Card title="Appointments" icon={<CalendarDays />}><AppointmentTable rows={c.appointments} caps={caps} showPatient={false} /></Card>
-              <Card title="Encounters" icon={<Stethoscope />}>
+              <Card title="Appointments" icon={<CalendarDays />} tone="violet"><AppointmentTable rows={c.appointments} caps={caps} showPatient={false} /></Card>
+              <Card title="Encounters" icon={<Stethoscope />} tone="teal">
                 <DataTable caption="Encounters" rows={c.encounters} rowKey={(e) => e.id} empty="No encounters yet."
                   columns={[
                     { header: "Date", cell: (e) => <Link className="font-medium text-link hover:underline" to={`/clinic/encounters/${e.id}`}>{formatDate(e.startedAt)}</Link> },
@@ -292,7 +292,7 @@ export function PatientPage() {
               <FollowUpCard rows={c.followUps} invalidate={[path]} canManage={!!caps?.manageFollowUps} />
               {caps?.manageBilling ? <InvoicesCard rows={c.invoices} /> : null}
               {caps?.manageBilling ? (
-                <Card title="Treatment estimates" icon={<Receipt />} actions={<NewEstimateButton patientId={c.patient.id} />}>
+                <Card title="Treatment estimates" icon={<Receipt />} tone="green" actions={<NewEstimateButton patientId={c.patient.id} />}>
                   <EstimateTable rows={c.estimates} showPatient={false} />
                 </Card>
               ) : null}
@@ -368,7 +368,7 @@ function ConsentCard({ patient, path, canManage }: { patient: Patient; path: str
   const w = useSubmit([path], "Consent withdrawn");
   const active = patient.consents.filter((c) => c.status === "granted");
   return (
-    <Card title="Consent" icon={<BadgeCheck />}>
+    <Card title="Consent" icon={<BadgeCheck />} tone="green">
       {!active.some((c) => c.kind === "treatment") ? <Alert tone="warning" title="No consent to treatment recorded">An encounter cannot be started until it is recorded.</Alert> : null}
       <ul className="my-3 space-y-2 text-sm">
         {patient.consents.map((c) => (
@@ -405,10 +405,10 @@ function BookAppointment({ patientId, invalidate }: { patientId: string; invalid
   const s = useSubmit(invalidate, "Appointment booked");
   const chosen = practitioner || practitioners.data?.[0]?.id || "";
   if (practitioners.data?.length === 0) {
-    return <Card title="Book an appointment" icon={<CalendarDays />}><EmptyState icon={<Stethoscope />} title="No practitioners yet" description="Add practitioners under Clinic → Practitioners." /></Card>;
+    return <Card title="Book an appointment" icon={<CalendarDays />} tone="violet"><EmptyState icon={<Stethoscope />} title="No practitioners yet" description="Add practitioners under Clinic → Practitioners." /></Card>;
   }
   return (
-    <Card title="Book an appointment" icon={<CalendarDays />}>
+    <Card title="Book an appointment" icon={<CalendarDays />} tone="violet">
       <form className="space-y-3" onSubmit={(e) => void s.run(e, async () => {
         try {
           await post(`${API}/appointments`, {
@@ -449,7 +449,7 @@ function WalkIn({ patientId }: { patientId: string }) {
   const s = useSubmit([]);
   const chosen = practitioner || practitioners.data?.[0]?.id || "";
   return (
-    <Card title="Walk-in encounter" icon={<Stethoscope />}>
+    <Card title="Walk-in encounter" icon={<Stethoscope />} tone="teal">
       <form className="space-y-3" onSubmit={(e) => void s.run(e, async () => {
         const enc = await post<Encounter>(`${API}/encounters`, { patientId, practitionerId: chosen });
         navigate(`/clinic/encounters/${enc.id}`);
@@ -527,10 +527,10 @@ export function AppointmentsPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label="Clinic" />
-      <PageHeader icon={<CalendarDays />} title="Appointments" description="The day's schedule. A practitioner can never be double-booked: the database refuses overlapping appointments."
+      <PageHeader icon={<CalendarDays />} tone="violet" title="Appointments" description="The day's schedule. A practitioner can never be double-booked: the database refuses overlapping appointments."
         actions={<ExportButton fileName={`appointments-${date}.csv`} header={["Time", "Patient", "Patient ID", "Practitioner", "Reason", "Status"]}
           rows={(list.data ?? []).map((a) => [time(a.startsAt), a.patientName, a.mrn, a.practitionerName, a.reason ?? "", a.status])} />} />
-      <Card title="Schedule" icon={<CalendarDays />}>
+      <Card title="Schedule" icon={<CalendarDays />} tone="violet">
         <div className="mb-4 grid gap-3 sm:grid-cols-2">
           <TextField label="Day" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           <SelectField label="Practitioner" value={practitioner} onChange={(e) => setPractitioner(e.target.value)}>
@@ -567,7 +567,7 @@ export function EncounterPage() {
       <QueryState error={enc.error} isPending={enc.isPending} label="encounter" />
       {e ? (
         <>
-          <PageHeader icon={<Stethoscope />} title={`Encounter · ${e.patientName}`}
+          <PageHeader icon={<Stethoscope />} tone="teal" title={`Encounter · ${e.patientName}`}
             actions={latestSigned && !draft ? <PdfButton path={`${path}/summary.pdf`} fileName={`visit-${e.mrn}.pdf`} label="Visit summary PDF" /> : undefined}
             description={<span className="flex flex-wrap items-center gap-2">{formatDate(e.startedAt)} · {e.practitionerName} · <Badge tone={e.status === "closed" ? "success" : "info"}>{e.status}</Badge></span>} />
           <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
@@ -582,7 +582,7 @@ export function EncounterPage() {
               <PrescriptionSection encounterId={e.id} open={e.status === "open"} prescriptions={e.prescriptions} allergies={e.allergies}
                 canWrite={!!caps?.prescribe} canSign={!!caps?.signNotes} isPractitioner={e.practitionerUserId === me} invalidate={invalidate} />
               {e.notes.filter((n) => n.status === "signed").map((n) => (
-                <Card key={n.id} title={`Note · version ${n.version}`} icon={<FileText />}
+                <Card key={n.id} title={`Note · version ${n.version}`} icon={<FileText />} tone="slate"
                   actions={n.superseded ? <Badge>Superseded by an amendment</Badge> : <Badge tone="success">Signed</Badge>}
                   description={`Signed by ${n.signedByName ?? "—"} on ${formatDate(n.signedAt)} — “${n.signatureMeaning}”${n.amendmentReason ? ` · amendment: ${n.amendmentReason}` : ""}`}>
                   <SoapView n={n} />
@@ -593,7 +593,7 @@ export function EncounterPage() {
             <div className="space-y-6">
               <AllergyCard patientId={e.patientId} allergies={e.allergies} invalidate={invalidate} canEdit={!!caps?.writeNotes} />
               {e.status === "open" && caps?.writeNotes ? (
-                <Card title="Finish" icon={<BadgeCheck />}>
+                <Card title="Finish" icon={<BadgeCheck />} tone="green">
                   <p className="mb-3 text-sm text-text-muted">An encounter can be closed once its note is signed.</p>
                   <SubmitError error={close.error} />
                   <Button disabled={close.busy || !latestSigned || !!draft} onClick={() => void close.run(null, () => post(`${path}/close`, {}))}>Close encounter</Button>
@@ -636,7 +636,7 @@ function NoteEditor({ note, path, invalidate }: { note: Encounter["notes"][numbe
   const s = useSubmit(invalidate, "Note saved");
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
-    <Card title={note ? `Note · version ${note.version} (draft)` : "Clinical note"} icon={<PenLine />} actions={<Badge tone="warning">Draft · not signed</Badge>}
+    <Card title={note ? `Note · version ${note.version} (draft)` : "Clinical note"} icon={<PenLine />} tone="teal" actions={<Badge tone="warning">Draft · not signed</Badge>}
       description={note?.amendmentReason ? `Amendment: ${note.amendmentReason}` : "Written by the clinician. It becomes part of the record only when the practitioner signs it."}>
       <form className="space-y-3" onSubmit={(e) => void s.run(e, () => put(`${path}/note`, f))}>
         <TextAreaField label="Subjective" value={f.subjective} onChange={set("subjective")} rows={3} />
@@ -677,7 +677,7 @@ function SignNote({ path, invalidate }: { path: string; invalidate: string[] }) 
 
 function FollowUpCard({ rows, invalidate, canManage, patientId, encounterId }: { rows: FollowUp[]; invalidate: string[]; canManage: boolean; patientId?: string; encounterId?: string }) {
   return (
-    <Card title="Follow-ups" icon={<ListTodo />}>
+    <Card title="Follow-ups" icon={<ListTodo />} tone="amber">
       <FollowUpList rows={rows} invalidate={invalidate} canManage={canManage} />
       {canManage && patientId ? <NewFollowUp patientId={patientId} encounterId={encounterId} invalidate={invalidate} /> : null}
     </Card>
@@ -740,8 +740,8 @@ export function FollowUpsPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label="Clinic" />
-      <PageHeader icon={<ListTodo />} title="Follow-ups" description="Open follow-up tasks, soonest first." />
-      <Card title="Open follow-ups" icon={<ListTodo />} actions={<Button variant="secondary" onClick={() => setMine(!mine)}>{mine ? "Show everyone's" : "Show mine only"}</Button>}>
+      <PageHeader icon={<ListTodo />} tone="amber" title="Follow-ups" description="Open follow-up tasks, soonest first." />
+      <Card title="Open follow-ups" icon={<ListTodo />} tone="amber" actions={<Button variant="secondary" onClick={() => setMine(!mine)}>{mine ? "Show everyone's" : "Show mine only"}</Button>}>
         <QueryState error={list.error} isPending={list.isPending} label="follow-ups" />
         {list.data ? <FollowUpList rows={list.data} invalidate={[path]} canManage={!!caps?.manageFollowUps} showPatient /> : null}
       </Card>
@@ -753,7 +753,7 @@ export function FollowUpsPage() {
 
 function InvoicesCard({ rows }: { rows: InvoiceSummary[] }) {
   return (
-    <Card title="Invoices" icon={<Receipt />}>
+    <Card title="Invoices" icon={<Receipt />} tone="green">
       <InvoiceTable rows={rows} showPatient={false} />
     </Card>
   );
@@ -776,7 +776,7 @@ function NewInvoice({ patientId, encounterId }: { patientId: string; encounterId
   const navigate = useNavigate();
   const s = useSubmit([]);
   return (
-    <Card title="Bill this patient" icon={<Receipt />}>
+    <Card title="Bill this patient" icon={<Receipt />} tone="green">
       <SubmitError error={s.error} />
       <Button variant="secondary" icon={<Plus />} disabled={s.busy} onClick={() => void s.run(null, async () => {
         const inv = await post<Invoice>(`${API}/invoices`, { patientId, encounterId: encounterId ?? null, lines: [] });
@@ -862,9 +862,9 @@ export function PractitionersPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label="Clinic" />
-      <PageHeader icon={<Stethoscope />} title="Practitioners" description="Members who see patients. Only an encounter's practitioner can sign its note." />
+      <PageHeader icon={<Stethoscope />} tone="teal" title="Practitioners" description="Members who see patients. Only an encounter's practitioner can sign its note." />
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <Card title="Practitioners" icon={<Users />}>
+        <Card title="Practitioners" icon={<Users />} tone="blue">
           <QueryState error={list.error} isPending={list.isPending} label="practitioners" />
           {list.data ? (
             <DataTable caption="Practitioners" rows={list.data} rowKey={(p) => p.id} empty="No practitioners yet."
@@ -893,7 +893,7 @@ function AddPractitioner() {
   const s = useSubmit([`${API}/practitioners?all=true`, `${API}/practitioners`], "Practitioner added");
   const chosen = user || candidates.data?.[0]?.userId || "";
   return (
-    <Card title="Add a practitioner" icon={<UserPlus />} description="Choose a member allowed to write clinical notes.">
+    <Card title="Add a practitioner" icon={<UserPlus />} tone="blue" description="Choose a member allowed to write clinical notes.">
       <form className="space-y-3" onSubmit={(e) => void s.run(e, () => post(`${API}/practitioners`, { userId: chosen, specialty, registrationNumber: registration || null }))}>
         <SelectField label="Member" value={chosen} onChange={(e) => setUser(e.target.value)}>
           {(candidates.data ?? []).map((m) => <option key={m.userId} value={m.userId}>{m.displayName ?? m.userId.slice(0, 8)}</option>)}

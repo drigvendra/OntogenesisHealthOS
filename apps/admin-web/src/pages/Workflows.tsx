@@ -22,16 +22,16 @@ export function WorkflowsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Workflow />} title="Workflows"
+      <PageHeader icon={<Workflow />} tone="violet" title="Workflows"
         description="Items moving through your published workflows. Each step is checked against the workflow's rules, recorded permanently and written to the audit log." />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <StatCard icon={<ListChecks />} label="Open items" value={open.data ? open.data.length : "—"} />
+        <StatCard icon={<ListChecks />} tone="indigo" label="Open items" value={open.data ? open.data.length : "—"} />
         <StatCard icon={<AlarmClock />} label="Overdue" value={overdue.data ? overdue.data.length : "—"} hint="Past the target time of their current step" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <Card title="Items" icon={<ListChecks />}
+        <Card title="Items" icon={<ListChecks />} tone="indigo"
           actions={<Button variant="secondary" onClick={() => setOpenOnly(!openOnly)}>{openOnly ? "Show completed too" : "Show open only"}</Button>}>
           <QueryState error={instances.error} isPending={instances.isPending} label="workflow items" />
           {instances.data ? (
@@ -111,11 +111,11 @@ export function WorkflowPage() {
       <QueryState error={wf.error} isPending={wf.isPending} label="workflow item" />
       {wf.data ? (
         <>
-          <PageHeader icon={<Workflow />} title={`${wf.data.subjectType} · ${wf.data.subjectId}`}
+          <PageHeader icon={<Workflow />} tone="violet" title={`${wf.data.subjectType} · ${wf.data.subjectId}`}
             description={<>{wf.data.definitionCode} v{wf.data.definitionVersion} · current state <StateBadge w={wf.data} />{" "}
               {wf.data.dueAt && !wf.data.completed ? <>· due {formatDate(wf.data.dueAt)}</> : null}</>} />
 
-          <Card title="Next steps" icon={<CheckCircle2 />}>
+          <Card title="Next steps" icon={<CheckCircle2 />} tone="green">
             {wf.data.managedBy && !wf.data.completed ? (
               <Alert tone="info" title={`Managed by ${wf.data.managedBy}`}>
                 This item follows the rules of the module that owns it, so its steps are taken there.
@@ -142,7 +142,7 @@ export function WorkflowPage() {
             {signing ? <SignStep path={path} transition={signing} onClose={() => setSigning(null)} /> : null}
           </Card>
 
-          <Card title="History" icon={<History />} description="Every step taken on this item. History cannot be changed.">
+          <Card title="History" icon={<History />} tone="slate" description="Every step taken on this item. History cannot be changed.">
             <DataTable caption="History" rows={wf.data.history} rowKey={(h) => String(h.seq)} empty="No steps taken yet."
               columns={[
                 { header: "#", cell: (h) => h.seq },

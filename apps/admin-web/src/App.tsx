@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
 import {
-  AlertTriangle, BarChart3, Blocks, Bot, Building2, FileCog, FileText, Gauge, GraduationCap, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users,
+  ALargeSmall, AlertTriangle, BarChart3, Blocks, Bot, Building2, FileCog, FileText, Gauge, GraduationCap, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users,
   Building, History, ClipboardCheck, FileCheck, HeartPulse, CalendarDays, CalendarRange, Stethoscope, ListTodo, Wallet, Toothbrush, Eye, Stamp, ClipboardList, Tags, BellRing,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -89,14 +89,14 @@ function SignedIn({ user }: { user: CurrentUser }) {
   const { can } = usePermissions(inTenant);
   type Item = NavSection["items"][number] & { perm?: string };
   const sections: { title?: string; items: Item[] }[] = [
-    { items: [{ label: t("Home"), href: "/", icon: <Gauge /> }] },
+    { items: [{ label: t("Home"), href: "/", icon: <Gauge />, tone: "indigo" }] },
     {
       title: t("Organization"),
       items: inTenant
         ? [
-            { label: t("Organization"), href: "/structure", icon: <Building2 />, perm: "core.tenancy.structure.read" },
-            { label: t("Members & roles"), href: "/members", icon: <Users />, perm: "core.identity.users.read" },
-            { label: t("Branding & documents"), href: "/organization/branding", icon: <Stamp />, perm: "core.tenancy.structure.read" },
+            { label: t("Organization"), href: "/structure", icon: <Building2 />, perm: "core.tenancy.structure.read", tone: "slate" },
+            { label: t("Members & roles"), href: "/members", icon: <Users />, perm: "core.identity.users.read", tone: "blue" },
+            { label: t("Branding & documents"), href: "/organization/branding", icon: <Stamp />, perm: "core.tenancy.structure.read", tone: "rose" },
           ]
         : [],
     },
@@ -104,19 +104,19 @@ function SignedIn({ user }: { user: CurrentUser }) {
       title: t("Clinic"),
       items: inTenant && hasClinic
         ? [
-            { label: t("Clinic overview"), href: "/clinic", icon: <HeartPulse />, perm: "clinicos.patients.read" },
-            { label: t("Patients"), href: "/clinic/patients", icon: <Users />, perm: "clinicos.patients.read" },
-            { label: t("Calendar"), href: "/clinic/calendar", icon: <CalendarRange />, perm: "clinicos.patients.read" },
-            { label: t("Appointments"), href: "/clinic/appointments", icon: <CalendarDays />, perm: "clinicos.patients.read" },
-            { label: t("Follow-ups"), href: "/clinic/follow-ups", icon: <ListTodo />, perm: "clinicos.patients.read" },
-            { label: t("Reminders"), href: "/clinic/messages", icon: <BellRing />, perm: "clinicos.appointments.manage" },
-            { label: t("Billing"), href: "/clinic/billing", icon: <Wallet />, perm: "clinicos.billing.manage" },
-            { label: t("Estimates"), href: "/clinic/estimates", icon: <ClipboardList />, perm: "clinicos.billing.manage" },
-            { label: t("Reports"), href: "/clinic/reports", icon: <BarChart3 />, perm: "clinicos.reports.read" },
-            { label: t("Price list"), href: "/clinic/price-list", icon: <Tags />, perm: "clinicos.patients.read" },
-            ...(hasDental ? [{ label: t("Dental recalls"), href: "/clinic/dental", icon: <Toothbrush /> }] : []),
-            ...(hasVision ? [{ label: t("Eye follow-ups"), href: "/clinic/vision", icon: <Eye /> }] : []),
-            { label: t("Practitioners"), href: "/clinic/practitioners", icon: <Stethoscope />, perm: "clinicos.patients.read" },
+            { label: t("Clinic overview"), href: "/clinic", icon: <HeartPulse />, perm: "clinicos.patients.read", tone: "teal" },
+            { label: t("Patients"), href: "/clinic/patients", icon: <Users />, perm: "clinicos.patients.read", tone: "blue" },
+            { label: t("Calendar"), href: "/clinic/calendar", icon: <CalendarRange />, perm: "clinicos.patients.read", tone: "violet" },
+            { label: t("Appointments"), href: "/clinic/appointments", icon: <CalendarDays />, perm: "clinicos.patients.read", tone: "violet" },
+            { label: t("Follow-ups"), href: "/clinic/follow-ups", icon: <ListTodo />, perm: "clinicos.patients.read", tone: "amber" },
+            { label: t("Reminders"), href: "/clinic/messages", icon: <BellRing />, perm: "clinicos.appointments.manage", tone: "amber" },
+            { label: t("Billing"), href: "/clinic/billing", icon: <Wallet />, perm: "clinicos.billing.manage", tone: "green" },
+            { label: t("Estimates"), href: "/clinic/estimates", icon: <ClipboardList />, perm: "clinicos.billing.manage", tone: "green" },
+            { label: t("Reports"), href: "/clinic/reports", icon: <BarChart3 />, perm: "clinicos.reports.read", tone: "indigo" },
+            { label: t("Price list"), href: "/clinic/price-list", icon: <Tags />, perm: "clinicos.patients.read", tone: "green" },
+            ...(hasDental ? [{ label: t("Dental recalls"), href: "/clinic/dental", icon: <Toothbrush />, tone: "teal" as const }] : []),
+            ...(hasVision ? [{ label: t("Eye follow-ups"), href: "/clinic/vision", icon: <Eye />, tone: "blue" as const }] : []),
+            { label: t("Practitioners"), href: "/clinic/practitioners", icon: <Stethoscope />, perm: "clinicos.patients.read", tone: "teal" },
           ]
         : [],
     },
@@ -124,10 +124,10 @@ function SignedIn({ user }: { user: CurrentUser }) {
       title: t("Quality"),
       items: inTenant && hasQuality
         ? [
-            { label: t("Quality overview"), href: "/quality", icon: <ClipboardCheck /> },
-            { label: t("Controlled documents"), href: "/quality/documents", icon: <FileCheck /> },
-            { label: t("Training"), href: "/quality/training", icon: <GraduationCap /> },
-            { label: t("Deviations & CAPA"), href: "/quality/deviations", icon: <AlertTriangle /> },
+            { label: t("Quality overview"), href: "/quality", icon: <ClipboardCheck />, tone: "indigo" },
+            { label: t("Controlled documents"), href: "/quality/documents", icon: <FileCheck />, tone: "blue" },
+            { label: t("Training"), href: "/quality/training", icon: <GraduationCap />, tone: "amber" },
+            { label: t("Deviations & CAPA"), href: "/quality/deviations", icon: <AlertTriangle />, tone: "rose" },
           ]
         : [],
     },
@@ -135,9 +135,9 @@ function SignedIn({ user }: { user: CurrentUser }) {
       title: t("Work"),
       items: inTenant
         ? [
-            { label: t("Documents"), href: "/documents", icon: <FileText />, perm: "core.documents.files.read" },
-            { label: t("Workflows"), href: "/workflows", icon: <Workflow />, perm: "core.workflows.instances.read" },
-            ...(hasAi ? [{ label: t("AI assistant"), href: "/ai", icon: <Bot /> }] : []),
+            { label: t("Documents"), href: "/documents", icon: <FileText />, perm: "core.documents.files.read", tone: "slate" },
+            { label: t("Workflows"), href: "/workflows", icon: <Workflow />, perm: "core.workflows.instances.read", tone: "violet" },
+            ...(hasAi ? [{ label: t("AI assistant"), href: "/ai", icon: <Bot />, tone: "indigo" as const }] : []),
           ]
         : [],
     },
@@ -145,10 +145,10 @@ function SignedIn({ user }: { user: CurrentUser }) {
       title: t("Administration"),
       items: inTenant
         ? [
-            { label: t("Modules"), href: "/modules", icon: <Blocks />, perm: "core.modules.status.read" },
-            { label: t("Configuration"), href: "/configuration", icon: <FileCog />, perm: "core.configuration.settings.read" },
-            { label: t("Licenses"), href: "/licenses", icon: <KeyRound />, perm: "core.licensing.entitlements.read" },
-            { label: t("Audit log"), href: "/audit", icon: <ScrollText />, perm: "core.audit.events.read" },
+            { label: t("Modules"), href: "/modules", icon: <Blocks />, perm: "core.modules.status.read", tone: "slate" },
+            { label: t("Configuration"), href: "/configuration", icon: <FileCog />, perm: "core.configuration.settings.read", tone: "slate" },
+            { label: t("Licenses"), href: "/licenses", icon: <KeyRound />, perm: "core.licensing.entitlements.read", tone: "amber" },
+            { label: t("Audit log"), href: "/audit", icon: <ScrollText />, perm: "core.audit.events.read", tone: "slate" },
           ]
         : [],
     },
@@ -156,8 +156,8 @@ function SignedIn({ user }: { user: CurrentUser }) {
       title: t("Platform"),
       items: user.isPlatformOperator
         ? [
-            { label: t("Tenants"), href: "/platform/tenants", icon: <Building /> },
-            { label: t("Platform audit"), href: "/platform/audit", icon: <History /> },
+            { label: t("Tenants"), href: "/platform/tenants", icon: <Building />, tone: "rose" },
+            { label: t("Platform audit"), href: "/platform/audit", icon: <History />, tone: "slate" },
           ]
         : [],
     },
@@ -186,6 +186,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
           <TenantSwitcher user={user} tenants={tenants.data ?? []} />
           {inTenant ? <NotificationBell /> : null}
           <LanguageSwitcher />
+          <DensityToggle />
           <ThemeToggle />
           <div className="hidden items-center gap-3 border-l border-border pl-3 sm:flex">
             <Avatar name={name} />
@@ -289,6 +290,26 @@ function TenantSwitcher({ user, tenants }: { user: CurrentUser; tenants: TenantS
         {tenants.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
       </select>
     </label>
+  );
+}
+
+/** Text size: compact (default, more on screen) or comfortable (larger). Remembered in this browser. */
+function DensityToggle() {
+  const t = useT();
+  const [density, setDensity] = useState<"compact" | "comfortable">(() => {
+    try { return localStorage.getItem("hos-density") === "comfortable" ? "comfortable" : "compact"; } catch { return "compact"; }
+  });
+  useEffect(() => {
+    if (density === "comfortable") document.documentElement.dataset.density = "comfortable";
+    else delete document.documentElement.dataset.density;
+  }, [density]);
+  const next = density === "compact" ? "comfortable" : "compact";
+  return (
+    <button type="button" className="rounded-lg p-2 text-text-muted hover:bg-surface-sunken hover:text-text" aria-pressed={density === "comfortable"}
+      aria-label={t("Larger text")} title={density === "compact" ? t("Larger text") : t("Smaller text")}
+      onClick={() => { setDensity(next); try { localStorage.setItem("hos-density", next); } catch { /* storage unavailable */ } }}>
+      <ALargeSmall className="h-4 w-4" />
+    </button>
   );
 }
 

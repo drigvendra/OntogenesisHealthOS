@@ -16,9 +16,9 @@ export function PlatformTenantsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Building />} title="Tenants"
+      <PageHeader icon={<Building />} tone="rose" title="Tenants"
         description="Customer organizations hosted in this deployment region. Each tenant's data is isolated in the database; operators cannot see inside a tenant without approved break-glass access." />
-      <Card title="Tenants in this region" icon={<Building />}>
+      <Card title="Tenants in this region" icon={<Building />} tone="rose">
         <QueryState error={tenants.error} isPending={tenants.isPending} label="tenants" />
         {tenants.data ? (
           <DataTable caption="Tenants" rows={tenants.data} rowKey={(t) => t.id} empty={<EmptyState icon={<Building />} title="No tenants yet" description="Create the first customer organization below, then onboard it with a ready-made profile." />}
@@ -58,8 +58,8 @@ export function PlatformTenantPage() {
   const suspended = tenant.status !== "active";
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Building />} title={tenant.name} description={`Tenant code ${tenant.code} · data region ${tenant.regionCell}`} />
-      <Card title="Status" icon={<ShieldCheck />}
+      <PageHeader icon={<Building />} tone="rose" title={tenant.name} description={`Tenant code ${tenant.code} · data region ${tenant.regionCell}`} />
+      <Card title="Status" icon={<ShieldCheck />} tone="green"
         actions={
           <Button variant="secondary" disabled={status.busy}
             onClick={() => void status.run(null, () => post(`${TENANTS}/${tenant.id}/${suspended ? "activate" : "suspend"}`, {}))}>
@@ -74,7 +74,7 @@ export function PlatformTenantPage() {
       </Card>
       <OnboardingWizard tenantId={tenant.id} />
       <AppointAdmin tenantId={tenant.id} />
-      <Card title="Entitlements" icon={<KeyRound />} description="Licences for products and packs. Expired licences make data read-only; nothing is deleted.">
+      <Card title="Entitlements" icon={<KeyRound />} tone="amber" description="Licences for products and packs. Expired licences make data read-only; nothing is deleted.">
         <QueryState error={ents.error} isPending={ents.isPending} label="entitlements" />
         {ents.data ? <EntitlementTable rows={ents.data} /> : null}
         <GrantEntitlement path={entPath} />

@@ -57,7 +57,7 @@ export function CalendarPage() {
   return (
     <div className="space-y-6">
       <Link to="/clinic" className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-text"><ArrowLeft className="size-4" /> {t("Clinic")}</Link>
-      <PageHeader icon={<CalendarRange />} title={t("Calendar")}
+      <PageHeader icon={<CalendarRange />} tone="violet" title={t("Calendar")}
         description={t("A practitioner's week. Shaded time is outside working hours; choose a free slot to book.")} />
       <QueryState error={all.error} isPending={all.isPending} label={t("calendar")} />
       {week ? (
@@ -100,7 +100,7 @@ function WeekGrid({ week, practitioner, selected, onPick }: {
   const offOn = (date: string) => practitioner.timeOff.find((t) => t.startsOn <= date && date <= t.endsOn);
 
   return (
-    <Card title={practitioner.displayName} icon={<CalendarRange />}
+    <Card title={practitioner.displayName} icon={<CalendarRange />} tone="violet"
       description={noHours ? "No working hours set: every time is bookable. Set hours on the Practitioners page." : undefined}>
       <div className="overflow-x-auto">
         <div className="grid min-w-[760px]" style={{ gridTemplateColumns: `56px repeat(7, minmax(96px, 1fr))` }} role="group" aria-label={`Week of ${week.weekStart}`}>
@@ -161,7 +161,7 @@ function WeekSummary({ week, practitioner }: { week: CalendarWeek; practitioner:
   const appts = week.appointments.filter((a) => a.practitionerId === practitioner.id);
   const by = (s: string) => appts.filter((a) => a.status === s).length;
   return (
-    <Card title="This week" icon={<Clock />}>
+    <Card title="This week" icon={<Clock />} tone="amber">
       <ul className="space-y-1 text-sm">
         <li>{appts.length} appointments · {by("completed")} completed · {by("cancelled")} cancelled · {by("no-show")} no-shows</li>
       </ul>
@@ -202,7 +202,7 @@ function QuickBook({ slot, week, practitioner, onClose }: { slot: { date: string
     }
   });
   return (
-    <Card title="Book" icon={<Plus />} actions={<Button variant="secondary" icon={<X />} aria-label="Close" onClick={onClose} />}
+    <Card title="Book" icon={<Plus />} tone="teal" actions={<Button variant="secondary" icon={<X />} aria-label="Close" onClick={onClose} />}
       description={`${dayTitle(slot.date)} at ${timeLabel(slot.minutes)} with ${practitioner.displayName}`}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         {patient ? (
@@ -259,7 +259,7 @@ export function WorkingHoursEditor({ practitionerId, name, canEdit, onClose }: {
   };
 
   return (
-    <Card title={`Working hours · ${name}`} icon={<Clock />} actions={<Button variant="secondary" icon={<X />} aria-label="Close" onClick={onClose} />}
+    <Card title={`Working hours · ${name}`} icon={<Clock />} tone="amber" actions={<Button variant="secondary" icon={<X />} aria-label="Close" onClick={onClose} />}
       description="Times are clinic local time. Leave a gap between sessions for breaks. Booking outside these hours needs a reason.">
       <QueryState error={hours.error} isPending={hours.isPending} label="working hours" />
       {hours.data ? (

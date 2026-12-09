@@ -59,7 +59,7 @@ export function DemoDataCard() {
   }
 
   return (
-    <Card title={t("Try it with demo data")} icon={<Sparkles />}
+    <Card title={t("Try it with demo data")} icon={<Sparkles />} tone="indigo"
       description={t("This clinic has no patients yet. Fill it with invented patients, a week of appointments, example prices and a few visits, to practise before real patients are entered.")}>
       <ul className="mb-4 list-disc space-y-1 pl-5 text-sm text-text-muted">
         <li>{t("Everything is made up: names, dates of birth and email addresses at example.com. No phone numbers, so no reminder can reach anyone.")}</li>

@@ -39,12 +39,12 @@ export function BrandingPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Stamp />} title="Branding & documents"
+      <PageHeader icon={<Stamp />} tone="rose" title="Branding & documents"
         description="How your organization appears on invoices, receipts, visit summaries and other printed documents." />
       <QueryState error={profile.error} isPending={profile.isPending} label="organization profile" />
       {p && form ? (
         <div className="grid gap-6 xl:grid-cols-[1fr_440px]">
-          <Card title="Organization details" icon={<Stamp />} actions={p.saved ? <Badge tone="success">Saved</Badge> : <Badge tone="warning">Not saved yet</Badge>}>
+          <Card title="Organization details" icon={<Stamp />} tone="rose" actions={p.saved ? <Badge tone="success">Saved</Badge> : <Badge tone="warning">Not saved yet</Badge>}>
             <form className="space-y-4" onSubmit={(e) => void s.run(e, () => put(PROFILE, {
               ...form, legalName: form.legalName || null, brandColor: form.brandColor || null,
             }))}>
@@ -92,7 +92,7 @@ export function BrandingPage() {
             </form>
           </Card>
           <div className="space-y-6">
-            <Card title="Preview" icon={<Palette />} description="How the top of an A4 document will look.">
+            <Card title="Preview" icon={<Palette />} tone="rose" description="How the top of an A4 document will look.">
               <Letterhead form={form} logoUrl={p.hasLogo ? `${LOGO}?v=${logoVersion}` : null} />
             </Card>
             <LogoCard profile={p} onChanged={() => setLogoVersion((v) => v + 1)} />

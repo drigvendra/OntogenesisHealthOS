@@ -21,8 +21,8 @@ export function LicensesPage() {
   const ents = useApi<Entitlement[]>("/api/core/licensing/entitlements");
   return (
     <div className="space-y-6">
-      <PageHeader icon={<KeyRound />} title="Licenses" description="Products and packs your organization may use, and until when." />
-      <Card title="Licensed features" icon={<KeyRound />}>
+      <PageHeader icon={<KeyRound />} tone="amber" title="Licenses" description="Products and packs your organization may use, and until when." />
+      <Card title="Licensed features" icon={<KeyRound />} tone="amber">
         <QueryState error={ents.error} isPending={ents.isPending} label="licenses" />
         {ents.data ? <EntitlementTable rows={ents.data} /> : null}
         <p className="mt-4 text-sm text-text-muted">

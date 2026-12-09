@@ -118,7 +118,7 @@ export function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<BarChart3 />} title={t("Reports")} description={t("Money, patients and appointments for the period you choose. Figures are counted from the records; download any table for a spreadsheet.")}
+      <PageHeader icon={<BarChart3 />} tone="indigo" title={t("Reports")} description={t("Money, patients and appointments for the period you choose. Figures are counted from the records; download any table for a spreadsheet.")}
         actions={<Button variant="secondary" icon={<Printer />} onClick={() => window.print()}>{t("Print")}</Button>} />
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface-raised p-4" data-print="hide">
@@ -146,41 +146,41 @@ export function ReportsPage() {
       {a ? (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-            <StatCard icon={<IndianRupee />} label={t("Invoiced")} value={m(a.invoicedMinor)} hint={t("Discounts {d} · tax {t}", { d: m(a.discountMinor), t: m(a.taxMinor) })} />
-            <StatCard icon={<Wallet />} label={t("Collected")} value={m(a.collectedMinor)} hint={t("Payments less refunds")} />
-            <StatCard icon={<TrendingUp />} label={t("Outstanding")} value={m(a.outstandingMinor)} hint={t("All unpaid invoices today")} />
-            <StatCard icon={<UserPlus />} label={t("New patients")} value={a.newPatients} />
-            <StatCard icon={<Users />} label={t("Visits")} value={a.visits} hint={t("{n} appointments", { n: a.appointments })} />
-            <StatCard icon={<CalendarCheck />} label={t("No-show rate")} value={`${a.noShowPercent}%`} hint={t("{n} no-shows", { n: a.noShows })} />
+            <StatCard icon={<IndianRupee />} tone="green" label={t("Invoiced")} value={m(a.invoicedMinor)} hint={t("Discounts {d} · tax {t}", { d: m(a.discountMinor), t: m(a.taxMinor) })} />
+            <StatCard icon={<Wallet />} tone="green" label={t("Collected")} value={m(a.collectedMinor)} hint={t("Payments less refunds")} />
+            <StatCard icon={<TrendingUp />} tone="rose" label={t("Outstanding")} value={m(a.outstandingMinor)} hint={t("All unpaid invoices today")} />
+            <StatCard icon={<UserPlus />} tone="blue" label={t("New patients")} value={a.newPatients} />
+            <StatCard icon={<Users />} tone="blue" label={t("Visits")} value={a.visits} hint={t("{n} appointments", { n: a.appointments })} />
+            <StatCard icon={<CalendarCheck />} tone="violet" label={t("No-show rate")} value={`${a.noShowPercent}%`} hint={t("{n} no-shows", { n: a.noShows })} />
           </div>
 
           <div className="grid gap-6 xl:grid-cols-2">
-            <Card title={t("Collected per day")} icon={<Wallet />}
+            <Card title={t("Collected per day")} icon={<Wallet />} tone="green"
               actions={<CsvButton onClick={() => saveCsv(`daily-${period}.csv`, toCsv(["Date", "Invoiced", "Collected", "New patients", "Appointments", "Visits"],
                 a.days.map((d) => [d.day, amount(d.invoicedMinor), amount(d.collectedMinor), d.newPatients, d.appointments, d.visits])))} />}>
               <DayBars days={a.days} value={(d) => d.collectedMinor} format={m} label={t("Collected per day")} />
             </Card>
-            <Card title={t("Visits per day")} icon={<Users />}>
+            <Card title={t("Visits per day")} icon={<Users />} tone="blue">
               <DayBars days={a.days} value={(d) => d.visits} format={(n) => String(n)} label={t("Visits per day")} />
             </Card>
           </div>
 
           <div className="grid gap-6 xl:grid-cols-3">
-            <Card title={t("Collected by payment method")} icon={<IndianRupee />}>
+            <Card title={t("Collected by payment method")} icon={<IndianRupee />} tone="green">
               <RankBars empty="No payments in this period." rows={a.methods.map((x) => ({ label: t(methodLabel[x.method] ?? x.method), value: x.collectedMinor, display: m(x.collectedMinor) }))} />
             </Card>
-            <Card title={t("Appointment outcomes")} icon={<CalendarCheck />}>
+            <Card title={t("Appointment outcomes")} icon={<CalendarCheck />} tone="violet">
               <RankBars empty="No appointments in this period." rows={Object.entries(a.appointmentStatuses).sort((x, y) => y[1] - x[1])
                 .map(([k, v]) => ({ label: t(statusLabel[k] ?? k), value: v, display: String(v) }))} />
             </Card>
-            <Card title={t("Outstanding by age")} icon={<TrendingUp />}
+            <Card title={t("Outstanding by age")} icon={<TrendingUp />} tone="rose"
               actions={<CsvButton onClick={() => saveCsv(`outstanding-${iso(today)}.csv`, toCsv(["Days since issue", "Invoices", "Outstanding"], a.ageing.map((b) => [b.bucket, b.invoices, amount(b.outstandingMinor)])))} />}>
               <RankBars empty="Nothing outstanding." rows={a.ageing.filter((b) => b.invoices > 0).map((b) => ({ label: t("{range} days", { range: b.bucket }), value: b.outstandingMinor, display: `${m(b.outstandingMinor)} (${b.invoices})` }))} />
             </Card>
           </div>
 
           <div className="grid gap-6 xl:grid-cols-2">
-            <Card title={t("Top treatments")} icon={<BarChart3 />}
+            <Card title={t("Top treatments")} icon={<BarChart3 />} tone="indigo"
               actions={<CsvButton onClick={() => saveCsv(`treatments-${period}.csv`, toCsv(["Treatment", "Quantity", "Amount"], a.treatments.map((x) => [x.treatment, x.quantity, amount(x.amountMinor)])))} />}>
               <DataTable caption={t("Top treatments")} rows={a.treatments} rowKey={(x) => x.treatment} empty={t("No invoiced treatments in this period.")}
                 columns={[
@@ -189,7 +189,7 @@ export function ReportsPage() {
                   { header: t("Amount"), cell: (x) => <span className="block text-right tabular-nums">{m(x.amountMinor)}</span> },
                 ]} />
             </Card>
-            <Card title={t("By practitioner")} icon={<Users />}
+            <Card title={t("By practitioner")} icon={<Users />} tone="blue"
               actions={<CsvButton onClick={() => saveCsv(`practitioners-${period}.csv`, toCsv(["Practitioner", "Appointments", "Visits", "Invoiced"], a.practitioners.map((x) => [x.name, x.appointments, x.visits, amount(x.invoicedMinor)])))} />}>
               <DataTable caption={t("By practitioner")} rows={a.practitioners} rowKey={(x) => x.practitionerId} empty={t("No visits in this period.")}
                 columns={[
@@ -201,7 +201,7 @@ export function ReportsPage() {
             </Card>
           </div>
 
-          <Card title={t("Day by day")} icon={<CalendarCheck />}
+          <Card title={t("Day by day")} icon={<CalendarCheck />} tone="violet"
             actions={<CsvButton onClick={() => saveCsv(`daily-${period}.csv`, toCsv(["Date", "Invoiced", "Collected", "New patients", "Appointments", "Visits"],
               a.days.map((d) => [d.day, amount(d.invoicedMinor), amount(d.collectedMinor), d.newPatients, d.appointments, d.visits])))} />}>
             <DataTable caption={t("Day by day")} rows={[...a.days].reverse()} rowKey={(d) => d.day} empty={t("No days in this period.")}

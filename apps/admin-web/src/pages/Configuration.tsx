@@ -18,7 +18,7 @@ export function ConfigurationPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<FileCog />} title="Configuration"
+      <PageHeader icon={<FileCog />} tone="slate" title="Configuration"
         description="How HealthOS behaves for your organization. Values inherit from the platform profile for your country and industry, and can be refined per organization, site, role or user." />
       <HelpPanel title="Safe changes">
         <p>Changes start as a <strong>draft</strong>, are <strong>approved</strong> (by a second person where your profile requires it) and then <strong>published</strong> as a new version. Every version is kept and you can roll back at any time.</p>
@@ -75,7 +75,7 @@ function ChangeSettings() {
   const parse = (v: string): unknown => (def?.type === "Integer" || def?.type === "Decimal" ? Number(v) : def?.type === "Boolean" ? v === "true" : v);
 
   return (
-    <Card title="Change settings" icon={<ListChecks />}>
+    <Card title="Change settings" icon={<ListChecks />} tone="indigo">
       <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
         onSubmit={(e) => void s.run(e, () => post(`${BASE}/drafts`, {
           summary: form.summary,
