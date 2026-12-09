@@ -115,7 +115,7 @@ export function ClinicHomePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<HeartPulse />} tone="teal" title={t("Today")} description={dateLine}
+      <PageHeader icon={<HeartPulse />} tone="teal" illustration="clinic" tips={[t("See who is booked and who is waiting"), t("Open a visit when the patient is ready"), t("Book or register in one click"), t("Check what needs attention")]} title={t("Today")} description={dateLine}
         actions={
           <div className="flex flex-wrap gap-2" data-print="hide">
             {caps?.register ? <Link to="/clinic/patients" className={quickAction}><UserPlus className="h-4 w-4" aria-hidden="true" />{t("New patient")}</Link> : null}
@@ -277,7 +277,7 @@ export function PatientsPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label={t("Clinic")} />
-      <PageHeader icon={<Users />} tone="blue" title={t("Patients")} description={t("Search the register or add a new patient. Opening a patient's record is logged in the audit trail.")}
+      <PageHeader icon={<Users />} tone="blue" illustration="patients" tips={[t("Find any patient by name, ID or phone"), t("Register a new patient with consent"), t("Import your old patient list"), t("Merge duplicate records safely")]} title={t("Patients")} description={t("Search the register or add a new patient. Opening a patient's record is logged in the audit trail.")}
         actions={caps?.importPatients ? <Link to="/clinic/patients/import" className="text-sm font-medium text-link hover:underline">{t("Import from a spreadsheet")}</Link> : undefined} />
       <SyntheticNotice />
       <div className="grid gap-6 lg:grid-cols-2">
@@ -626,7 +626,7 @@ export function AppointmentsPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label="Clinic" />
-      <PageHeader icon={<CalendarDays />} tone="violet" title="Appointments" description="The day's schedule. A practitioner can never be double-booked: the database refuses overlapping appointments."
+      <PageHeader icon={<CalendarDays />} tone="violet" illustration="calendar" tips={["Check patients in as they arrive", "Start the visit from here", "Mark no-shows and cancellations", "Export the day to a spreadsheet"]} title="Appointments" description="The day's schedule. A practitioner can never be double-booked: the database refuses overlapping appointments."
         actions={<ExportButton fileName={`appointments-${date}.csv`} header={["Time", "Patient", "Patient ID", "Practitioner", "Reason", "Status"]}
           rows={(list.data ?? []).map((a) => [time(a.startsAt), a.patientName, a.mrn, a.practitionerName, a.reason ?? "", a.status])} />} />
       <Card title="Schedule" icon={<CalendarDays />} tone="violet">
@@ -839,7 +839,7 @@ export function FollowUpsPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label="Clinic" />
-      <PageHeader icon={<ListTodo />} tone="amber" title="Follow-ups" description="Open follow-up tasks, soonest first." />
+      <PageHeader icon={<ListTodo />} tone="amber" illustration="documents" tips={["Calls and checks still to do", "Due dates and overdue items", "Complete or cancel with a note"]} title="Follow-ups" description="Open follow-up tasks, soonest first." />
       <Card title="Open follow-ups" icon={<ListTodo />} tone="amber" actions={<Button variant="secondary" onClick={() => setMine(!mine)}>{mine ? "Show everyone's" : "Show mine only"}</Button>}>
         <QueryState error={list.error} isPending={list.isPending} label="follow-ups" />
         {list.data ? <FollowUpList rows={list.data} invalidate={[path]} canManage={!!caps?.manageFollowUps} showPatient /> : null}
@@ -961,7 +961,7 @@ export function PractitionersPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label="Clinic" />
-      <PageHeader icon={<Stethoscope />} tone="teal" title="Practitioners" description="Members who see patients. Only an encounter's practitioner can sign its note." />
+      <PageHeader icon={<Stethoscope />} tone="teal" illustration="team" tips={["Add doctors and dentists", "Set weekly working hours and breaks", "Record leave and time off"]} title="Practitioners" description="Members who see patients. Only an encounter's practitioner can sign its note." />
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <Card title="Practitioners" icon={<Users />} tone="blue">
           <QueryState error={list.error} isPending={list.isPending} label="practitioners" />

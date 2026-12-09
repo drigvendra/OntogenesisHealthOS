@@ -1199,6 +1199,22 @@ describe("App frame", () => {
     await expectNoAxeViolations(container);
   });
 
+  it("shows the workspaces this administrator can open, with pictures and the day's flow", async () => {
+    mockApi({
+      "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+      "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+      "/api/core/navigation": () => ({ status: 200, body: [...clinicNav, { moduleId: "specialty.dental", moduleName: "Dental", kind: "pack", app: "admin-web", path: "/clinic/dental", readOnly: false }] }),
+    });
+    const { container } = renderApp();
+
+    const launchpad = await screen.findByRole("region", { name: "Your workspaces" });
+    expect(within(launchpad).getByRole("link", { name: /^Patients/ })).toHaveAttribute("href", "/clinic/patients");
+    expect(within(launchpad).getByRole("link", { name: /^Dental/ })).toHaveAttribute("href", "/clinic/dental");
+    expect(within(launchpad).queryByRole("link", { name: /Eye care/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "How a day runs in HealthOS" })).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+  });
+
   it("opens the command box with Ctrl+K and jumps to a page", async () => {
     mockApi({
       "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),

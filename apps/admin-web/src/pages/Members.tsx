@@ -15,7 +15,7 @@ export function MembersPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Users />} tone="blue" title="Members & roles"
+      <PageHeader icon={<Users />} tone="blue" illustration="team" tips={["Add colleagues by email", "Give each person a role", "Suspend someone who has left"]} title="Members & roles"
         description="Who can access this organization and what they may do. Permissions come only from roles; sensitive permissions also require multi-factor sign-in." />
 
       <Card title="Members" icon={<Users />} tone="blue">

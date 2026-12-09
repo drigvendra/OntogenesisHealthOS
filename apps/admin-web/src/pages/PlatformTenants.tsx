@@ -16,7 +16,7 @@ export function PlatformTenantsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Building />} tone="rose" title="Tenants"
+      <PageHeader icon={<Building />} tone="rose" illustration="hospital" tips={["Create a clinic or hospital", "Apply a ready-made template", "Appoint its administrator"]} title="Tenants"
         description="Customer organizations hosted in this deployment region. Each tenant's data is isolated in the database; operators cannot see inside a tenant without approved break-glass access." />
       <Card title="Tenants in this region" icon={<Building />} tone="rose">
         <QueryState error={tenants.error} isPending={tenants.isPending} label="tenants" />

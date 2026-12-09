@@ -57,7 +57,7 @@ export function CalendarPage() {
   return (
     <div className="space-y-6">
       <Link to="/clinic" className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-text"><ArrowLeft className="size-4" /> {t("Clinic")}</Link>
-      <PageHeader icon={<CalendarRange />} tone="violet" title={t("Calendar")}
+      <PageHeader icon={<CalendarRange />} tone="violet" illustration="calendar" tips={[t("Week view for each practitioner"), t("Click a free slot to book"), t("Working hours and time off shown")]} title={t("Calendar")}
         description={t("A practitioner's week. Shaded time is outside working hours; choose a free slot to book.")} />
       <QueryState error={all.error} isPending={all.isPending} label={t("calendar")} />
       {week ? (

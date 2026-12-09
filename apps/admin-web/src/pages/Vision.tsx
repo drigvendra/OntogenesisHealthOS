@@ -37,7 +37,7 @@ export function VisionHomePage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label={t("Clinic")} />
-      <PageHeader icon={<Eye />} tone="blue" title={t("Eye procedure follow-ups")} description={t("Follow-up visits due in the next 14 days, and any overdue.")} />
+      <PageHeader icon={<Eye />} tone="blue" illustration="eye" tips={[t("Follow-up visits due"), t("Overdue reviews highlighted")]} title={t("Eye procedure follow-ups")} description={t("Follow-up visits due in the next 14 days, and any overdue.")} />
       <Card title={t("Follow-ups due")} icon={<Bell />} tone="amber">
         <QueryState error={due.error} isPending={due.isPending} label={t("follow-ups")} />
         {due.data ? (

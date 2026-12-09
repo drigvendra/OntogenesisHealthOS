@@ -24,7 +24,7 @@ export function BookingRequestsPage({ tenantCode }: { tenantCode: string | null 
   const path = `${API}/booking-requests?status=${status}`;
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Globe />} tone="violet" title={t("Online bookings")}
+      <PageHeader icon={<Globe />} tone="violet" illustration="booking" tips={[t("Share your booking link and QR"), t("Confirm requests in one click"), t("Patients book from their phone")]} title={t("Online bookings")}
         description={t("People ask for a free time on your booking page; nothing is booked until you confirm. Call them back after confirming or declining.")} />
       {settings.data && !settings.data.enabled ? (
         <Alert tone="info" title={t("Online booking is switched off")}>

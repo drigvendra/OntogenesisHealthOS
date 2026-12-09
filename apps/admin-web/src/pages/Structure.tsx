@@ -13,7 +13,7 @@ export function StructurePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Building2 />} tone="slate" title="Organization structure"
+      <PageHeader icon={<Building2 />} tone="slate" illustration="hospital" tips={["Your organisation and its sites", "Departments for larger clinics and hospitals"]} title="Organization structure"
         description="Organizations, sites and departments. Sites carry their own time zone; roles and data can later be limited to a site." />
       <HelpPanel title="How the structure is used">
         <p>An <strong>organization</strong> is a legal entity or group. A <strong>site</strong> is a physical location such as a clinic, lab or office. <strong>Departments</strong> sit within a site.</p>

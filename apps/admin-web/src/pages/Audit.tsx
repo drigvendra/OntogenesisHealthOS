@@ -21,7 +21,7 @@ export function AuditPage({ scope }: { scope: "tenant" | "platform" }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<ScrollText />} tone="slate" title={scope === "tenant" ? "Audit log" : "Platform audit log"}
+      <PageHeader icon={<ScrollText />} tone="slate" illustration="documents" tips={["Every action, who did it and when", "Verify that nothing was altered"]} title={scope === "tenant" ? "Audit log" : "Platform audit log"}
         description="Every administrative action and every refused request, in order. Entries cannot be edited or deleted, and each is linked to the previous one by a cryptographic hash." />
       <Card title="Integrity" icon={<Fingerprint />} actions={<Button variant="secondary" onClick={() => void verify()} disabled={checking}>Verify chain</Button>}>
         {verification === null ? (

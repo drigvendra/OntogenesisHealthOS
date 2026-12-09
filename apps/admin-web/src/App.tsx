@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
 import {
-  ALargeSmall, AlertTriangle, Globe, CalendarPlus, UserPlus, BarChart3, Blocks, Bot, Building2, FileCog, FileText, Gauge, GraduationCap, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users,
+  ALargeSmall, AlertTriangle, Lightbulb, Globe, CalendarPlus, UserPlus, BarChart3, Blocks, Bot, Building2, FileCog, FileText, Gauge, GraduationCap, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users,
   Building, History, ClipboardCheck, FileCheck, HeartPulse, CalendarDays, CalendarRange, Stethoscope, ListTodo, Wallet, Toothbrush, Eye, Stamp, ClipboardList, Tags, BellRing,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -196,7 +196,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
       renderLink={(item, className, content) => (
         <Link to={item.href} aria-current={item.current ? "page" : undefined} className={className}>{content}</Link>
       )}
-      footer={<span>{t("Synthetic data only · development environment")}</span>}
+      footer={<SidebarHelp note={t("Synthetic data only · development environment")} />}
       topBar={
         <>
           {inTenant ? <BrandTheme /> : null}
@@ -329,6 +329,31 @@ function DensityToggle() {
       onClick={() => { setDensity(next); try { localStorage.setItem("hos-density", next); } catch { /* storage unavailable */ } }}>
       <ALargeSmall className="h-4 w-4" />
     </button>
+  );
+}
+
+const TIPS = [
+  "Press Ctrl+K to jump to any page or patient.",
+  "Find a patient from the search box at the top of every page.",
+  "WhatsApp an invoice or prescription from its page.",
+  "Hand the tablet to the patient to sign a consent.",
+  "Share your online booking link on Google and Instagram.",
+  "Download any report as a spreadsheet.",
+  "Switch to Hindi from the language menu.",
+];
+
+/** A tip that changes on every visit, and the environment note, at the foot of the sidebar. */
+function SidebarHelp({ note }: { note: string }) {
+  const t = useT();
+  const [tip] = useState(() => TIPS[Math.floor(Math.random() * TIPS.length)]!);
+  return (
+    <div className="space-y-3">
+      <div className="rounded-xl bg-white/5 p-3 ring-1 ring-white/10">
+        <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-sidebar-text"><Lightbulb className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />{t("Tip")}</p>
+        <p className="mt-1 text-xs leading-relaxed text-sidebar-text">{t(tip)}</p>
+      </div>
+      <p>{note}</p>
+    </div>
   );
 }
 

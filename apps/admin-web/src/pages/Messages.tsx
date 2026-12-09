@@ -30,7 +30,7 @@ export function MessagesPage() {
   return (
     <div className="space-y-6">
       <Link to="/clinic" className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-text"><ArrowLeft className="size-4" /> Clinic</Link>
-      <PageHeader icon={<BellRing />} tone="amber" title="Patient reminders"
+      <PageHeader icon={<BellRing />} tone="amber" illustration="booking" tips={["Appointment and recall reminders", "Edit the wording in English or Hindi", "See what was queued and why"]} title="Patient reminders"
         description="Appointment and recall reminders for patients who have agreed to be contacted. Messages never contain clinical details."
         actions={caps?.manageMessages ? <Button variant="secondary" icon={<Play />} disabled={run.busy} onClick={() => void run.run(null, () => post(`${API}/messages/run`, {}))}>Run now</Button> : undefined} />
       <QueryState error={status.error} isPending={status.isPending} label="messaging status" />

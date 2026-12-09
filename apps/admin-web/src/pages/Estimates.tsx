@@ -52,7 +52,7 @@ export function PriceListPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic/billing" label="Billing" />
-      <PageHeader icon={<Tags />} tone="green" title="Price list" description="Your clinic's treatments and their prices. Estimates take the current price; issued estimates and invoices never change when prices do." />
+      <PageHeader icon={<Tags />} tone="green" illustration="billing" tips={["Treatments and fees", "GST rate and SAC code", "Retire old prices safely"]} title="Price list" description="Your clinic's treatments and their prices. Estimates take the current price; issued estimates and invoices never change when prices do." />
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <Card title="Treatments" icon={<Tags />} tone="green">
           <div className="mb-4 max-w-sm"><TextField label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Code, name or category" /></div>
@@ -137,7 +137,7 @@ export function EstimatesPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic/billing" label="Billing" />
-      <PageHeader icon={<ClipboardList />} tone="green" title="Treatment estimates" description="Priced treatment plans for patients. Once issued an estimate is fixed; when the patient accepts, it becomes an invoice." />
+      <PageHeader icon={<ClipboardList />} tone="green" illustration="documents" tips={["Price a treatment plan", "Patient accepts or declines", "Turn an accepted estimate into an invoice"]} title="Treatment estimates" description="Priced treatment plans for patients. Once issued an estimate is fixed; when the patient accepts, it becomes an invoice." />
       <Card title="Estimates" icon={<ClipboardList />} tone="green" actions={<div className="flex items-end gap-2"><SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
         <option value="">All</option><option value="draft">Draft</option><option value="issued">Awaiting decision</option><option value="accepted">Accepted</option><option value="declined">Declined</option>
       </SelectField>

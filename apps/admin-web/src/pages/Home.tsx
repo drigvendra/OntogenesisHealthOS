@@ -1,9 +1,11 @@
-import { Alert, Card, Illustration, StatCard } from "@healthos/ui-kit";
+import { Alert, Card, Illustration, StatCard, toneSolid, toneTile, type IllustrationName, type Tone } from "@healthos/ui-kit";
+import { BellRing, CalendarPlus, Receipt, Stethoscope, UserCheck } from "lucide-react";
 import { ArrowRight, Blocks, Building, Building2, FileCog, KeyRound, ScrollText, Users, MapPin } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { AuditEvent, CurrentUser, Member, ModuleStatus, NavigationItem, Site, TenantSummary } from "../api";
 import { useApi } from "../common";
+import { usePermissions } from "../Shell";
 import { SetupChecklistCard } from "./Setup";
 
 function greeting(): string {
@@ -64,8 +66,14 @@ function TenantDashboard() {
   const recentAudit = audit.data?.filter((e) => new Date(e.occurredAt).getTime() >= weekAgo).length;
   const show = (v: number | undefined, err: unknown) => (err ? "—" : v === undefined ? "…" : v);
 
+  const { can } = usePermissions(true);
+  const moduleIds = new Set((navigation.data ?? []).map((n) => n.moduleId));
+  const isClinic = moduleIds.has("clinicos.core");
+
   return (
     <>
+      <Launchpad can={can} modules={moduleIds} />
+      {isClinic ? <DayFlow /> : null}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={<Users />} tone="blue" label="Members" value={show(members.data?.length, members.error)} hint="People with access to this organization" />
         <StatCard icon={<MapPin />} tone="rose" label="Sites" value={show(sites.data?.length, sites.error)} hint="Clinics, labs or offices" />
@@ -124,5 +132,72 @@ function QuickAction({ href, icon, title, text }: { href: string; icon: ReactNod
       </span>
       <ArrowRight className="mt-1 h-4 w-4 text-text-muted transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
     </Link>
+  );
+}
+
+interface Workspace { href: string; title: string; text: string; illustration: IllustrationName; tone: Tone; perm?: string; module?: string }
+
+/** The main areas, each with a picture and a one-line description; only what this person may open and the organization uses. */
+const WORKSPACES: Workspace[] = [
+  { href: "/clinic", title: "Today", text: "Who is booked, who is waiting and what needs attention.", illustration: "clinic", tone: "teal", perm: "clinicos.patients.read", module: "clinicos.core" },
+  { href: "/clinic/patients", title: "Patients", text: "Register, find and open any patient's full record.", illustration: "patients", tone: "blue", perm: "clinicos.patients.read", module: "clinicos.core" },
+  { href: "/clinic/calendar", title: "Calendar", text: "The week for every doctor; click a free slot to book.", illustration: "calendar", tone: "violet", perm: "clinicos.patients.read", module: "clinicos.core" },
+  { href: "/clinic/booking", title: "Online bookings", text: "Patients ask for times from their phone; you confirm.", illustration: "booking", tone: "violet", perm: "clinicos.appointments.manage", module: "clinicos.core" },
+  { href: "/clinic/billing", title: "Billing", text: "GST invoices, UPI, card and cash payments, day close.", illustration: "billing", tone: "green", perm: "clinicos.billing.manage", module: "clinicos.core" },
+  { href: "/clinic/reports", title: "Reports", text: "Collections, dues, top treatments and each doctor's work.", illustration: "chart", tone: "indigo", perm: "clinicos.reports.read", module: "clinicos.core" },
+  { href: "/clinic/dental", title: "Dental", text: "Tooth charts, gum charts, X-rays, lab work and recalls.", illustration: "chair", tone: "teal", module: "specialty.dental" },
+  { href: "/clinic/vision", title: "Eye care", text: "Eye examinations, spectacle and contact lens prescriptions.", illustration: "eye", tone: "blue", module: "specialty.vision" },
+  { href: "/members", title: "Team", text: "Add colleagues, give roles, see who can do what.", illustration: "team", tone: "blue", perm: "core.identity.users.read" },
+  { href: "/configuration", title: "Settings", text: "Tax, booking, reminders, forms and workflows.", illustration: "settings", tone: "slate", perm: "core.configuration.settings.read" },
+];
+
+export function Launchpad({ can, modules }: { can: (perm: string) => boolean; modules: Set<string> }) {
+  const tiles = WORKSPACES.filter((w) => (!w.perm || can(w.perm)) && (!w.module || modules.has(w.module)));
+  if (tiles.length === 0) return null;
+  return (
+    <section aria-label="Your workspaces">
+      <h2 className="mb-3 text-lg font-semibold tracking-tight">Where would you like to go?</h2>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        {tiles.map((w) => (
+          <Link key={w.href} to={w.href}
+            className="group relative flex items-center gap-4 overflow-hidden rounded-2xl border border-border bg-surface-raised p-4 shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 hover:shadow-[var(--shadow-pop)] focus-visible:outline-2 focus-visible:outline-brand-600">
+            <span className={`absolute inset-y-0 left-0 w-1 ${toneSolid[w.tone]}`} aria-hidden="true" />
+            <span className={`flex h-20 w-24 shrink-0 items-center justify-center rounded-xl ${toneTile[w.tone]}`} aria-hidden="true"><Illustration name={w.illustration} className="h-20 w-24" /></span>
+            <span className="min-w-0">
+              <span className="flex items-center gap-1 font-semibold group-hover:text-link">{w.title}<ArrowRight className="h-4 w-4 opacity-0 transition group-hover:opacity-100" aria-hidden="true" /></span>
+              <span className="mt-0.5 block text-sm text-text-muted">{w.text}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const DAY = [
+  { title: "Book", text: "Online, by phone or at the desk", icon: <CalendarPlus />, tone: "violet" as Tone },
+  { title: "Check in", text: "Consent and details confirmed", icon: <UserCheck />, tone: "amber" as Tone },
+  { title: "Treat", text: "Chart, note, prescription, signed", icon: <Stethoscope />, tone: "teal" as Tone },
+  { title: "Bill", text: "GST invoice, UPI or cash, receipt", icon: <Receipt />, tone: "green" as Tone },
+  { title: "Follow up", text: "Recall, reminder, WhatsApp", icon: <BellRing />, tone: "blue" as Tone },
+];
+
+/** How a clinic day flows through HealthOS, as a simple picture strip. */
+export function DayFlow() {
+  return (
+    <section aria-label="How a day runs in HealthOS" className="rounded-2xl border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]">
+      <h2 className="mb-4 text-lg font-semibold tracking-tight">How a day runs in HealthOS</h2>
+      <ol className="grid gap-3 sm:grid-cols-5">
+        {DAY.map((d, i) => (
+          <li key={d.title} className="relative flex flex-col items-center rounded-xl bg-surface-sunken/60 p-4 text-center">
+            <span className={`flex h-12 w-12 items-center justify-center rounded-full text-white shadow ${toneSolid[d.tone]} [&>svg]:h-6 [&>svg]:w-6`} aria-hidden="true">{d.icon}</span>
+            <span className="mt-2 text-xs font-semibold text-text-muted">Step {i + 1}</span>
+            <span className="font-semibold">{d.title}</span>
+            <span className="mt-0.5 text-xs text-text-muted">{d.text}</span>
+            {i < DAY.length - 1 ? <ArrowRight className="absolute -right-2.5 top-1/2 hidden h-5 w-5 -translate-y-1/2 text-text-muted sm:block" aria-hidden="true" /> : null}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

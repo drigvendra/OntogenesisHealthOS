@@ -118,7 +118,7 @@ export function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<BarChart3 />} tone="indigo" title={t("Reports")} description={t("Money, patients and appointments for the period you choose. Figures are counted from the records; download any table for a spreadsheet.")}
+      <PageHeader icon={<BarChart3 />} tone="indigo" illustration="chart" tips={[t("Collections and outstanding dues"), t("Top treatments and practitioners"), t("Download any table")]} title={t("Reports")} description={t("Money, patients and appointments for the period you choose. Figures are counted from the records; download any table for a spreadsheet.")}
         actions={<Button variant="secondary" icon={<Printer />} onClick={() => window.print()}>{t("Print")}</Button>} />
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface-raised p-4" data-print="hide">

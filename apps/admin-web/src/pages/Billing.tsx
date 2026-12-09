@@ -30,7 +30,7 @@ export function BillingPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label="Clinic" />
-      <PageHeader icon={<Wallet />} tone="green" title="Billing"
+      <PageHeader icon={<Wallet />} tone="green" illustration="billing" tips={["Create and issue invoices with GST", "Take cash, card or UPI payments", "Credit notes and refunds", "Close the day by payment method"]} title="Billing"
         description="Invoices, payments and credit notes. Issued invoices are never edited: corrections and refunds are credit notes."
         actions={<span className="flex flex-wrap gap-2">
           <Link className="inline-flex items-center gap-1 text-sm font-medium text-link hover:underline" to="/clinic/price-list"><Tags className="size-4" /> Price list</Link>

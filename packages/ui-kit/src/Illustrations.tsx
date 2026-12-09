@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
  * Original flat illustrations for empty states and welcome screens. Drawn with theme colours (they adapt to light and dark
  * themes and to the organization's brand colour) and hidden from assistive technology; the text beside them says what matters.
  */
-export type IllustrationName = "empty" | "calendar" | "patients" | "tooth" | "eye" | "chart" | "documents" | "done" | "clinic";
+export type IllustrationName = "empty" | "calendar" | "patients" | "tooth" | "eye" | "chart" | "documents" | "done" | "clinic"
+  | "billing" | "team" | "settings" | "booking" | "chair" | "hospital" | "welcome";
 
 const ink = "fill-surface-raised stroke-border-strong";
 
@@ -98,6 +99,78 @@ const scenes: Record<IllustrationName, ReactNode> = {
       <rect x="98" y="60" width="12" height="12" rx="2" className="fill-surface-sunken stroke-border-strong" />
       <circle cx="80" cy="48" r="9" className="fill-brand-600 stroke-none" />
       <path d="M80 43 v10 M75 48 h10" className="stroke-white" strokeLinecap="round" />
+    </g>
+  ),
+  billing: (
+    <g strokeWidth="2" strokeLinejoin="round">
+      <path d="M50 24 h52 v68 l-6 -5 l-6 5 l-6 -5 l-6 5 l-6 -5 l-6 5 l-6 -5 l-6 5 l-4 -4 Z" className={ink} />
+      {[38, 48, 58].map((y, i) => <path key={y} d={`M60 ${y} h${i === 2 ? 20 : 32}`} className="stroke-border-strong" strokeLinecap="round" />)}
+      <path d="M60 72 h32" className="stroke-brand-600" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="112" cy="74" r="14" className="fill-amber-600 stroke-none" />
+      <path d="M106 68 h12 M106 73 h12 M110 68 c6 0 6 9 0 9 l7 7" className="fill-none stroke-white" strokeLinecap="round" strokeWidth="2" />
+    </g>
+  ),
+  team: (
+    <g strokeWidth="2">
+      <circle cx="58" cy="44" r="10" className={ink} />
+      <path d="M40 84 c2 -14 10 -22 18 -22 s16 8 18 22 Z" className={ink} />
+      <circle cx="102" cy="44" r="10" className={ink} />
+      <path d="M84 84 c2 -14 10 -22 18 -22 s16 8 18 22 Z" className={ink} />
+      <circle cx="80" cy="38" r="12" className="fill-brand-100 stroke-border-strong" />
+      <path d="M58 90 c2 -18 12 -28 22 -28 s20 10 22 28 Z" className="fill-brand-600 stroke-brand-600" />
+      <path d="M74 70 h12 M80 64 v12" className="stroke-white" strokeLinecap="round" strokeWidth="2.5" />
+    </g>
+  ),
+  settings: (
+    <g strokeWidth="2">
+      <circle cx="68" cy="54" r="22" className={ink} strokeDasharray="7 5" strokeWidth="7" />
+      <circle cx="68" cy="54" r="9" className="fill-brand-600 stroke-none" />
+      <circle cx="104" cy="74" r="13" className="fill-surface-raised stroke-border-strong" strokeDasharray="5 4" strokeWidth="5" />
+      <circle cx="104" cy="74" r="5" className="fill-accent-500 stroke-none" />
+    </g>
+  ),
+  booking: (
+    <g strokeWidth="2">
+      <rect x="58" y="20" width="44" height="76" rx="8" className={ink} />
+      <rect x="64" y="30" width="32" height="44" rx="3" className="fill-brand-50 stroke-none" />
+      {[0, 1, 2].map((r) => [0, 1, 2].map((c) => (
+        <rect key={`${r}${c}`} x={67 + c * 10} y={36 + r * 11} width="7" height="7" rx="1.5" className={r === 1 && c === 1 ? "fill-brand-600" : "fill-surface-raised"} />
+      )))}
+      <rect x="70" y="80" width="20" height="6" rx="3" className="fill-brand-600 stroke-none" />
+      <circle cx="114" cy="36" r="10" className="fill-success-600 stroke-none" />
+      <path d="M109 36 l3 3 l6 -6" className="fill-none stroke-white" strokeLinecap="round" />
+    </g>
+  ),
+  chair: (
+    <g strokeWidth="2" strokeLinejoin="round">
+      <path d="M46 60 c0 -18 6 -28 14 -28 c6 0 8 6 8 12 v22 Z" className={ink} />
+      <path d="M60 66 h44 c8 0 12 4 14 12 h-58 Z" className="fill-brand-600 stroke-brand-600" />
+      <path d="M86 78 v12 M70 92 h34" className="stroke-text" strokeLinecap="round" strokeWidth="3" />
+      <path d="M100 30 v14 M92 44 h16" className="stroke-border-strong" strokeLinecap="round" />
+      <circle cx="100" cy="26" r="6" className="fill-accent-500 stroke-none" />
+      <path d="M118 52 c6 -4 10 -2 10 4" className="fill-none stroke-border-strong" strokeLinecap="round" />
+    </g>
+  ),
+  hospital: (
+    <g strokeWidth="2" strokeLinejoin="round">
+      <rect x="40" y="40" width="80" height="52" rx="4" className={ink} />
+      <rect x="62" y="24" width="36" height="20" rx="3" className="fill-brand-100 stroke-border-strong" />
+      <path d="M80 28 v12 M74 34 h12" className="stroke-brand-600" strokeLinecap="round" strokeWidth="3" />
+      {[0, 1, 2, 3].map((c) => [0, 1].map((r) => (
+        <rect key={`${c}${r}`} x={48 + c * 18} y={50 + r * 14} width="10" height="8" rx="1.5" className="fill-surface-sunken stroke-border-strong" />
+      )))}
+      <rect x="72" y="78" width="16" height="14" rx="2" className="fill-brand-600 stroke-none" />
+    </g>
+  ),
+  welcome: (
+    <g strokeWidth="2" strokeLinejoin="round">
+      <circle cx="72" cy="38" r="12" className="fill-brand-100 stroke-border-strong" />
+      <path d="M50 92 c2 -22 12 -34 22 -34 s20 12 22 34 Z" className="fill-brand-600 stroke-brand-600" />
+      <path d="M90 66 l14 -16" className="stroke-brand-600" strokeLinecap="round" strokeWidth="6" />
+      <circle cx="106" cy="47" r="5" className="fill-brand-100 stroke-border-strong" />
+      <rect x="98" y="62" width="22" height="28" rx="3" className={ink} />
+      {[70, 76, 82].map((y) => <path key={y} d={`M103 ${y} h12`} className="stroke-border-strong" strokeLinecap="round" />)}
+      <path d="M118 22 l3 6 l6 1 l-5 4 l1 6 l-5 -3 l-5 3 l1 -6 l-5 -4 l6 -1 Z" className="fill-amber-600 stroke-none" />
     </g>
   ),
 };

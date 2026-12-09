@@ -45,7 +45,7 @@ export function BrandingPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Stamp />} tone="rose" title="Branding & documents"
+      <PageHeader icon={<Stamp />} tone="rose" illustration="welcome" tips={["Your name, address and GSTIN on every document", "Upload your logo", "Pick a colour theme for the whole app"]} title="Branding & documents"
         description="How your organization appears on invoices, receipts, visit summaries and other printed documents." />
       <QueryState error={profile.error} isPending={profile.isPending} label="organization profile" />
       {p && form ? (

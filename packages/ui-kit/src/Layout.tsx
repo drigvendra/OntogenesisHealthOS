@@ -3,18 +3,43 @@ import { IconTile, toneSolid, toneTile, type Tone } from "./Tone";
 import { CheckCircle2, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
-export function PageHeader({ icon, title, description, actions, tone = "teal" }: { icon?: ReactNode; title: string; description?: ReactNode; actions?: ReactNode; tone?: Tone }) {
+/** Soft area-coloured backdrops for illustrated page headers (literal classes for Tailwind). */
+const toneBackdrop: Record<Tone, string> = {
+  teal: "from-teal-50", blue: "from-blue-50", green: "from-green-50", violet: "from-violet-50",
+  amber: "from-amber-50", indigo: "from-indigo-50", rose: "from-rose-50", slate: "from-slate-50",
+};
+
+/**
+ * Page header. With an illustration it becomes a banner: the area's colour as a soft backdrop, a drawing on the right and
+ * up to four short tips saying what can be done on the page.
+ */
+export function PageHeader({ icon, title, description, actions, tone = "teal", illustration, tips }: {
+  icon?: ReactNode; title: string; description?: ReactNode; actions?: ReactNode; tone?: Tone; illustration?: IllustrationName; tips?: string[];
+}) {
+  const banner = illustration !== undefined;
   return (
-    <div className="relative mb-6 flex flex-wrap items-start justify-between gap-4 overflow-hidden rounded-2xl border border-border bg-surface-raised px-5 py-5 shadow-[var(--shadow-card)] md:px-6">
+    <div className={`relative mb-6 overflow-hidden rounded-2xl border border-border shadow-[var(--shadow-card)] ${banner ? `bg-gradient-to-br ${toneBackdrop[tone]} via-surface-raised to-surface-raised` : "bg-surface-raised"}`}>
       <HeaderPattern tone={tone} />
-      <div className="relative flex items-start gap-4">
-        {icon ? <IconTile tone={tone} solid size="lg">{icon}</IconTile> : null}
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight md:text-2xl">{title}</h1>
-          {description ? <p className="mt-1 max-w-3xl text-sm text-text-muted">{description}</p> : null}
+      <div className="relative flex flex-wrap items-start justify-between gap-4 px-5 py-5 md:px-6">
+        <div className="flex min-w-0 flex-1 items-start gap-4">
+          {icon ? <IconTile tone={tone} solid size="lg">{icon}</IconTile> : null}
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold tracking-tight md:text-2xl">{title}</h1>
+            {description ? <p className="mt-1 max-w-3xl text-sm text-text-muted">{description}</p> : null}
+            {tips && tips.length > 0 ? (
+              <ul className="mt-3 flex flex-wrap gap-2" aria-label="What you can do here">
+                {tips.slice(0, 4).map((tip) => (
+                  <li key={tip} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-raised/80 px-3 py-1 text-xs text-text">
+                    <span className={`h-1.5 w-1.5 rounded-full ${toneSolid[tone]}`} aria-hidden="true" />{tip}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {actions ? <div className="mt-4 flex flex-wrap items-center gap-2">{actions}</div> : null}
+          </div>
         </div>
+        {banner ? <Illustration name={illustration} className="hidden h-32 w-44 shrink-0 lg:block" /> : null}
       </div>
-      {actions ? <div className="relative flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   );
 }

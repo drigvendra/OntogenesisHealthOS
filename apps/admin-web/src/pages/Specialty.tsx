@@ -144,7 +144,7 @@ export function DentalHomePage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label="Clinic" />
-      <PageHeader icon={<Toothbrush />} tone="teal" title="Dental recalls" description="Patients due for a recall in the next 30 days, and any overdue." />
+      <PageHeader icon={<Toothbrush />} tone="teal" illustration="chair" tips={["Patients due for a check-up", "Lab work in progress", "Open a patient's dental chart"]} title="Dental recalls" description="Patients due for a recall in the next 30 days, and any overdue." />
       <Card title="Recalls due" icon={<Bell />} tone="amber">
         <QueryState error={due.error} isPending={due.isPending} label="recalls" />
         {due.data ? (

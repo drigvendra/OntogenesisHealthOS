@@ -39,7 +39,7 @@ export function ModulesPage() {
   const products = modules.data?.filter((m) => m.kind !== "platform") ?? [];
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Blocks />} tone="slate" title="Modules"
+      <PageHeader icon={<Blocks />} tone="slate" illustration="settings" tips={["Switch products on or off", "See what each one needs"]} title="Modules"
         description="Switch licensed products and specialty packs on or off for your organization. Disabling hides a module; its records are kept." />
       {needs ? (
         <Alert tone="warning" title="Other modules must be enabled first">
