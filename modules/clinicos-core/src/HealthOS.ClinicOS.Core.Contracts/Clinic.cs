@@ -116,6 +116,9 @@ public sealed record PatientRef(Guid Id, string Mrn, string DisplayName, DateOnl
 
 public sealed record EncounterRef(Guid Id, Guid PatientId, string Status, Guid PractitionerUserId);
 
+/// <summary>A clinic practitioner as printed on documents (name, specialty, registration number).</summary>
+public sealed record PractitionerRef(Guid Id, Guid UserId, string DisplayName, string Specialty, string? RegistrationNumber, bool Active);
+
 /// <summary>
 /// ClinicOS records for specialty packs (active tenant). Packs keep their own data in their own schema and reach
 /// patients and encounters only through this interface.
@@ -138,6 +141,9 @@ public interface IClinicRecords
 
     /// <summary>Display names of patients (for lists such as recalls due); identifiers the caller already holds.</summary>
     Task<IReadOnlyDictionary<Guid, PatientRef>> DescribePatientsAsync(IReadOnlyCollection<Guid> patientIds, CancellationToken cancellationToken);
+
+    /// <summary>The member's practitioner profile in this clinic, if they have one (for names and registration numbers on documents).</summary>
+    Task<PractitionerRef?> PractitionerForUserAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult<PractitionerRef?>(null);
 }
 
 /// <summary>Clinic-level preferences the UI needs (from configuration).</summary>

@@ -34,7 +34,8 @@ import { PatientImportPage } from "./pages/Import";
 import { CalendarPage } from "./pages/Calendar";
 import { BrandingPage } from "./pages/Branding";
 import { EstimatePage, EstimatesPage, PriceListPage } from "./pages/Estimates";
-import { DentalChartPage, DentalHomePage, VisionHomePage, VisionRecordPage } from "./pages/Specialty";
+import { DentalChartPage, DentalHomePage } from "./pages/Specialty";
+import { VisionHomePage, VisionRecordPage } from "./pages/Vision";
 
 export function App() {
   const session = useQuery({ queryKey: ["session"], queryFn: fetchSession, retry: false });

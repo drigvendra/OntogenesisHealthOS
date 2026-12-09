@@ -573,6 +573,41 @@ describe("Specialty packs", () => {
     expect(screen.getByRole("group", { name: "Right eye (OD)" })).toBeInTheDocument();
     await expectNoAxeViolations(container);
   });
+
+  it("writes a spectacle prescription from an examination and asks to sign in again when the sign-in is too old", async () => {
+    window.history.pushState({}, "", "/clinic/vision/patients/p-1");
+    const sent: unknown[] = [];
+    const exam = { id: "x-1", examinedAt: "2026-01-01T00:00:00Z", examinedByName: "Dr Synthetic", correctsExamId: null, correctionReason: null, superseded: false,
+      right: { eye: "right", visualAcuity: "6/9", iopMmHg: 16, iopAboveReference: false, sphere: -1.25, cylinder: -0.5, axis: 90, add: null, details: {} },
+      left: { eye: "left", visualAcuity: "6/6", iopMmHg: 15, iopAboveReference: false, sphere: -1, cylinder: null, axis: null, add: null, details: {} } };
+    const signed = { id: "sp-1", number: "SP-2026-0001", examId: "x-1", lensType: "single-vision", usage: "distance", pupillaryDistanceMm: 63, notes: null,
+      right: { sphere: -1.25, cylinder: -0.5, axis: 90, add: null, visualAcuity: "6/9" }, left: { sphere: -1, cylinder: null, axis: null, add: null, visualAcuity: "6/6" },
+      validUntil: "2027-01-01", signedAt: "2026-01-01T00:00:00Z", signedByName: "Dr Synthetic", signatureMeaning: "Prescribed", status: "signed", voidReason: null, voidedAt: null };
+    mockApi({
+      ...base("specialty.vision"),
+      "/api/specialty/vision/patients/p-1/record": () => ({ status: 200, body: {
+        patientId: "p-1", patientName: "Ravi Synthetic", mrn: "P-000001", iopUpperReference: 21, formSource: "published v1", procedures: [], exams: [exam],
+        spectacles: [signed], canPrescribeSpectacles: true,
+      } }),
+      "/api/specialty/vision/patients/p-1/spectacles": (init) => { sent.push(JSON.parse(String(init?.body))); return { status: 401, body: { title: "Signing requires you to sign in again.", code: "REAUTH_REQUIRED" } }; },
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByRole("table", { name: "Lens powers for SP-2026-0001" })).toBeInTheDocument();
+    expect(screen.getByText(/SP-2026-0001 · Single vision, Distance/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download PDF" })).toBeInTheDocument();
+    const form = screen.getByRole("group", { name: "Write a spectacle prescription" });
+    fireEvent.change(within(form).getByLabelText("Lens type"), { target: { value: "progressive" } });
+    expect(within(form).getByText("Near addition missing")).toBeInTheDocument();
+    expect(within(form).getByRole("button", { name: "Sign prescription" })).toBeDisabled();
+    fireEvent.change(within(form).getByLabelText("Lens type"), { target: { value: "single-vision" } });
+    fireEvent.change(within(form).getByLabelText("Pupillary distance (mm, optional)"), { target: { value: "63" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Sign prescription" }));
+
+    expect(await within(form).findByText("Sign in again to sign")).toBeInTheDocument();
+    expect(sent).toEqual([{ examId: "x-1", lensType: "single-vision", usage: "distance", pupillaryDistanceMm: 63, notes: null, signatureMeaning: "Prescribed" }]);
+    await expectNoAxeViolations(container);
+  });
 });
 
 describe("Branding & documents", () => {

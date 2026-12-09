@@ -2,28 +2,33 @@
   "$schema": "../../packages/module-sdk/schema/module-manifest.v1.schema.json",
   "id": "specialty.vision",
   "kind": "pack",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "displayName": "Vision pack",
   "requiresCore": "^0.1.0",
   "dependencies": [
     { "id": "clinicos.core", "version": "^0.2.0" },
     { "id": "core.audit", "version": "^0.1.0" },
     { "id": "core.configuration", "version": "^0.1.0" },
+    { "id": "core.documents", "version": "^0.1.0" },
     { "id": "core.identity", "version": "^0.2.0" },
+    { "id": "core.tenancy", "version": "^0.1.1" },
     { "id": "core.workflows", "version": "^0.3.0" }
   ],
   "license": { "productCode": "VISION", "feature": "pack" },
-  "capabilities": ["eye-examinations", "refraction", "eye-procedures", "procedure-follow-ups"],
+  "capabilities": ["eye-examinations", "refraction", "eye-procedures", "procedure-follow-ups", "spectacle-prescriptions"],
   "permissions": [
     { "code": "specialty.vision.exams.read", "description": "View eye examinations, procedures and follow-ups" },
-    { "code": "specialty.vision.exams.write", "description": "Record eye examinations and measurements, procedures and follow-up reviews" }
+    { "code": "specialty.vision.exams.write", "description": "Record eye examinations and measurements, procedures and follow-up reviews" },
+    { "code": "specialty.vision.spectacles.sign", "description": "Sign and void spectacle prescriptions (electronic signature)", "requiresESignature": true, "requiresMfa": true },
+    { "code": "specialty.vision.demo.seed", "description": "Add demo eye examinations, prescriptions and procedures to a clinic filled with demo data" }
   ],
   "settings": [
     { "key": "specialty.vision.followUp.scheduleDays", "type": "String", "description": "Days after a procedure on which follow-up visits are scheduled (comma-separated).", "default": "1,7,30", "allowedScopes": ["Global", "Specialty", "Organization", "Site"] },
-    { "key": "specialty.vision.iop.upperReference", "type": "Decimal", "description": "Intraocular pressure above which a measurement is shown as above the reference range (a display aid, not a diagnosis).", "default": 21, "min": 10, "max": 40, "unit": "mmHg", "allowedScopes": ["Global", "Specialty", "Organization"] }
+    { "key": "specialty.vision.iop.upperReference", "type": "Decimal", "description": "Intraocular pressure above which a measurement is shown as above the reference range (a display aid, not a diagnosis).", "default": 21, "min": 10, "max": 40, "unit": "mmHg", "allowedScopes": ["Global", "Specialty", "Organization"] },
+    { "key": "specialty.vision.spectacles.validMonths", "type": "Integer", "description": "How long a spectacle prescription is valid, printed on it as a date.", "default": 12, "min": 1, "max": 36, "unit": "months", "allowedScopes": ["Global", "Specialty", "Organization"] }
   ],
   "ui": { "routes": [{ "path": "/clinic/vision", "app": "admin-web", "permission": "specialty.vision.exams.read" }] },
-  "contracts": { "provides": { "api": [{ "name": "specialty-vision-api", "version": "0.2.0" }], "events": [] } },
+  "contracts": { "provides": { "api": [{ "name": "specialty-vision-api", "version": "0.3.0" }], "events": [] } },
   "database": { "schema": "specialty_vision" },
   "dataRetention": { "defaultPolicy": "regulated-record", "destructiveUninstall": false },
   "healthChecks": []

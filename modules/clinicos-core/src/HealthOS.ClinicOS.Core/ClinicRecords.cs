@@ -24,5 +24,10 @@ internal sealed class ClinicRecords(ClinicDbContext db, PatientService patients)
         (await db.Patients.AsNoTracking().Where(p => patientIds.Contains(p.Id)).ToListAsync(cancellationToken).ConfigureAwait(false))
         .ToDictionary(p => p.Id, Ref);
 
+    public async Task<PractitionerRef?> PractitionerForUserAsync(Guid userId, CancellationToken cancellationToken) =>
+        await db.Practitioners.AsNoTracking().Where(p => p.UserId == userId).OrderByDescending(p => p.Active)
+            .Select(p => new PractitionerRef(p.Id, p.UserId, p.DisplayName, p.Specialty, p.RegistrationNumber, p.Active))
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+
     private static PatientRef Ref(Patient p) => new(p.Id, p.Mrn, p.GivenName + " " + p.FamilyName, p.DateOfBirth, p.Sex, p.MergedIntoId);
 }

@@ -70,6 +70,41 @@ public sealed class ProcedureFollowUp
     public Guid? ReviewedBy { get; set; }
 }
 
+public sealed class SpectaclePrescription
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid PatientId { get; set; }
+    public Guid ExamId { get; set; }
+    public required string Number { get; set; }
+    public required string LensType { get; set; }
+    public required string Usage { get; set; }
+    public decimal? PdMm { get; set; }
+    public string? Notes { get; set; }
+    public decimal? RightSphere { get; set; }
+    public decimal? RightCylinder { get; set; }
+    public short? RightAxis { get; set; }
+    public decimal? RightAdd { get; set; }
+    public string? RightAcuity { get; set; }
+    public decimal? LeftSphere { get; set; }
+    public decimal? LeftCylinder { get; set; }
+    public short? LeftAxis { get; set; }
+    public decimal? LeftAdd { get; set; }
+    public string? LeftAcuity { get; set; }
+    public DateOnly ValidUntil { get; set; }
+    public DateTimeOffset SignedAt { get; set; }
+    public Guid SignedBy { get; set; }
+    public required string SignatureMeaning { get; set; }
+    public required string ContentSha256 { get; set; }
+    public required string SignatureSha256 { get; set; }
+    public string Status { get; set; } = "signed";
+    public string? VoidReason { get; set; }
+    public DateTimeOffset? VoidedAt { get; set; }
+    public Guid? VoidedBy { get; set; }
+    public Guid? CoreDocumentId { get; set; }
+    public string? DocumentSha256 { get; set; }
+}
+
 public sealed class VisionDbContext(DbContextOptions<VisionDbContext> options) : ModuleDbContext(options)
 {
     public const string SchemaName = "specialty_vision";
@@ -80,6 +115,7 @@ public sealed class VisionDbContext(DbContextOptions<VisionDbContext> options) :
     public DbSet<EyeMeasurement> Measurements => Set<EyeMeasurement>();
     public DbSet<EyeProcedure> Procedures => Set<EyeProcedure>();
     public DbSet<ProcedureFollowUp> FollowUps => Set<ProcedureFollowUp>();
+    public DbSet<SpectaclePrescription> Spectacles => Set<SpectaclePrescription>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -125,6 +161,41 @@ public sealed class VisionDbContext(DbContextOptions<VisionDbContext> options) :
             e.Property(x => x.PerformedAt).HasColumnName("performed_at");
             e.Property(x => x.PerformedBy).HasColumnName("performed_by");
         });
+        modelBuilder.Entity<SpectaclePrescription>(e =>
+        {
+            e.ToTable("spectacle_prescription");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.ExamId).HasColumnName("exam_id");
+            e.Property(x => x.Number).HasColumnName("number");
+            e.Property(x => x.LensType).HasColumnName("lens_type");
+            e.Property(x => x.Usage).HasColumnName("usage");
+            e.Property(x => x.PdMm).HasColumnName("pd_mm");
+            e.Property(x => x.Notes).HasColumnName("notes");
+            e.Property(x => x.RightSphere).HasColumnName("right_sphere");
+            e.Property(x => x.RightCylinder).HasColumnName("right_cylinder");
+            e.Property(x => x.RightAxis).HasColumnName("right_axis");
+            e.Property(x => x.RightAdd).HasColumnName("right_add");
+            e.Property(x => x.RightAcuity).HasColumnName("right_acuity");
+            e.Property(x => x.LeftSphere).HasColumnName("left_sphere");
+            e.Property(x => x.LeftCylinder).HasColumnName("left_cylinder");
+            e.Property(x => x.LeftAxis).HasColumnName("left_axis");
+            e.Property(x => x.LeftAdd).HasColumnName("left_add");
+            e.Property(x => x.LeftAcuity).HasColumnName("left_acuity");
+            e.Property(x => x.ValidUntil).HasColumnName("valid_until");
+            e.Property(x => x.SignedAt).HasColumnName("signed_at");
+            e.Property(x => x.SignedBy).HasColumnName("signed_by");
+            e.Property(x => x.SignatureMeaning).HasColumnName("signature_meaning");
+            e.Property(x => x.ContentSha256).HasColumnName("content_sha256");
+            e.Property(x => x.SignatureSha256).HasColumnName("signature_sha256");
+            e.Property(x => x.Status).HasColumnName("status");
+            e.Property(x => x.VoidReason).HasColumnName("void_reason");
+            e.Property(x => x.VoidedAt).HasColumnName("voided_at");
+            e.Property(x => x.VoidedBy).HasColumnName("voided_by");
+            e.Property(x => x.CoreDocumentId).HasColumnName("core_document_id");
+            e.Property(x => x.DocumentSha256).HasColumnName("document_sha256");
+        });
         modelBuilder.Entity<ProcedureFollowUp>(e =>
         {
             e.ToTable("procedure_follow_up");
@@ -167,7 +238,7 @@ public sealed record FollowUpStepRequest(string? Comment, string? SignatureMeani
 /// </summary>
 public sealed partial class VisionService(
     VisionDbContext db, IClinicRecords clinic, IWorkflowEngine workflows, IDefinitionProvider definitions, ISettingsReader settings,
-    IMemberDirectory members, IRequestContext ctx, TimeProvider clock)
+    IMemberDirectory members, SpectacleService spectacles, HealthOS.Modules.Sdk.Security.IPermissionEvaluator permissions, IRequestContext ctx, TimeProvider clock)
 {
     public const string ReadPermission = "specialty.vision.exams.read";
     public const string WritePermission = "specialty.vision.exams.write";
@@ -243,8 +314,9 @@ public sealed partial class VisionService(
         }
 
         var (_, version) = await FormAsync(ct).ConfigureAwait(false);
+        var canPrescribe = (await permissions.EvaluateAsync(user, SpectacleService.SignPermission, ct).ConfigureAwait(false)).Granted;
         return VisionResult<VisionRecordDto>.Ok(new VisionRecordDto(patient.Id, patient.DisplayName, patient.Mrn, reference,
-            version is null ? "built-in" : $"published v{version}", examDtos, procDtos));
+            version is null ? "built-in" : $"published v{version}", examDtos, procDtos, await spectacles.ListAsync(group, ct).ConfigureAwait(false), canPrescribe));
     }
 
     public async Task<VisionResult<VisionRecordDto>> RecordExamAsync(Guid patientId, ExamRequest req, ClaimsPrincipal user, CancellationToken ct)

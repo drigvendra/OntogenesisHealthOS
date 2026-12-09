@@ -19,9 +19,9 @@ internal sealed class ConfigurationSetup(ConfigurationDbContext db, IRequestCont
         return
         [
             new("organization-profile", "Organization profile",
-                "Country and type of organization, which set the defaults (currency, tax, forms).",
-                profile is not null, "/configuration", "core.configuration.profile.manage",
-                profile is null ? null : $"{profile.Country} · {profile.Industry}{(profile.Specialty is { } s ? " · " + s : "")}"),
+                "Country and type of organization, which set the defaults (currency, tax, forms). Set by the HealthOS operator during onboarding.",
+                profile is not null, "/configuration", "core.configuration.settings.read",
+                profile is null ? "Not set: ask your HealthOS operator to apply a template" : $"{profile.Country} · {profile.Industry}{(profile.Specialty is { } s ? " · " + s : "")}"),
         ];
     }
 }

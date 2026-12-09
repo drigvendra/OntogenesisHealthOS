@@ -25,17 +25,19 @@ A pack is active for a clinic when the clinic holds its licence and the module i
 | IOP reference | Values above `specialty.vision.iop.upperReference` (default 21 mmHg) are highlighted as above the reference range — a display aid, not a diagnosis |
 | Corrections | Exams are permanent (UPDATE/DELETE revoked); a correction is a new exam referencing the original with a reason; the original is shown as corrected |
 | Procedures and follow-ups | A procedure records the eye (right, left or both); follow-up visits are scheduled from `specialty.vision.followUp.scheduleDays` (default 1, 7 and 30 days) and move through the clinic's published **procedure-follow-up** workflow; reviewing needs the findings, closing needs `clinicos.notes.sign`; due list on Clinic → Eye follow-ups |
+| Spectacle prescriptions (P1.11) | Written from an examination with sphere or cylinder by a member with `specialty.vision.spectacles.sign` (ophthalmologist and optometrist roles in the eye-clinic template): lens type (single vision, bifocal, progressive — the last two need an Add for each eye), use (distance, near, constant), optional pupillary distance (40–80 mm, 0.5 mm steps) and notes. Signing needs a multi-factor sign-in within 5 minutes and a stated meaning. The powers are **copied** from the exam at signing, so correcting the exam later never changes a prescription already given; a corrected exam cannot be prescribed from. Numbered SP-YYYY-NNNN per clinic; valid for `specialty.vision.spectacles.validMonths` (default 12). Final in the database (a trigger refuses changes; DELETE revoked); a mistake is voided with a reason. PDF with the clinic letterhead, prescriber name and registration number (from the practitioner profile, if any); the first print is archived in core.documents as the original, later prints say DUPLICATE COPY. No lens power is suggested or calculated |
+| Demo data (P1.11) | In an empty eye clinic where demo data is allowed, **Fill with demo data** adds eye prices, six examinations with refraction and two procedures with their follow-ups. No prescription is signed |
 
 Both packs require the patient's recorded consent to treatment before clinical data is recorded, audit every action against the patient (identifiers only), and never write anything with AI.
 
 ## Demo (Codespaces, synthetic data)
 1. Create two tenants: one from **Dental clinic**, one from **Eye clinic**; add yourself as administrator of both.
 2. In the dental clinic: register a patient, record treatment consent, open *Dental chart*, click a tooth, record a finding with a recall; plan a filling and move it through its stages.
-3. In the eye clinic: open *Eye record*, record both eyes (try a cylinder without an axis to see the rule), record a procedure and review its first follow-up.
+3. In the eye clinic: open *Eye record*, record both eyes (try a cylinder without an axis to see the rule), write and sign a spectacle prescription and download its PDF (the second download says DUPLICATE COPY), record a procedure and review its first follow-up.
 4. Administration → Modules in the dental clinic: disable the Dental pack — the chart link disappears and ClinicOS still works; enable it again — the chart is unchanged.
 
 ## Known limitations
 - No graphical tooth surfaces (the chart shows surfaces as letters), no periodontal charting, no dental imaging.
-- No visual-field, OCT or imaging data; no prescription (spectacle/contact lens) printouts.
+- No visual-field, OCT or imaging data; no contact-lens prescriptions; no optical shop (frames, lens orders, stock).
 - Configuration of the finding and exam forms covers options and rules; new structured columns (e.g. extra refraction fields) need a pack release.
 - Technical controls only; no clinical-safety certification or medical-device claim.

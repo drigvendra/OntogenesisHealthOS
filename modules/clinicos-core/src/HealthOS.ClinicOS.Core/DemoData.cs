@@ -7,7 +7,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace HealthOS.ClinicOS.Core;
 
-/// <summary>profile: "general" or "dental" (which example price list to add).</summary>
+/// <summary>profile: "general", "dental" or "eye" (which example price list, notes and specialty to use).</summary>
 public sealed record DemoSeedRequest(string? Profile);
 
 public sealed record DemoSeedResult(
@@ -56,6 +56,21 @@ public sealed class DemoDataService(
         ("CROWN-PFM", "Porcelain-fused-to-metal crown", "Prosthodontics", 700000),
     ];
 
+    private static readonly (string Code, string Name, string Category, long PriceMinor)[] EyePrices =
+    [
+        ("ECONSULT", "Comprehensive eye examination", "Consultations", 50000), ("REFRACTION", "Refraction and spectacle prescription", "Optometry", 30000),
+        ("IOP", "Tonometry (eye pressure)", "Investigations", 20000), ("BIOMETRY", "Biometry (IOL power calculation)", "Investigations", 150000),
+        ("CATARACT", "Cataract surgery (phaco with foldable IOL)", "Surgery", 2500000), ("YAG", "YAG laser capsulotomy", "Laser", 400000),
+        ("EFOLLOWUP", "Post-operative review", "Consultations", 0),
+    ];
+
+    private static readonly (string Subjective, string Objective, string Assessment, string Plan)[] EyeNotes =
+    [
+        ("Blurred distance vision, both eyes, for six months.", "VA 6/9 right, 6/12 left; improves with pinhole.", "Myopia with astigmatism (synthetic example).", "Refraction done; spectacles prescribed."),
+        ("Difficulty reading small print.", "VA 6/6 both eyes; near vision N10.", "Presbyopia (synthetic example).", "Reading addition prescribed; review in a year."),
+        ("Gradual dimming of vision, right eye.", "VA 6/36 right; lens opacity on slit lamp.", "Cataract, right eye (synthetic example).", "Biometry; cataract surgery discussed and estimated."),
+    ];
+
     private static readonly (string Subjective, string Objective, string Assessment, string Plan)[] GeneralNotes =
     [
         ("Sore throat and mild fever for two days.", "Temp 37.9 °C. Pharynx red, no exudate.", "Viral pharyngitis (synthetic example).", "Fluids, rest, review in 3 days if not better."),
@@ -82,9 +97,9 @@ public sealed class DemoDataService(
         }
 
         var profile = req.Profile ?? "general";
-        if (profile is not ("general" or "dental"))
+        if (profile is not ("general" or "dental" or "eye"))
         {
-            return ClinicResult<DemoSeedResult>.Invalid("The profile is 'general' or 'dental'.");
+            return ClinicResult<DemoSeedResult>.Invalid("The profile is 'general', 'dental' or 'eye'.");
         }
 
         if (await db.Patients.AnyAsync(ct).ConfigureAwait(false))
@@ -104,7 +119,7 @@ public sealed class DemoDataService(
         {
             foreach (var candidate in (await scheduling.CandidatesAsync(ct).ConfigureAwait(false)).Take(3))
             {
-                var added = await scheduling.AddPractitionerAsync(new AddPractitionerRequest(candidate.UserId, profile == "dental" ? "Dentist" : "General practitioner", null), ct).ConfigureAwait(false);
+                var added = await scheduling.AddPractitionerAsync(new AddPractitionerRequest(candidate.UserId, profile switch { "dental" => "Dentist", "eye" => "Ophthalmologist", _ => "General practitioner" }, null), ct).ConfigureAwait(false);
                 if (added.Value is { } p)
                 {
                     practitioners.Add(p.Id);
@@ -132,7 +147,7 @@ public sealed class DemoDataService(
         var priceItems = 0;
         if (!await db.PriceItems.AnyAsync(ct).ConfigureAwait(false))
         {
-            foreach (var (code, name, category, price) in profile == "dental" ? DentalPrices : GeneralPrices)
+            foreach (var (code, name, category, price) in profile switch { "dental" => DentalPrices, "eye" => EyePrices, _ => GeneralPrices })
             {
                 if ((await estimates.SavePriceItemAsync(null, new PriceItemRequest(code, name, category, price, true), ct).ConfigureAwait(false)).Value is not null)
                 {
@@ -186,8 +201,8 @@ public sealed class DemoDataService(
         var encounters = 0;
         var invoices = 0;
         var slots = new[] { new TimeOnly(9, 30), new TimeOnly(10, 0), new TimeOnly(10, 30), new TimeOnly(11, 30), new TimeOnly(12, 0), new TimeOnly(17, 30), new TimeOnly(18, 0), new TimeOnly(18, 30), new TimeOnly(19, 0) };
-        var notes = profile == "dental" ? DentalNotes : GeneralNotes;
-        var consult = prices.FirstOrDefault(p => p.Code is "CONSULT" or "DCONSULT") ?? prices.FirstOrDefault();
+        var notes = profile switch { "dental" => DentalNotes, "eye" => EyeNotes, _ => GeneralNotes };
+        var consult = prices.FirstOrDefault(p => p.Code is "CONSULT" or "DCONSULT" or "ECONSULT") ?? prices.FirstOrDefault();
         var next = 0;
         Guid NextPatient() => patientIds[next++ % patientIds.Count];
         var days = Enumerable.Range(0, 8).Select(today.AddDays).Where(d => WorkingHoursService.IsoWeekday(d) <= 6).Take(5).ToList();
@@ -205,7 +220,12 @@ public sealed class DemoDataService(
                         continue;
                     }
 
-                    var reason = profile == "dental" ? (appointments % 3 == 0 ? "Toothache" : appointments % 3 == 1 ? "Check-up and cleaning" : "Filling") : (appointments % 3 == 0 ? "Fever" : appointments % 3 == 1 ? "BP review" : "Cough");
+                    var reason = profile switch
+                    {
+                        "dental" => appointments % 3 == 0 ? "Toothache" : appointments % 3 == 1 ? "Check-up and cleaning" : "Filling",
+                        "eye" => appointments % 3 == 0 ? "Blurred vision" : appointments % 3 == 1 ? "Spectacle check" : "Post-operative review",
+                        _ => appointments % 3 == 0 ? "Fever" : appointments % 3 == 1 ? "BP review" : "Cough",
+                    };
                     var booked = await scheduling.BookAsync(new BookAppointmentRequest(NextPatient(), practitioner, startsAt, 30, reason), ct).ConfigureAwait(false);
                     if (booked.Value is not { } appt)
                     {
@@ -267,7 +287,12 @@ public sealed class DemoDataService(
 
         // An issued treatment estimate waiting for the patient's decision.
         var estimateCount = 0;
-        var planned = profile == "dental" ? prices.Where(p => p.Code is "RCT-MOLAR" or "CROWN-PFM" or "IOPA").ToList() : prices.Where(p => p.Code is "ECG" or "FOLLOWUP").ToList();
+        var planned = profile switch
+        {
+            "dental" => prices.Where(p => p.Code is "RCT-MOLAR" or "CROWN-PFM" or "IOPA").ToList(),
+            "eye" => prices.Where(p => p.Code is "BIOMETRY" or "CATARACT").ToList(),
+            _ => prices.Where(p => p.Code is "ECG" or "FOLLOWUP").ToList(),
+        };
         if (planned.Count > 0)
         {
             var est = await estimates.CreateAsync(new CreateEstimateRequest(patientIds[0], null,

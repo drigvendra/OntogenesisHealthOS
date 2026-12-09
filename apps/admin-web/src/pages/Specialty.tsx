@@ -5,12 +5,13 @@ import { Link, useParams } from "react-router";
 import { api, download, post } from "../api";
 import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
 import { NewEstimateButton, type PriceItem } from "./Estimates";
+import { useT } from "../i18n";
 
 // ---------- types (pack APIs) ----------
 
 interface ToothState { tooth: number; condition: string; surfaces: string; recordedAt: string }
 interface Finding { id: string; tooth: number; surfaces: string; condition: string; note: string | null; recordedAt: string; recordedByName: string | null; enteredInError: boolean; errorReason: string | null }
-interface StageAction { id: string; label: string; requiresESignature: boolean }
+export interface StageAction { id: string; label: string; requiresESignature: boolean }
 interface PlanItem { id: string; tooth: number | null; surfaces: string; procedure: string; note: string | null; stage: string; stageLabel: string; finished: boolean; available: StageAction[]; createdAt: string }
 interface RecallItem { id: string; patientId: string; patientName: string | null; mrn: string | null; dueOn: string; reason: string; status: string; overdue: boolean }
 interface DentalImage {
@@ -21,33 +22,28 @@ interface DentalChart {
   patientId: string; patientName: string; mrn: string; teeth: ToothState[]; findings: Finding[]; plan: PlanItem[]; recalls: RecallItem[];
   form: { source: string; version: number | null; conditions: string[]; surfaces: string[]; hasRecall: boolean }; images: DentalImage[] | null;
 }
-interface EyeMeasurement { eye: string; visualAcuity: string | null; iopMmHg: number | null; iopAboveReference: boolean; sphere: number | null; cylinder: number | null; axis: number | null; add: number | null; details: Record<string, unknown> }
-interface EyeExam { id: string; examinedAt: string; examinedByName: string | null; correctsExamId: string | null; correctionReason: string | null; superseded: boolean; right: EyeMeasurement | null; left: EyeMeasurement | null }
-interface FollowUpItem { id: string; procedureId: string; patientId: string; patientName: string | null; mrn: string | null; procedureName: string | null; eye: string | null; dueOn: string; state: string; stateLabel: string; closed: boolean; overdue: boolean; reviewNote: string | null; available: StageAction[] }
-interface EyeProcedure { id: string; eye: string; name: string; note: string | null; performedAt: string; performedByName: string | null; followUps: FollowUpItem[] }
-interface VisionRecord { patientId: string; patientName: string; mrn: string; iopUpperReference: number; formSource: string; exams: EyeExam[]; procedures: EyeProcedure[] }
 
 const DENTAL = "/api/specialty/dental";
-const VISION = "/api/specialty/vision";
 
-const dateOnly = (d: string) => {
+export const dateOnly = (d: string) => {
   const [y, m, dd] = d.split("-").map(Number);
   return new Date(y ?? 1970, (m ?? 1) - 1, dd ?? 1).toLocaleDateString();
 };
 
-function BackLink({ to, label }: { to: string; label: string }) {
+export function BackLink({ to, label }: { to: string; label: string }) {
   return <Link to={to} className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-text"><ArrowLeft className="size-4" /> {label}</Link>;
 }
 
 /** Actions on a pack item moved through a published workflow (stage or follow-up). */
-function StepButtons({ actions, path, invalidate, needsComment }: { actions: StageAction[]; path: string; invalidate: string[]; needsComment?: (id: string) => boolean }) {
+export function StepButtons({ actions, path, invalidate, needsComment }: { actions: StageAction[]; path: string; invalidate: string[]; needsComment?: (id: string) => boolean }) {
+  const t = useT();
   const [comment, setComment] = useState("");
-  const s = useSubmit(invalidate, "Done");
+  const s = useSubmit(invalidate, t("Done"));
   if (actions.length === 0) return null;
   const commentNeeded = actions.some((a) => needsComment?.(a.id));
   return (
     <div className="mt-2 flex flex-wrap items-end gap-2">
-      {commentNeeded ? <div className="min-w-56 flex-1"><TextField label="Findings at review" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} /></div> : null}
+      {commentNeeded ? <div className="min-w-56 flex-1"><TextField label={t("Findings at review")} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} /></div> : null}
       {actions.map((a) => (
         <Button key={a.id} variant="secondary" disabled={s.busy} onClick={() => void s.run(null, () => post(`${path}/${a.id}`, { comment: comment || null }))}>{a.label}</Button>
       ))}
@@ -282,164 +278,6 @@ function RecallsCard({ chart, invalidate }: { chart: DentalChart; invalidate: st
         <Button type="submit" variant="secondary" disabled={s.busy}>Schedule recall</Button>
       </form>
     </Card>
-  );
-}
-
-// ---------- vision ----------
-
-export function VisionHomePage() {
-  const due = useApi<FollowUpItem[]>(`${VISION}/follow-ups/due?days=14`);
-  return (
-    <div className="space-y-6">
-      <BackLink to="/clinic" label="Clinic" />
-      <PageHeader icon={<Eye />} title="Eye procedure follow-ups" description="Follow-up visits due in the next 14 days, and any overdue." />
-      <Card title="Follow-ups due" icon={<Bell />}>
-        <QueryState error={due.error} isPending={due.isPending} label="follow-ups" />
-        {due.data ? (
-          <DataTable caption="Follow-ups due" rows={due.data} rowKey={(f) => f.id} empty={<EmptyState icon={<Bell />} title="No follow-ups due" />}
-            columns={[
-              { header: "Patient", cell: (f) => <Link className="font-medium text-brand-700 hover:underline" to={`/clinic/vision/patients/${f.patientId}`}>{f.patientName} ({f.mrn})</Link> },
-              { header: "Procedure", cell: (f) => `${f.procedureName} · ${f.eye} eye` },
-              { header: "Due", cell: (f) => (f.overdue ? <Badge tone="danger">Overdue · {dateOnly(f.dueOn)}</Badge> : dateOnly(f.dueOn)) },
-              { header: "Stage", cell: (f) => f.stateLabel },
-            ]} />
-        ) : null}
-      </Card>
-    </div>
-  );
-}
-
-const fmt = (n: number | null, signed = false) => (n === null ? "—" : `${signed && n > 0 ? "+" : ""}${n.toFixed(2)}`);
-
-function EyeCell({ m, reference }: { m: EyeMeasurement | null; reference: number }) {
-  if (!m) return <span className="text-text-muted">not examined</span>;
-  return (
-    <div className="space-y-0.5 text-xs">
-      <div>VA <strong>{m.visualAcuity ?? "—"}</strong></div>
-      <div>IOP <strong>{m.iopMmHg ?? "—"}</strong>{m.iopMmHg !== null ? " mmHg" : ""} {m.iopAboveReference ? <Badge tone="warning">above {reference}</Badge> : null}</div>
-      <div>Rx {fmt(m.sphere, true)} / {fmt(m.cylinder, true)}{m.axis ? ` × ${m.axis}°` : ""}{m.add !== null ? ` add ${fmt(m.add, true)}` : ""}</div>
-    </div>
-  );
-}
-
-export function VisionRecordPage() {
-  const { patientId } = useParams();
-  const path = `${VISION}/patients/${patientId}/record`;
-  const rec = useApi<VisionRecord>(path);
-  const r = rec.data;
-  return (
-    <div className="space-y-6">
-      <BackLink to={`/clinic/patients/${patientId}`} label="Patient record" />
-      <QueryState error={rec.error} isPending={rec.isPending} label="eye record" />
-      {r ? (
-        <>
-          <PageHeader icon={<Eye />} title={`Eye record · ${r.patientName}`} description={`${r.mrn} · exam form: ${r.formSource}. Right eye (OD) is always shown first.`} />
-          <ExamForm patientId={r.patientId} invalidate={[path]} />
-          <Card title="Examinations" icon={<Glasses />} description={`IOP above ${r.iopUpperReference} mmHg is highlighted as above the reference range (display aid only, not a diagnosis).`}>
-            <DataTable caption="Eye examinations" rows={r.exams} rowKey={(e) => e.id} empty="No examinations yet."
-              columns={[
-                { header: "Date", cell: (e) => <span>{formatDate(e.examinedAt)}{e.superseded ? <> <Badge>corrected</Badge></> : null}{e.correctionReason ? <span className="block text-xs text-text-muted">Correction: {e.correctionReason}</span> : null}</span> },
-                { header: "Right eye (OD)", cell: (e) => <EyeCell m={e.right} reference={r.iopUpperReference} /> },
-                { header: "Left eye (OS)", cell: (e) => <EyeCell m={e.left} reference={r.iopUpperReference} /> },
-                { header: "Examiner", cell: (e) => e.examinedByName ?? "—" },
-              ]} />
-          </Card>
-          <Card title="Procedures and follow-ups" icon={<ScanEye />}>
-            {r.procedures.length === 0 ? <p className="text-sm text-text-muted">No procedures recorded.</p> : null}
-            <ul className="space-y-4">
-              {r.procedures.map((p) => (
-                <li key={p.id} className="rounded-lg border border-border p-3 text-sm">
-                  <p className="font-medium">{p.name} · <Badge tone="info">{p.eye} eye</Badge> <span className="font-normal text-text-muted">{formatDate(p.performedAt)} · {p.performedByName ?? "—"}</span></p>
-                  <ul className="mt-2 space-y-2">
-                    {p.followUps.map((f) => (
-                      <li key={f.id} className="rounded-md bg-surface-sunken p-2">
-                        <span>Follow-up {dateOnly(f.dueOn)} · </span>
-                        <Badge tone={f.closed ? "success" : f.overdue ? "danger" : "neutral"}>{f.stateLabel}</Badge>
-                        {f.reviewNote ? <span className="ml-2 text-text-muted">{f.reviewNote}</span> : null}
-                        <StepButtons actions={f.available} path={`${VISION}/patients/${r.patientId}/follow-ups/${f.id}/actions`} invalidate={[path]} needsComment={(id) => id === "review"} />
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
-            <ProcedureForm patientId={r.patientId} invalidate={[path]} />
-          </Card>
-        </>
-      ) : null}
-    </div>
-  );
-}
-
-interface EyeFields { include: boolean; va: string; iop: string; method: string; dilated: boolean; sphere: string; cylinder: string; axis: string; add: string }
-const emptyEye: EyeFields = { include: true, va: "", iop: "", method: "Goldmann", dilated: false, sphere: "", cylinder: "", axis: "", add: "" };
-
-function toEntry(eye: "right" | "left", f: EyeFields) {
-  const num = (s: string) => (s.trim() === "" ? null : Number(s));
-  const values: Record<string, unknown> = {};
-  if (f.va.trim()) values.visualAcuity = f.va.trim();
-  if (f.iop.trim()) { values.iop = Number(f.iop); values.iopMethod = f.method; }
-  if (f.dilated) values.dilated = true;
-  return { eye, values, sphere: num(f.sphere), cylinder: num(f.cylinder), axis: num(f.axis), add: num(f.add) };
-}
-
-function ExamForm({ patientId, invalidate }: { patientId: string; invalidate: string[] }) {
-  const [right, setRight] = useState<EyeFields>(emptyEye);
-  const [left, setLeft] = useState<EyeFields>(emptyEye);
-  const s = useSubmit(invalidate, "Examination recorded");
-  const eyes = [right.include ? toEntry("right", right) : null, left.include ? toEntry("left", left) : null].filter(Boolean);
-  return (
-    <Card title="Record an examination" icon={<Glasses />} description="Each eye is recorded separately. Refraction in 0.25 D steps; an axis is needed with a cylinder.">
-      <form className="space-y-4" onSubmit={(e) => void s.run(e, () => post(`${VISION}/patients/${patientId}/exams`, { eyes }))}>
-        <div className="grid gap-4 md:grid-cols-2">
-          <EyeFieldset legend="Right eye (OD)" f={right} set={setRight} />
-          <EyeFieldset legend="Left eye (OS)" f={left} set={setLeft} />
-        </div>
-        {s.error && Object.keys(s.error.fieldErrors).length ? (
-          <Alert tone="danger" title={s.error.message}>{Object.entries(s.error.fieldErrors).map(([k, v]) => `${k}: ${v.join(", ")}`).join("; ")}</Alert>
-        ) : <SubmitError error={s.error} />}
-        <Button type="submit" disabled={s.busy || eyes.length === 0}>Record examination</Button>
-      </form>
-    </Card>
-  );
-}
-
-function EyeFieldset({ legend, f, set }: { legend: string; f: EyeFields; set: (f: EyeFields) => void }) {
-  const field = (k: keyof EyeFields) => (e: { target: { value: string } }) => set({ ...f, [k]: e.target.value });
-  return (
-    <fieldset className="rounded-lg border border-border p-3">
-      <legend className="px-1 text-sm font-semibold">{legend}</legend>
-      <label className="mb-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={f.include} onChange={(e) => set({ ...f, include: e.target.checked })} /> Examined</label>
-      {f.include ? (
-        <div className="grid grid-cols-2 gap-2">
-          <TextField label="Visual acuity" value={f.va} onChange={field("va")} placeholder="6/6" maxLength={20} />
-          <TextField label="IOP (mmHg)" inputMode="decimal" value={f.iop} onChange={field("iop")} />
-          {f.iop ? <SelectField label="IOP method" value={f.method} onChange={field("method")}>{["Goldmann", "non-contact", "rebound"].map((m) => <option key={m}>{m}</option>)}</SelectField> : null}
-          <TextField label="Sphere (D)" inputMode="decimal" value={f.sphere} onChange={field("sphere")} />
-          <TextField label="Cylinder (D)" inputMode="decimal" value={f.cylinder} onChange={field("cylinder")} />
-          <TextField label="Axis (°)" inputMode="numeric" value={f.axis} onChange={field("axis")} />
-          <TextField label="Add (D)" inputMode="decimal" value={f.add} onChange={field("add")} />
-          <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={f.dilated} onChange={(e) => set({ ...f, dilated: e.target.checked })} /> Pupil dilated</label>
-        </div>
-      ) : null}
-    </fieldset>
-  );
-}
-
-function ProcedureForm({ patientId, invalidate }: { patientId: string; invalidate: string[] }) {
-  const [eye, setEye] = useState("right");
-  const [name, setName] = useState("");
-  const s = useSubmit(invalidate, "Procedure recorded; follow-ups scheduled");
-  return (
-    <form className="mt-4 grid gap-2 rounded-lg border border-dashed border-border p-3 sm:grid-cols-[140px_1fr_auto] sm:items-end"
-      onSubmit={(e) => void s.run(e, () => post(`${VISION}/patients/${patientId}/procedures`, { eye, name }))}>
-      <SelectField label="Eye" value={eye} onChange={(e) => setEye(e.target.value)}>
-        <option value="right">Right (OD)</option><option value="left">Left (OS)</option><option value="both">Both (OU)</option>
-      </SelectField>
-      <TextField label="Procedure performed" value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
-      <Button type="submit" variant="secondary" icon={<Plus />} disabled={s.busy}>Record</Button>
-      <div className="sm:col-span-3"><SubmitError error={s.error} /></div>
-    </form>
   );
 }
 

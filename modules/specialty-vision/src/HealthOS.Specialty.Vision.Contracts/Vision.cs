@@ -36,4 +36,29 @@ public sealed record ProcedureDto(
     Guid Id, string Eye, string Name, string? Note, DateTimeOffset PerformedAt, string? PerformedByName, Guid? EncounterId, IReadOnlyList<ProcedureFollowUpDto> FollowUps);
 
 public sealed record VisionRecordDto(
-    Guid PatientId, string PatientName, string Mrn, decimal IopUpperReference, string FormSource, IReadOnlyList<ExamDto> Exams, IReadOnlyList<ProcedureDto> Procedures);
+    Guid PatientId, string PatientName, string Mrn, decimal IopUpperReference, string FormSource, IReadOnlyList<ExamDto> Exams, IReadOnlyList<ProcedureDto> Procedures,
+    IReadOnlyList<SpectaclePrescriptionDto>? Spectacles = null, bool CanPrescribeSpectacles = false);
+
+public static class LensTypes
+{
+    public const string SingleVision = "single-vision";
+    public const string Bifocal = "bifocal";
+    public const string Progressive = "progressive";
+    public static readonly IReadOnlyList<string> All = [SingleVision, Bifocal, Progressive];
+}
+
+public static class LensUsages
+{
+    public const string Distance = "distance";
+    public const string Near = "near";
+    public const string Constant = "constant";
+    public static readonly IReadOnlyList<string> All = [Distance, Near, Constant];
+}
+
+/// <summary>One eye's lens power, copied from the examination when the prescription is signed.</summary>
+public sealed record LensDto(decimal? Sphere, decimal? Cylinder, int? Axis, decimal? Add, string? VisualAcuity);
+
+/// <summary>A signed spectacle prescription. Final once signed; a mistake is voided with a reason and a new one is written.</summary>
+public sealed record SpectaclePrescriptionDto(
+    Guid Id, string Number, Guid ExamId, string LensType, string Usage, decimal? PupillaryDistanceMm, string? Notes, LensDto? Right, LensDto? Left,
+    DateOnly ValidUntil, DateTimeOffset SignedAt, string? SignedByName, string SignatureMeaning, string Status, string? VoidReason, DateTimeOffset? VoidedAt);

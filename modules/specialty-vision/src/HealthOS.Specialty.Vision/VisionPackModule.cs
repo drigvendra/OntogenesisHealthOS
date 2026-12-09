@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using HealthOS.Platform.Documents;
 
 namespace HealthOS.Specialty.Vision;
 
@@ -22,6 +24,10 @@ public sealed class VisionPackModule : HealthOsModule
     {
         services.AddModuleDatabase<VisionDbContext>(Manifest.Id, VisionDbContext.SchemaName);
         services.AddScoped<VisionService>();
+        services.AddScoped<SpectacleService>();
+        services.AddScoped<VisionDemoService>();
+        services.TryAddSingleton<IPdfRenderer, PdfRenderer>();
+        services.Configure<DocumentOptions>(configuration.GetSection("Documents"));
         services.AddScoped<HealthOS.Modules.Sdk.Composition.ISetupContributor, VisionSetup>();
     }
 
@@ -43,6 +49,24 @@ public sealed class VisionPackModule : HealthOsModule
         g.MapPost("/patients/{patientId:guid}/procedures", async (Guid patientId, ProcedureRequest req, ClaimsPrincipal user, VisionService s, CancellationToken ct) =>
                 ToResult(await s.RecordProcedureAsync(patientId, req, user, ct)))
             .RequirePermission(VisionService.WritePermission);
+
+        g.MapPost("/patients/{patientId:guid}/spectacles", async (Guid patientId, SpectacleRequest req, ClaimsPrincipal user, SpectacleService s, CancellationToken ct) =>
+                ToResult(await s.SignAsync(patientId, req, user, ct)))
+            .RequirePermission(SpectacleService.SignPermission);
+
+        g.MapPost("/patients/{patientId:guid}/spectacles/{id:guid}/void", async (Guid patientId, Guid id, VoidSpectacleRequest req, SpectacleService s, CancellationToken ct) =>
+                ToResult(await s.VoidAsync(patientId, id, req, ct)))
+            .RequirePermission(SpectacleService.SignPermission);
+
+        g.MapGet("/patients/{patientId:guid}/spectacles/{id:guid}/pdf", async (Guid patientId, Guid id, SpectacleService s, CancellationToken ct) =>
+            {
+                var r = await s.PdfAsync(patientId, id, ct);
+                return r.Value is { } pdf ? Results.File(pdf.Bytes, "application/pdf", pdf.FileName) : ToResult(r);
+            })
+            .RequirePermission(VisionService.ReadPermission);
+
+        g.MapPost("/demo-data", async (VisionDemoRequest req, ClaimsPrincipal user, VisionDemoService s, CancellationToken ct) => ToResult(await s.SeedAsync(req, user, ct)))
+            .RequirePermission(VisionDemoService.Permission);
 
         // Each follow-up step carries its own permission in the workflow (closing needs clinicos.notes.sign); the engine checks it.
         g.MapPost("/patients/{patientId:guid}/follow-ups/{followUpId:guid}/actions/{transitionId}", async (Guid patientId, Guid followUpId, string transitionId, FollowUpStepRequest? req, ClaimsPrincipal user, VisionService s, CancellationToken ct) =>
