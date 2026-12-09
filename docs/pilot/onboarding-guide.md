@@ -30,6 +30,9 @@ overview** shows the next one. Work through these in order; each is a page in th
 | Practitioners | **Clinic → Practitioners** | Add each dentist or doctor (they must be members with a role that writes clinical notes), then set their **Working hours** and any time off. |
 | Prices | **Clinic → Price list** | Enter treatments and fees. With GST switched on (**Configuration → clinicos.billing.taxMode = gst**), add the tax rate and SAC code per item; confirm them with the clinic's accountant. |
 | Settings | **Configuration** | Currency, paper size (A4/A5), default appointment length, estimate validity, reminder timing and language. |
+| Payments by UPI | **Configuration** | `clinicos.billing.upiId` (e.g. clinicname@okaxis) and optionally `clinicos.billing.upiPayeeName`: unpaid invoices then show a UPI QR with the exact amount. |
+| Online booking | **Configuration**, then **Clinic → Online bookings** | Switch on `clinicos.booking.enabled` (and `clinicos.booking.daysAhead`); copy the booking link or print its QR for the reception desk, website and Google profile. Check each practitioner's working hours first: free times come from them. |
+| Look | **Branding & documents** | Logo and colour theme: they appear on documents and throughout the app for everyone in the clinic. |
 | Reminders | **Clinic → Reminders** | Check the message wording. Reminders are only queued until a messaging provider is connected (an owner decision); nothing is sent to patients yet. |
 | Patients | **Clinic → Patients → Import from a spreadsheet** | Export the old system's patient list as CSV, **Check file**, fix the rows it reports, then import. Possible duplicates are left out unless you give a reason. |
 
