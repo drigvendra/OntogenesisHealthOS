@@ -35,6 +35,7 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
+      - ./keycloak-themes/healthos:/opt/keycloak/themes/healthos:ro
     healthcheck:
       # The Keycloak image has no curl/grep; use only bash builtins against the management port.
       test:

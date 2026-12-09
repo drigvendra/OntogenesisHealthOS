@@ -2,6 +2,7 @@
   "realm": "healthos-dev",
   "enabled": true,
   "displayName": "HealthOS (local development — synthetic users only)",
+  "loginTheme": "healthos",
   "sslRequired": "external",
   "registrationAllowed": false,
   "loginWithEmailAllowed": true,
