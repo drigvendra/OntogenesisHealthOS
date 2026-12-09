@@ -987,6 +987,66 @@ describe("Demo data", () => {
   });
 });
 
+describe("Setup checklist", () => {
+  const checklist = {
+    required: 3, completed: 1, groups: [
+      { moduleId: "core.tenancy", moduleName: "Tenancy", steps: [
+        { key: "letterhead", title: "Letterhead and time zone", description: "Name and address on documents.", done: true, href: "/organization/branding", permission: null, detail: "Time zone Asia/Kolkata", optional: false }] },
+      { moduleId: "clinicos.core", moduleName: "ClinicOS", steps: [
+        { key: "practitioners", title: "Add your practitioners", description: "The dentists who see patients.", done: false, href: "/clinic/practitioners", permission: null, detail: null, optional: false },
+        { key: "price-list", title: "Enter your prices", description: "Treatments and fees.", done: false, href: "/clinic/price-list", permission: null, detail: null, optional: false }] },
+      { moduleId: "specialty.dental", moduleName: "Dental", steps: [
+        { key: "dental-finding-form", title: "Tooth-finding form", description: "Findings on the chart.", done: false, href: "/configuration", permission: null, detail: "Using the built-in form", optional: true }] },
+    ],
+  };
+  const base = {
+    "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
+    "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
+    "/api/core/navigation": () => ({ status: 200, body: [{ moduleId: "clinicos.core", moduleName: "ClinicOS", kind: "product", app: "admin-web", path: "/clinic", readOnly: false }] }),
+    "/api/core/setup": () => ({ status: 200, body: checklist }),
+  };
+
+  it("lists the steps of each active module on the home page, with progress and links", async () => {
+    mockApi(base);
+    const { container } = renderApp();
+
+    expect(await screen.findByText("Set up your organization")).toBeInTheDocument();
+    expect(screen.getByText("1 of 3 steps done. Steps tick themselves off as the work is done.")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Setup progress" })).toHaveAttribute("aria-valuenow", "1");
+    const clinic = screen.getByRole("region", { name: "ClinicOS" });
+    expect(within(clinic).getByRole("link", { name: "Add your practitioners" })).toHaveAttribute("href", "/clinic/practitioners");
+    expect(within(clinic).getByRole("link", { name: "Open: Enter your prices" })).toHaveAttribute("href", "/clinic/price-list");
+    expect(within(screen.getByRole("region", { name: "Dental" })).getByText("Optional")).toBeInTheDocument();
+    expect(screen.getByText("Time zone Asia/Kolkata")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /ClinicOS/ })).toHaveAttribute("href", "/clinic");
+    await expectNoAxeViolations(container);
+  });
+
+  it("collapses when every required step is done", async () => {
+    mockApi({ ...base, "/api/core/setup": () => ({ status: 200, body: { ...checklist, completed: 3 } }) });
+    renderApp();
+
+    expect(await screen.findByText("Setup complete")).toBeInTheDocument();
+    expect(screen.queryByText("Add your practitioners")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show steps" }));
+    expect(screen.getByText("Add your practitioners")).toBeInTheDocument();
+  });
+
+  it("reminds the clinic of the next step on the clinic overview", async () => {
+    window.history.pushState({}, "", "/clinic");
+    mockApi({
+      ...base,
+      "/api/clinicos/me": () => ({ status: 200, body: { readPatients: true } }),
+      "/api/clinicos/appointments": () => ({ status: 200, body: [] }),
+    });
+    renderApp();
+
+    expect(await screen.findByText("Finish setting up: 1 of 3 steps done")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add your practitioners" })).toHaveAttribute("href", "/clinic/practitioners");
+    expect(screen.getByRole("link", { name: "See all steps" })).toHaveAttribute("href", "/");
+  });
+});
+
 describe("Members", () => {
   it("suspends a member after confirmation and takes a role away, but not from yourself", async () => {
     window.history.pushState({}, "", "/members");

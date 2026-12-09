@@ -28,6 +28,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         services.AddScoped<PatientImportService>();
         services.AddScoped<PatientMergeService>();
         services.AddScoped<DemoDataService>();
+        services.AddScoped<HealthOS.Modules.Sdk.Composition.ISetupContributor, ClinicSetup>();
         services.AddScoped<SchedulingService>();
         services.AddScoped<WorkingHoursService>();
         services.AddScoped<ClinicalService>();

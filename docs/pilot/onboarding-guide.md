@@ -18,7 +18,10 @@ Time needed: about an hour with the clinic administrator, plus however long impo
 
 ## 2. Clinic administrator: set up the clinic
 
-Work through these in order; each is a page in the left-hand menu.
+The **Home** page shows a setup checklist built from the clinic's active modules (for a dental clinic: letterhead,
+colleagues and roles, practitioners and working hours, prices, patients, and the dental definitions). Each step ticks
+itself off when the work is actually done; nobody ticks it by hand. Until the required steps are done, the **Clinic
+overview** shows the next one. Work through these in order; each is a page in the left-hand menu.
 
 | Step | Where | What to do |
 |---|---|---|

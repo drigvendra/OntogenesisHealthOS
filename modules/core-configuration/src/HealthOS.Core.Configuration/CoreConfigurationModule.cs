@@ -140,6 +140,7 @@ public sealed class CoreConfigurationModule : HealthOsModule
         services.AddSingleton<TemplateCatalog>();
         services.AddScoped<IConfigurationAdministration, ConfigurationAdministration>();
         services.AddScoped<OnboardingService>();
+        services.AddScoped<ISetupContributor, ConfigurationSetup>();
     }
 
     public override void MapEndpoints(IEndpointRouteBuilder endpoints)

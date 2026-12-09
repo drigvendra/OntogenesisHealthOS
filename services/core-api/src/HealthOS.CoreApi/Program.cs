@@ -141,6 +141,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c
 
 app.MapBffEndpoints();
 app.MapNavigation();
+app.MapSetupChecklist();
 app.MapHealthOsModules();
 
 await app.RunAsync().ConfigureAwait(false);

@@ -32,6 +32,14 @@ Every slice must meet these before it is reported done:
 | P1.8 | **Pilot environment** | One deployment recipe (Docker Compose on a single VM or a managed container service — owner choice) with TLS, managed PostgreSQL or nightly encrypted backups + point-in-time recovery, real SMTP, structured logs and uptime alerts, malware scanner (ClamAV) wired to `core.documents`, restore drill script, ZAP baseline scan in CI | Hosting account, region and domain are owner decisions; no real PHI until the legal checklist is done |
 | P1.9 | **Pilot pack** | Synthetic demo clinic seeding, clinic onboarding guide, front-desk and dentist quick guides, support runbook, feedback channel, privacy notice and consent text **templates** marked "to be reviewed by counsel" | Templates are drafts, not legal advice |
 
+### App completion before hosting (owner decision 2026-12-09)
+The owner decided to finish and test the application first and host it afterwards on **AWS** as the flagship product. P1.8 waits until then; these slices come first:
+
+| # | Slice | What is built | Notes / limits |
+|---|---|---|---|
+| P1.10 | **Setup checklist** | Each module reports its own setup steps from its own records (SDK `ISetupContributor`); `GET /api/core/setup` combines the steps of the modules active in the organization and shows each person only the steps they may act on; checklist on Home, reminder with the next step on the clinic overview | Generic for every template (clinic, dental, eye, pharma QA, equipment): a new module adds its steps without changing Core |
+| P1.11 | **Eye clinic readiness** | Spectacle prescription PDF from an eye exam's refraction, eye demo data, Hindi for the eye screens | Same quality bar as the dental slices |
+
 Order: P1.1 → P1.2 → P1.3 → P1.4 → P1.5 → P1.6 → P1.7 → P1.8 → P1.9. P1.1–P1.7 need no owner decisions beyond the PDF library ADR; P1.8 needs the hosting decisions; the real reminder adapter needs the provider decision.
 
 ## Progress
@@ -44,6 +52,7 @@ Order: P1.1 → P1.2 → P1.3 → P1.4 → P1.5 → P1.6 → P1.7 → P1.8 → P
 | P1.5 Reminders | ✅ done (CI green on 41b92ed; .NET 193/193) | appointment reminders (hours before, configurable) and dental recall reminders (days before) queued per subject, communication consent and phone checked at send time, clinic templates in English and Hindi with placeholders and live preview, outbox with masked numbers; **development outbox only — nothing is sent until the owner chooses an SMS/WhatsApp provider** (India: DLT registration) |
 | P1.6 X-ray & image attachments | ✅ done (CI green on aa6ef50, all jobs) | dental images (IOPA, bitewing, OPG, CBCT, photos) per patient and tooth, stored immutably in core.documents as PHI with content-checked type (JPEG/PNG/DICOM), gallery filtered by tooth, viewer with zoom/brightness/contrast/invert, DICOM kept for download, entered-in-error marking, every opening audited |
 | P1.7 Getting data in & daily use | ✅ done (CI green on eea5e47, all jobs) | CSV patient import (preview, row errors, duplicates against the register and within the file, import with reason, audit); practitioner working hours and time off with booking guard (reason to override) and a week calendar in clinic time with click-to-book; reversible patient merge (records linked, never moved; read-only merged record; undo with reason); UI translation framework (per-browser language, dates follow it) with draft Hindi for menus, clinic overview, appointments, patients, calendar and import — more screens and native-speaker review to follow |
+| P1.8 Pilot environment | ⏸ deferred: hosting on AWS after the app is complete and tested (owner, 2026-12-09) | — |
 | P1.9 Pilot pack | ✅ done (CI green on c0df345, all jobs; done ahead of P1.8 as it needs no hosting decision) | demo data for an empty clinic (`ClinicOS:DemoData:Enabled`, off by default; invented patients, a week of appointments, unsigned draft notes, invoices, estimate, follow-ups; dental findings, plans and recalls), member suspension and role removal (an active administrator always remains), `docs/pilot/` onboarding guide, front-desk and dentist quick guides, support runbook, feedback channel with a no-patient-data issue form, privacy notice and consent text templates marked for counsel review. Operations sections of the runbook wait for P1.8 |
 
 ## Decisions needed from the owner

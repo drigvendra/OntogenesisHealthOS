@@ -153,4 +153,21 @@ export const hi: Record<string, string> = {
   "Notes are left unsigned for a clinician to review and sign.": "नोट बिना हस्ताक्षर के छोड़े गए हैं, ताकि चिकित्सक उन्हें जाँचकर हस्ताक्षर करें।",
   "{n} items could not be added.": "{n} आइटम नहीं जोड़े जा सके।",
   "Something went wrong. Try again.": "कुछ गलत हो गया। फिर से कोशिश करें।",
+
+  // Setup checklist
+  "Could not load the setup checklist": "सेटअप सूची लोड नहीं हो सकी",
+  "Loading setup checklist…": "सेटअप सूची लोड हो रही है…",
+  "Setup complete": "सेटअप पूरा हुआ",
+  "Set up your organization": "अपना संगठन सेट करें",
+  "{done} of {total} steps done. Steps tick themselves off as the work is done.": "{total} में से {done} चरण पूरे। काम होते ही चरण अपने-आप पूरे दिखते हैं।",
+  "Hide steps": "चरण छिपाएँ",
+  "Show steps": "चरण दिखाएँ",
+  "Setup progress": "सेटअप की प्रगति",
+  "Done": "पूरा",
+  "To do": "बाकी",
+  "Optional": "वैकल्पिक",
+  "Open": "खोलें",
+  "Finish setting up: {done} of {total} steps done": "सेटअप पूरा करें: {total} में से {done} चरण पूरे",
+  "Next:": "अगला:",
+  "See all steps": "सभी चरण देखें",
 };

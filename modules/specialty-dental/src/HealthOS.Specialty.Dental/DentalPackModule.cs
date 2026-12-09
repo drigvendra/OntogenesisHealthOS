@@ -24,6 +24,7 @@ public sealed class DentalPackModule : HealthOsModule
         services.AddScoped<DentalService>();
         services.AddScoped<DentalImageService>();
         services.AddScoped<DentalDemoService>();
+        services.AddScoped<HealthOS.Modules.Sdk.Composition.ISetupContributor, DentalSetup>();
     }
 
     public override void MapEndpoints(IEndpointRouteBuilder endpoints)

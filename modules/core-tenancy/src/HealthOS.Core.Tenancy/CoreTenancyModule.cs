@@ -49,6 +49,7 @@ public sealed partial class CoreTenancyModule : HealthOsModule
         services.AddScoped<ITenantDirectory, TenantDirectory>();
         services.AddScoped<BrandProfileService>();
         services.AddScoped<IBrandProfileProvider>(sp => sp.GetRequiredService<BrandProfileService>());
+        services.AddScoped<ISetupContributor, TenancySetup>();
         services.AddOptions<TenancyOptions>().Bind(configuration.GetSection("Platform"));
     }
 

@@ -22,6 +22,7 @@ public sealed class VisionPackModule : HealthOsModule
     {
         services.AddModuleDatabase<VisionDbContext>(Manifest.Id, VisionDbContext.SchemaName);
         services.AddScoped<VisionService>();
+        services.AddScoped<HealthOS.Modules.Sdk.Composition.ISetupContributor, VisionSetup>();
     }
 
     public override void MapEndpoints(IEndpointRouteBuilder endpoints)
