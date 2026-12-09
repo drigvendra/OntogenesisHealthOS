@@ -673,6 +673,22 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
             e.Property(x => x.IssuedAt).HasColumnName("issued_at");
             e.Property(x => x.IssuedBy).HasColumnName("issued_by");
         });
+        modelBuilder.Entity<PatientSignature>(e =>
+        {
+            e.ToTable("patient_signature");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.SubjectKind).HasColumnName("subject_kind");
+            e.Property(x => x.SubjectId).HasColumnName("subject_id");
+            e.Property(x => x.SignerName).HasColumnName("signer_name");
+            e.Property(x => x.SignerRelation).HasColumnName("signer_relation");
+            e.Property(x => x.Statement).HasColumnName("statement");
+            e.Property(x => x.Image).HasColumnName("image");
+            e.Property(x => x.ImageSha256).HasColumnName("image_sha256");
+            e.Property(x => x.SignedAt).HasColumnName("signed_at");
+            e.Property(x => x.CapturedBy).HasColumnName("captured_by");
+        });
         modelBuilder.Entity<BookingRequest>(e =>
         {
             e.ToTable("booking_request");

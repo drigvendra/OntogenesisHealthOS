@@ -1,4 +1,6 @@
 import { WhatsAppButton } from "./Share";
+import { SignButton, SignedMark, useSignatures } from "./Signature";
+import { useT } from "../i18n";
 import { ExportButton } from "./Reports";
 import { Alert, Badge, Button, Card, DataTable, EmptyState, HelpPanel, PageHeader, SelectField, TextField } from "@healthos/ui-kit";
 import { ArrowLeft, CheckCircle2, ClipboardList, FileDown, Plus, Receipt, Search, Tags, Trash2, XCircle } from "lucide-react";
@@ -205,6 +207,7 @@ export function EstimatePage() {
               {e.decisionNote}
             </Alert>
           ) : null}
+          {e.status !== "draft" && e.decidedAt ? <EstimateSignature e={e} invalidate={[path]} /> : null}
           {e.status === "accepted" ? <ToInvoice e={e} path={path} /> : null}
         </>
       ) : null}
@@ -294,6 +297,22 @@ function EstimateEditor({ e, path }: { e: Estimate; path: string }) {
         </div>
       </form>
     </Card>
+  );
+}
+
+/** The patient's own signature on the decision, captured on a tablet (optional; the decision itself is already recorded). */
+function EstimateSignature({ e, invalidate }: { e: Estimate; invalidate: string[] }) {
+  const t = useT();
+  const sig = useSignatures(e.patientId).data?.find((x) => x.subjectKind === "estimate" && x.subjectId === e.id);
+  const total = new Intl.NumberFormat("en-IN", { style: "currency", currency: e.currency }).format(e.totalMinor / 100);
+  const statement = e.status === "accepted"
+    ? t("I have read treatment estimate {number} for {total}. The proposed treatment and its cost were explained to me, and I accept it.", { number: e.number, total })
+    : t("I have read treatment estimate {number} for {total}. The proposed treatment and its cost were explained to me, and I decline it for now.", { number: e.number, total });
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {sig ? <SignedMark patientId={e.patientId} sig={sig} />
+        : <SignButton patientId={e.patientId} subjectKind="estimate" subjectId={e.id} statement={statement} defaultSigner={e.patientName} invalidate={invalidate} label={t("Patient signs the decision")} />}
+    </div>
   );
 }
 

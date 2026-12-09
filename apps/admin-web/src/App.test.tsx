@@ -1052,6 +1052,29 @@ describe("Patient merge", () => {
     "/api/clinicos/me": () => ({ status: 200, body: { readPatients: true, mergePatients: true, manageAppointments: true } }),
   });
 
+  it("hands the screen to the patient to sign a recorded consent", async () => {
+    window.history.pushState({}, "", "/clinic/patients/p-1");
+    const consent = { id: "c-1", kind: "treatment", status: "granted", grantedAt: "2026-01-01T00:00:00Z", grantedByName: "Desk", withdrawnAt: null, note: null };
+    mockApi({
+      ...routes(),
+      "/api/clinicos/me": () => ({ status: 200, body: { readPatients: true, manageConsent: true } }),
+      "/api/clinicos/practitioners": () => ({ status: 200, body: [] }),
+      "/api/clinicos/patients/p-1": () => ({ status: 200, body: chart(patient("p-1", "P-000001", { consents: [consent] })) }),
+      "/api/clinicos/patients/p-1/signatures": () => ({ status: 200, body: [] }),
+      "/api/core/tenancy/brand": () => ({ status: 200, body: { displayName: "Sunrise Dental", brandColor: null, hasLogo: false, updatedAt: null } }),
+    });
+    const { container } = renderApp();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Patient signs" }));
+    const dialog = await screen.findByRole("dialog", { name: "Sign on screen" });
+    expect(within(dialog).getByText(/I agree to be examined and treated by the dentists and staff of Sunrise Dental/)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Name of the person signing")).toHaveValue("Kavya Synthetic");
+    expect(within(dialog).getByRole("button", { name: "Save signature" })).toBeDisabled();
+    await expectNoAxeViolations(container);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("compares the duplicate side by side and merges only with a reason", async () => {
     window.history.pushState({}, "", "/clinic/patients/p-1");
     const merged: unknown[] = [];

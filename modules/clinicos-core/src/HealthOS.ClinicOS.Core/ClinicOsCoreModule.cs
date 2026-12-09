@@ -40,6 +40,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         services.AddScoped<PatientPhotoService>();
         services.AddScoped<ShareService>();
         services.AddScoped<BookingService>();
+        services.AddScoped<SignatureService>();
         services.AddScoped<IClinicRecords, ClinicRecords>();
         services.AddScoped<ClinicDocuments>();
         services.AddScoped<PrescriptionService>();
@@ -163,6 +164,13 @@ public sealed class ClinicOsCoreModule : HealthOsModule
                 ? Results.Ok(new { pngBase64 = Convert.ToBase64String(HealthOS.Platform.Documents.PaymentQr.Png(text)) })
                 : Results.Problem(title: "Give a web address of up to 500 characters.", statusCode: StatusCodes.Status400BadRequest))
             .RequirePermission(SchedulingService.AppointmentsPermission);
+
+        g.MapGet("/patients/{id:guid}/signatures", async (Guid id, SignatureService s, CancellationToken ct) => TypedResults.Ok(await s.ListAsync(id, ct)))
+            .RequirePermission(PatientService.ReadPermission);
+        g.MapPost("/patients/{id:guid}/signatures", async (Guid id, CaptureSignatureRequest req, SignatureService s, CancellationToken ct) => ToResult(await s.CaptureAsync(id, req, ct)))
+            .RequirePermission(PatientService.ReadPermission);
+        g.MapGet("/patients/{id:guid}/signatures/{signatureId:guid}/image", (Guid id, Guid signatureId, SignatureService s, CancellationToken ct) => s.ImageAsync(id, signatureId, ct))
+            .RequirePermission(PatientService.ReadPermission);
 
         g.MapPost("/patients/{id:guid}/share/whatsapp", async (Guid id, ShareRequest req, ClaimsPrincipal user, ShareService share, CancellationToken ct) =>
                 ToResult(await share.WhatsAppAsync(id, req, user, ct)))

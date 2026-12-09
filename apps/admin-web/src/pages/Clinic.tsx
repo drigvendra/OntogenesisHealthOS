@@ -1,4 +1,5 @@
 import { WhatsAppButton } from "./Share";
+import { SignButton, SignedMark, useSignatures } from "./Signature";
 import {
   Alert, Badge, Button, Card, DataTable, EmptyState, HelpPanel, PageHeader, SelectField, Sparkline, StatCard, TextAreaField, TextField,
 } from "@healthos/ui-kit";
@@ -433,19 +434,42 @@ function PatientHeader({ chart: c, dental, vision, canEditPhoto }: { chart: Pati
   );
 }
 
+/** What the patient signs for each kind of consent (short forms of the consent texts in docs/pilot/templates; review with counsel). */
+function consentStatement(kind: string, clinic: string, t: (s: string, v?: Record<string, string | number>) => string): string {
+  switch (kind) {
+    case "treatment":
+      return t("I agree to be examined and treated by the dentists and staff of {clinic}. Before any treatment beyond an examination and cleaning, the treatment, its alternatives, risks and cost will be explained to me, and I can ask questions. I can withdraw this consent at any time.", { clinic });
+    case "data-processing":
+      return t("I have read, or had explained to me, the privacy notice of {clinic}. I agree that my personal and health information may be used to provide and record my care and to manage my appointments and bills. I can withdraw this consent; some records must still be kept by law.", { clinic });
+    default:
+      return t("I agree that {clinic} may send me appointment and check-up reminders on my mobile number. The messages contain no health details. I can stop them at any time.", { clinic });
+  }
+}
+
 function ConsentCard({ patient, path, canManage }: { patient: Patient; path: string; canManage: boolean }) {
   const [kind, setKind] = useState("treatment");
   const [note, setNote] = useState("");
   const s = useSubmit([path], "Consent recorded");
   const w = useSubmit([path], "Consent withdrawn");
   const active = patient.consents.filter((c) => c.status === "granted");
+  const t = useT();
+  const signatures = useSignatures(patient.id).data ?? [];
+  const clinicName = useApi<{ displayName: string }>("/api/core/tenancy/brand").data?.displayName ?? t("the clinic");
   return (
     <Card title="Consent" icon={<BadgeCheck />} tone="green">
       {!active.some((c) => c.kind === "treatment") ? <Alert tone="warning" title="No consent to treatment recorded">An encounter cannot be started until it is recorded.</Alert> : null}
       <ul className="my-3 space-y-2 text-sm">
         {patient.consents.map((c) => (
-          <li key={c.id} className="flex items-center justify-between gap-2">
-            <span><Badge tone={c.status === "granted" ? "success" : "neutral"}>{c.kind}</Badge> <span className="text-text-muted">{c.status} {day(c.withdrawnAt ?? c.grantedAt)}</span></span>
+          <li key={c.id} className="flex flex-wrap items-center justify-between gap-2">
+            <span className="flex flex-col gap-1">
+              <span><Badge tone={c.status === "granted" ? "success" : "neutral"}>{c.kind}</Badge> <span className="text-text-muted">{c.status} {day(c.withdrawnAt ?? c.grantedAt)}</span></span>
+              {signatures.find((x) => x.subjectKind === "consent" && x.subjectId === c.id)
+                ? <SignedMark patientId={patient.id} sig={signatures.find((x) => x.subjectKind === "consent" && x.subjectId === c.id)!} />
+                : c.status === "granted" && !patient.mergedIntoId
+                  ? <SignButton patientId={patient.id} subjectKind="consent" subjectId={c.id} statement={consentStatement(c.kind, clinicName, t)}
+                      defaultSigner={`${patient.givenName} ${patient.familyName}`} invalidate={[path]} label={t("Patient signs")} />
+                  : null}
+            </span>
             {canManage && c.status === "granted"
               ? <Button variant="ghost" disabled={w.busy} onClick={() => void w.run(null, () => post(`${path}/consents/${c.id}/withdraw`, {}))}>Withdraw</Button> : null}
           </li>
