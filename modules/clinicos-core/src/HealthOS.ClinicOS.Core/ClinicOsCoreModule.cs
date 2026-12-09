@@ -35,6 +35,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         services.AddScoped<BillingService>();
         services.AddScoped<ClinicReports>();
         services.AddScoped<ClinicAnalyticsService>();
+        services.AddScoped<PatientPhotoService>();
         services.AddScoped<IClinicRecords, ClinicRecords>();
         services.AddScoped<ClinicDocuments>();
         services.AddScoped<PrescriptionService>();
@@ -136,6 +137,14 @@ public sealed class ClinicOsCoreModule : HealthOsModule
 
         g.MapPut("/patients/{id:guid}", async (Guid id, UpdatePatientRequest req, PatientService patients, CancellationToken ct) =>
                 ToResult(await patients.UpdateAsync(id, req, ct)))
+            .RequirePermission(PatientService.RegisterPermission);
+
+        g.MapGet("/patients/{id:guid}/photo", (Guid id, PatientPhotoService photos, CancellationToken ct) => photos.GetAsync(id, ct))
+            .RequirePermission(PatientService.ReadPermission);
+        g.MapPut("/patients/{id:guid}/photo", (Guid id, IFormFile? file, PatientPhotoService photos, CancellationToken ct) => photos.SetAsync(id, file, ct))
+            .RequirePermission(PatientService.RegisterPermission)
+            .DisableAntiforgery();
+        g.MapDelete("/patients/{id:guid}/photo", (Guid id, PatientPhotoService photos, CancellationToken ct) => photos.RemoveAsync(id, ct))
             .RequirePermission(PatientService.RegisterPermission);
 
         g.MapPost("/patients/{id:guid}/consents", async (Guid id, GrantConsentRequest req, PatientService patients, CancellationToken ct) =>

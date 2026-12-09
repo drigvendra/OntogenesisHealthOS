@@ -9,7 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import {
-  ApiError, download, loginUrl, post, put, type Appointment, type ClinicCapabilities, type ClinicSummary, type DuplicateCandidate, type Encounter, type FollowUp,
+  ApiError, api, download, loginUrl, post, put, type Appointment, type ClinicCapabilities, type ClinicSummary, type DuplicateCandidate, type Encounter, type FollowUp,
   type Invoice, type InvoiceSummary, type Patient, type PatientChart, type PatientSummary, type Practitioner, type Receipt as ReceiptData,
 } from "../api";
 import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
@@ -177,6 +177,56 @@ export function ClinicHomePage() {
   );
 }
 
+/** Shrinks a camera picture to at most 512 px as JPEG before upload (keeps the original if the browser cannot). */
+async function shrinkPhoto(file: File): Promise<Blob> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 512 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("no image"))), "image/jpeg", 0.85));
+  } catch {
+    return file;
+  }
+}
+
+/** The patient's photo (or initials), with "Add photo" from the camera or a file and "Remove" for members who register patients. */
+function PatientPhoto({ patientId, version, initials, canEdit, invalidate }: { patientId: string; version: string | null; initials: string; canEdit: boolean; invalidate: string[] }) {
+  const t = useT();
+  const s = useSubmit(invalidate, t("Photo saved"));
+  const r = useSubmit(invalidate, t("Photo removed"));
+  const path = `${API}/patients/${patientId}/photo`;
+  return (
+    <div className="flex shrink-0 flex-col items-center gap-1.5">
+      {version
+        ? <img src={`${path}?v=${encodeURIComponent(version)}`} alt={t("Patient photo")} className="h-20 w-20 rounded-2xl object-cover ring-1 ring-border" />
+        : <span className="flex h-20 w-20 items-center justify-center rounded-2xl bg-brand-600 text-2xl font-semibold text-white" aria-hidden="true">{initials}</span>}
+      {canEdit ? (
+        <div className="flex gap-2 text-xs" data-print="hide">
+          <label className="cursor-pointer font-medium text-link hover:underline">
+            {version ? t("Change") : t("Add photo")}
+            <input type="file" accept="image/jpeg,image/png" capture="user" className="sr-only" disabled={s.busy}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                void (async () => {
+                  const form = new FormData();
+                  form.append("file", await shrinkPhoto(file), "photo.jpg");
+                  await s.run(null, () => api(path, { method: "PUT", body: form }));
+                })();
+              }} />
+          </label>
+          {version ? <button type="button" className="font-medium text-text-muted hover:underline" disabled={r.busy} onClick={() => void r.run(null, () => api(path, { method: "DELETE" }))}>{t("Remove")}</button> : null}
+        </div>
+      ) : null}
+      <SubmitError error={s.error ?? r.error} />
+    </div>
+  );
+}
+
 /** Small initials avatar; the colour is stable per name so the same patient always looks the same. */
 function Initials({ name }: { name: string }) {
   const tones = ["bg-teal-50 text-teal-700", "bg-blue-50 text-blue-700", "bg-violet-50 text-violet-700", "bg-amber-50 text-amber-700", "bg-rose-50 text-rose-700", "bg-green-50 text-green-700"];
@@ -294,7 +344,7 @@ export function PatientPage() {
       <QueryState error={chart.error} isPending={chart.isPending} label="patient" />
       {c ? (
         <>
-          <PatientHeader chart={c} dental={nav.some((n) => n.moduleId === "specialty.dental")} vision={nav.some((n) => n.moduleId === "specialty.vision")} />
+          <PatientHeader chart={c} dental={nav.some((n) => n.moduleId === "specialty.dental")} vision={nav.some((n) => n.moduleId === "specialty.vision")} canEditPhoto={!!caps?.register} />
           <MergedNotice patient={c.patient} />
           <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
             <div className="space-y-6">
@@ -337,7 +387,7 @@ export function PatientPage() {
 }
 
 /** Who the patient is and what everyone must notice first: allergies, missing consent, money owed; with the common next steps. */
-function PatientHeader({ chart: c, dental, vision }: { chart: PatientChart; dental: boolean; vision: boolean }) {
+function PatientHeader({ chart: c, dental, vision, canEditPhoto }: { chart: PatientChart; dental: boolean; vision: boolean; canEditPhoto: boolean }) {
   const t = useT();
   const p = c.patient;
   const allergies = p.allergies.filter((a) => a.status === "active");
@@ -349,7 +399,7 @@ function PatientHeader({ chart: c, dental, vision }: { chart: PatientChart; dent
   return (
     <section aria-label={t("Patient")} className="overflow-hidden rounded-2xl border border-border bg-surface-raised shadow-[var(--shadow-card)]">
       <div className="flex flex-wrap items-start gap-5 p-6">
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-brand-600 text-xl font-semibold text-white" aria-hidden="true">{initials}</span>
+        <PatientPhoto patientId={p.id} version={p.photoUpdatedAt ?? null} initials={initials} canEdit={canEditPhoto && !p.mergedIntoId} invalidate={[`${API}/patients/${p.id}`]} />
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold tracking-tight">{p.givenName} {p.familyName}</h1>
           <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">

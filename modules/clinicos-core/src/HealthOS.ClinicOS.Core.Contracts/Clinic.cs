@@ -35,7 +35,7 @@ public sealed record AllergyDto(Guid Id, string Substance, string? Reaction, str
 public sealed record PatientDto(
     Guid Id, string Mrn, string GivenName, string FamilyName, DateOnly DateOfBirth, string Sex, string? Phone, string? Email,
     DateTimeOffset CreatedAt, IReadOnlyList<ConsentDto> Consents, IReadOnlyList<AllergyDto> Allergies,
-    Guid? MergedIntoId = null, string? MergedIntoMrn = null, IReadOnlyList<MergedRecordRef>? MergedRecords = null);
+    Guid? MergedIntoId = null, string? MergedIntoMrn = null, IReadOnlyList<MergedRecordRef>? MergedRecords = null, DateTimeOffset? PhotoUpdatedAt = null);
 
 /// <summary>A duplicate record merged into this one: its history is shown with this record; the merge can be undone.</summary>
 public sealed record MergedRecordRef(Guid MergeId, Guid PatientId, string Mrn, string Name, DateTimeOffset MergedAt, string Reason);

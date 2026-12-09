@@ -100,6 +100,7 @@ export interface Consent { id: string; kind: string; status: "granted" | "withdr
 export interface Patient extends PatientSummary {
   phone: string | null; email: string | null; createdAt: string; consents: Consent[]; allergies: import("./pages/Prescriptions").Allergy[];
   mergedIntoId?: string | null; mergedIntoMrn?: string | null; mergedRecords?: import("./pages/Merge").MergedRecord[] | null;
+  photoUpdatedAt?: string | null;
 }
 export interface EncounterSummary { id: string; startedAt: string; practitionerName: string; status: string; noteStatus: string | null }
 export interface InvoiceSummary { id: string; number: string; patientId: string; patientName: string; mrn: string; currency: string; status: string; totalMinor: number; paidMinor: number; balanceMinor: number; createdAt: string }

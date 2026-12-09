@@ -271,7 +271,8 @@ public sealed partial class PatientService(ClinicDbContext db, ClinicNames names
                             orderby m.MergedAt
                             select new MergedRecordRef(m.Id, x.Id, x.Mrn, x.GivenName + " " + x.FamilyName, m.MergedAt, m.Reason)).ToListAsync(ct).ConfigureAwait(false);
         return new PatientDto(p.Id, p.Mrn, p.GivenName, p.FamilyName, p.DateOfBirth, p.Sex, p.Phone, p.Email, p.CreatedAt, consents,
-            await PrescriptionService.AllergiesAsync(db, names, p.Id, ct).ConfigureAwait(false), p.MergedIntoId, mergedInto, merged);
+            await PrescriptionService.AllergiesAsync(db, names, p.Id, ct).ConfigureAwait(false), p.MergedIntoId, mergedInto, merged,
+            await db.Set<PatientPhoto>().AsNoTracking().Where(x => x.PatientId == p.Id).Select(x => (DateTimeOffset?)x.UpdatedAt).SingleOrDefaultAsync(ct).ConfigureAwait(false));
     }
 
     internal static string? NormalizePhone(string? phone)

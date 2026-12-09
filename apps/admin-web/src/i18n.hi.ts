@@ -472,4 +472,11 @@ export const hi: Record<string, string> = {
   "Appointments per day, last 14 days": "प्रतिदिन अपॉइंटमेंट, पिछले 14 दिन",
   "Visits per day, last 14 days": "प्रतिदिन विज़िट, पिछले 14 दिन",
   "Collected per day, last 14 days": "प्रतिदिन प्राप्त, पिछले 14 दिन",
+  // Patient photo
+  "Photo saved": "फ़ोटो सहेजी गई",
+  "Photo removed": "फ़ोटो हटाई गई",
+  "Patient photo": "मरीज़ की फ़ोटो",
+  "Change": "बदलें",
+  "Add photo": "फ़ोटो जोड़ें",
+  "Remove": "हटाएँ",
 };

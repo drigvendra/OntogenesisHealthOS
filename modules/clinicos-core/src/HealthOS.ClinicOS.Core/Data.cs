@@ -673,6 +673,17 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
             e.Property(x => x.IssuedAt).HasColumnName("issued_at");
             e.Property(x => x.IssuedBy).HasColumnName("issued_by");
         });
+        modelBuilder.Entity<PatientPhoto>(e =>
+        {
+            e.ToTable("patient_photo");
+            e.HasKey(x => x.PatientId);
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.Content).HasColumnName("content");
+            e.Property(x => x.ContentType).HasColumnName("content_type");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+        });
         modelBuilder.Entity<Patient>(e =>
         {
             e.ToTable("patient");
