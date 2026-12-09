@@ -30,6 +30,8 @@ fi
 
 nohup dotnet .run/core-api/HealthOS.CoreApi.dll > .run/core-api.log 2>&1 &
 echo $! > .run/core-api.pid
+# Web packages may have changed since the codespace was created (git pull): install exactly what the lockfile pins.
+pnpm install --frozen-lockfile >/dev/null
 nohup pnpm --filter @healthos/admin-web dev > .run/admin-web.log 2>&1 &
 echo $! > .run/admin-web.pid
 
