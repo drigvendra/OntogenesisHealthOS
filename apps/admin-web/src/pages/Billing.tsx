@@ -1,3 +1,4 @@
+import { ExportButton } from "./Reports";
 import { Alert, Badge, Button, Card, DataTable, PageHeader, SelectField, StatCard, TextField } from "@healthos/ui-kit";
 import { ArrowLeft, Banknote, BadgeCheck, CalendarDays, ClipboardList, Download, FileText, Plus, Receipt, Tags, Trash2, Undo2, Wallet } from "lucide-react";
 import { useState } from "react";
@@ -36,9 +37,12 @@ export function BillingPage() {
         </span>} />
       <DayClose />
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
-        <Card title="Invoices" icon={<Receipt />} actions={<SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+        <Card title="Invoices" icon={<Receipt />} actions={<div className="flex items-end gap-2"><SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All</option><option value="draft">Draft</option><option value="issued">Issued</option><option value="void">Void</option>
-        </SelectField>}>
+        </SelectField>
+        <ExportButton fileName={`invoices${status ? `-${status}` : ""}.csv`} header={["Number", "Date", "Patient", "Patient ID", "Status", "Currency", "Total", "Paid", "Balance"]}
+          rows={(list.data ?? []).map((i) => [i.number, i.createdAt.slice(0, 10), i.patientName, i.mrn, i.status, i.currency, (i.totalMinor / 100).toFixed(2), (i.paidMinor / 100).toFixed(2), (i.balanceMinor / 100).toFixed(2)])} />
+        </div>}>
           <QueryState error={list.error} isPending={list.isPending} label="invoices" />
           {list.data ? <InvoiceTable rows={list.data} /> : null}
         </Card>

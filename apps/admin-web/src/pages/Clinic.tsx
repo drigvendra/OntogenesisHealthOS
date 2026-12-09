@@ -21,6 +21,7 @@ import { WorkingHoursEditor } from "./Calendar";
 import { MergedNotice, MergedRecordsCard } from "./Merge";
 import { DemoDataCard } from "./Demo";
 import { SetupBanner } from "./Setup";
+import { ExportButton } from "./Reports";
 
 const API = "/api/clinicos";
 const useCaps = () => useApi<ClinicCapabilities>(`${API}/me`).data;
@@ -526,7 +527,9 @@ export function AppointmentsPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label="Clinic" />
-      <PageHeader icon={<CalendarDays />} title="Appointments" description="The day's schedule. A practitioner can never be double-booked: the database refuses overlapping appointments." />
+      <PageHeader icon={<CalendarDays />} title="Appointments" description="The day's schedule. A practitioner can never be double-booked: the database refuses overlapping appointments."
+        actions={<ExportButton fileName={`appointments-${date}.csv`} header={["Time", "Patient", "Patient ID", "Practitioner", "Reason", "Status"]}
+          rows={(list.data ?? []).map((a) => [time(a.startsAt), a.patientName, a.mrn, a.practitionerName, a.reason ?? "", a.status])} />} />
       <Card title="Schedule" icon={<CalendarDays />}>
         <div className="mb-4 grid gap-3 sm:grid-cols-2">
           <TextField label="Day" type="date" value={date} onChange={(e) => setDate(e.target.value)} />

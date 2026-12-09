@@ -455,4 +455,6 @@ export const hi: Record<string, string> = {
   "No consent to treatment": "उपचार की सहमति नहीं",
   "Patient ID": "मरीज़ ID",
   "Phone": "फ़ोन",
+  // Export
+  "Export": "एक्सपोर्ट",
 };

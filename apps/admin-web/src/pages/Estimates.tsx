@@ -1,3 +1,4 @@
+import { ExportButton } from "./Reports";
 import { Alert, Badge, Button, Card, DataTable, EmptyState, HelpPanel, PageHeader, SelectField, TextField } from "@healthos/ui-kit";
 import { ArrowLeft, CheckCircle2, ClipboardList, FileDown, Plus, Receipt, Search, Tags, Trash2, XCircle } from "lucide-react";
 import { useState } from "react";
@@ -134,9 +135,12 @@ export function EstimatesPage() {
     <div className="space-y-6">
       <BackLink to="/clinic/billing" label="Billing" />
       <PageHeader icon={<ClipboardList />} title="Treatment estimates" description="Priced treatment plans for patients. Once issued an estimate is fixed; when the patient accepts, it becomes an invoice." />
-      <Card title="Estimates" icon={<ClipboardList />} actions={<SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+      <Card title="Estimates" icon={<ClipboardList />} actions={<div className="flex items-end gap-2"><SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
         <option value="">All</option><option value="draft">Draft</option><option value="issued">Awaiting decision</option><option value="accepted">Accepted</option><option value="declined">Declined</option>
-      </SelectField>}>
+      </SelectField>
+      <ExportButton fileName={`estimates${status ? `-${status}` : ""}.csv`} header={["Number", "Date", "Patient", "Patient ID", "Status", "Valid until", "Currency", "Total"]}
+        rows={(list.data ?? []).map((e) => [e.number, e.createdAt.slice(0, 10), e.patientName, e.mrn, e.expired ? "expired" : e.status, e.validUntil, e.currency, (e.totalMinor / 100).toFixed(2)])} />
+      </div>}>
         <QueryState error={list.error} isPending={list.isPending} label="estimates" />
         {list.data ? <EstimateTable rows={list.data} /> : null}
       </Card>

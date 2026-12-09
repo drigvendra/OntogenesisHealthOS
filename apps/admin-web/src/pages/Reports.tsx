@@ -34,7 +34,7 @@ export function toCsv(header: string[], rows: (string | number)[][]): string {
   return "﻿" + [header, ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
 }
 
-function saveCsv(name: string, csv: string) {
+export function saveCsv(name: string, csv: string) {
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;
@@ -224,4 +224,12 @@ export function ReportsPage() {
 function CsvButton({ onClick }: { onClick: () => void }) {
   const t = useT();
   return <Button variant="ghost" icon={<Download />} onClick={onClick}>{t("CSV")}</Button>;
+}
+
+/** "Export" for any list: downloads what is on screen as CSV for a spreadsheet. */
+export function ExportButton({ fileName, header, rows, disabled }: { fileName: string; header: string[]; rows: (string | number)[][]; disabled?: boolean }) {
+  const t = useT();
+  return (
+    <Button variant="secondary" icon={<Download />} disabled={disabled || rows.length === 0} onClick={() => saveCsv(fileName, toCsv(header, rows))}>{t("Export")}</Button>
+  );
 }
