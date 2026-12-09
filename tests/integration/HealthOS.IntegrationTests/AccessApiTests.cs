@@ -65,6 +65,33 @@ public sealed class AccessApiTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Granting_operator_by_email_picks_the_account_that_signed_in_last_when_an_email_has_two_accounts()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        // The identity provider was reset: the same person signs in again with a new subject, so their email has two accounts.
+        var email = $"reset-{Guid.NewGuid():N}@example.invalid";
+        Guid old, current;
+        await using (var sp = db.BuildServices())
+        await using (var scope = sp.CreateAsyncScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
+            old = await users.EnsureUserAsync(new ExternalIdentity("https://idp.test", "old-" + Guid.NewGuid(), "Synthetic reset", email), Ct);
+            await Task.Delay(20, Ct);
+            current = await users.EnsureUserAsync(new ExternalIdentity("https://idp.test", "new-" + Guid.NewGuid(), "Synthetic reset", email), Ct);
+        }
+
+        await using (var sp = db.BuildServices())
+        await using (var scope = sp.CreateAsyncScope())
+        {
+            scope.ServiceProvider.GetRequiredService<RequestContext>().EnterPlatformScope();
+            Assert.True(await scope.ServiceProvider.GetRequiredService<IOperatorAdministration>().GrantOperatorByEmailAsync(email.ToUpperInvariant(), Ct));
+            var access = scope.ServiceProvider.GetRequiredService<IAccessControl>();
+            Assert.True(await access.IsPlatformOperatorAsync(current, Ct));
+            Assert.False(await access.IsPlatformOperatorAsync(old, Ct));
+        }
+    }
+
+    [Fact]
     public async Task Platform_actions_require_operator_and_mfa()
     {
         PostgresFixture.SkipIfUnavailable();

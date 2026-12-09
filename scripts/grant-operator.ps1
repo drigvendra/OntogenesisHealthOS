@@ -13,7 +13,8 @@ $env:Database__ConnectionString = "Host=localhost;Port=5433;Database=healthos;Us
 try {
     dotnet (Join-Path $root '.run/core-api/HealthOS.CoreApi.dll') platform grant-operator $Email
     if ($LASTEXITCODE -eq 0) { Write-Host 'Done. Sign out and sign in again.' }
-    else { Write-Host 'No user with that email has signed in yet. Sign in once, then retry.' }
+    elseif ($LASTEXITCODE -eq 1) { Write-Host 'No user with that email has signed in yet. Sign in once, then retry.' }
+    else { Write-Host "The command failed (exit code $LASTEXITCODE); see the error above." }
 } finally {
     Remove-Item Env:Database__ConnectionString -ErrorAction SilentlyContinue
 }

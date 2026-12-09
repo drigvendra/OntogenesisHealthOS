@@ -154,8 +154,13 @@ internal sealed class AccessControl(IdentityDbContext db, PermissionCatalog cata
         }
     }
 
+    /// <summary>
+    /// The account with this email that signed in most recently. Users are keyed by identity-provider subject, so one email
+    /// can have several accounts (e.g. after the identity provider was reset); the one in current use is the latest sign-in.
+    /// </summary>
     public Task<UserAccount?> FindUserByEmailAsync(string email, CancellationToken ct) =>
-        db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == email.Trim().ToLower(), ct);
+        db.Users.AsNoTracking().Where(u => u.Email != null && u.Email.ToLower() == email.Trim().ToLower())
+            .OrderByDescending(u => u.LastSignInAt).ThenByDescending(u => u.CreatedAt).FirstOrDefaultAsync(ct);
 }
 
 /// <summary>Member lookups in the active tenant (row-level security limits every query to it).</summary>
