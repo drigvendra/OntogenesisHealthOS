@@ -1,5 +1,5 @@
 import {
-  Alert, Badge, Button, Card, DataTable, EmptyState, HelpPanel, PageHeader, SelectField, StatCard, TextAreaField, TextField,
+  Alert, Badge, Button, Card, DataTable, EmptyState, HelpPanel, PageHeader, SelectField, Sparkline, StatCard, TextAreaField, TextField,
 } from "@healthos/ui-kit";
 import {
   AlertTriangle, ArrowLeft, Banknote, BadgeCheck, BellRing, CalendarPlus, CheckCircle2, Clock, FileDown, CalendarDays, ClipboardPlus, FileText, HeartPulse, ListTodo, LogIn, PenLine, Plus, Printer, Receipt,
@@ -31,6 +31,12 @@ export function money(minor: number, currency: string): string {
 }
 
 const day = (iso: string) => new Date(iso).toLocaleDateString();
+/** Local calendar date offset from today, as YYYY-MM-DD. */
+const isoDay = (offset: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 /** A calendar date (YYYY-MM-DD) shown without any time-zone shift. */
 const dateOnly = (d: string) => {
   const [y, m, dd] = d.split("-").map(Number);
@@ -91,6 +97,7 @@ export function ClinicHomePage() {
   });
   const today = useApi<Appointment[]>(`${API}/appointments?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
   const summary = useApi<ClinicSummary>(caps?.reports ? `${API}/reports/summary` : null);
+  const trend = useApi<{ days: { appointments: number; visits: number; collectedMinor: number }[] }>(caps?.reports ? `${API}/reports/analytics?from=${isoDay(-13)}&to=${isoDay(0)}` : null).data?.days;
   const s = summary.data;
   const waiting = (today.data ?? []).filter((a) => a.status === "checked-in").length;
 
@@ -115,12 +122,15 @@ export function ClinicHomePage() {
       <SetupBanner />
       {caps?.demoData ? <DemoDataCard /> : null}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={<CalendarDays />} tone="violet" label={t("Appointments today")} value={today.data ? today.data.length : "—"} hint={t("{n} still to come", { n: remaining })} />
+        <StatCard icon={<CalendarDays />} tone="violet" label={t("Appointments today")} value={today.data ? today.data.length : "—"} hint={t("{n} still to come", { n: remaining })}
+          trend={trend ? <Sparkline values={trend.map((d) => d.appointments)} label={t("Appointments per day, last 14 days")} /> : undefined} />
         <StatCard icon={<Clock />} tone="amber" label={t("Waiting now")} value={today.data ? waiting : "—"} hint={t("Checked in, not yet seen")} />
         {s ? (
           <>
-            <StatCard icon={<Stethoscope />} tone="teal" label={t("Encounters (30 days)")} value={s.encounters} hint={t("{n} notes unsigned for over 24 hours", { n: s.unsignedNotesOlderThan24Hours })} />
-            <StatCard icon={<Wallet />} tone="green" label={t("Collected (30 days)")} value={money(s.collectedMinor, s.currency)} hint={t("{amount} outstanding", { amount: money(s.outstandingMinor, s.currency) })} />
+            <StatCard icon={<Stethoscope />} tone="teal" label={t("Encounters (30 days)")} value={s.encounters} hint={t("{n} notes unsigned for over 24 hours", { n: s.unsignedNotesOlderThan24Hours })}
+              trend={trend ? <Sparkline values={trend.map((d) => d.visits)} label={t("Visits per day, last 14 days")} /> : undefined} />
+            <StatCard icon={<Wallet />} tone="green" label={t("Collected (30 days)")} value={money(s.collectedMinor, s.currency)} hint={t("{amount} outstanding", { amount: money(s.outstandingMinor, s.currency) })}
+              trend={trend ? <Sparkline values={trend.map((d) => d.collectedMinor)} label={t("Collected per day, last 14 days")} /> : undefined} />
           </>
         ) : null}
       </div>
@@ -135,7 +145,8 @@ export function ClinicHomePage() {
               <ul className="divide-y divide-border">
                 {waitingList.map((a) => (
                   <li key={a.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                    <span className="min-w-0">
+                    <Initials name={a.patientName} />
+                    <span className="min-w-0 flex-1">
                       <Link to={`/clinic/patients/${a.patientId}`} className="block truncate font-medium text-link hover:underline">{a.patientName}</Link>
                       <span className="text-xs text-text-muted">{time(a.startsAt)} · {a.practitionerName}</span>
                     </span>
@@ -164,6 +175,14 @@ export function ClinicHomePage() {
       </div>
     </div>
   );
+}
+
+/** Small initials avatar; the colour is stable per name so the same patient always looks the same. */
+function Initials({ name }: { name: string }) {
+  const tones = ["bg-teal-50 text-teal-700", "bg-blue-50 text-blue-700", "bg-violet-50 text-violet-700", "bg-amber-50 text-amber-700", "bg-rose-50 text-rose-700", "bg-green-50 text-green-700"];
+  const letters = name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
+  const hash = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  return <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${tones[hash % tones.length]}`} aria-hidden="true">{letters}</span>;
 }
 
 const quickAction = "inline-flex items-center gap-2 rounded-lg border border-border bg-surface-raised px-4 py-2 text-sm font-medium text-text shadow-sm hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-brand-600";
@@ -473,7 +492,9 @@ function AppointmentTable({ rows, caps, showPatient = true }: { rows: Appointmen
       empty={<EmptyState illustration="calendar" icon={<CalendarDays />} title={t("No appointments")} />}
       columns={[
         { header: t("Time"), cell: (a) => <span>{showPatient ? time(a.startsAt) : formatDate(a.startsAt)}</span> },
-        ...(showPatient ? [{ header: t("Patient"), cell: (a: Appointment) => <Link className="font-medium text-link hover:underline" to={`/clinic/patients/${a.patientId}`}>{a.patientName}</Link> }] : []),
+        ...(showPatient ? [{ header: t("Patient"), cell: (a: Appointment) => (
+          <span className="flex items-center gap-2.5"><Initials name={a.patientName} />
+            <Link className="font-medium text-link hover:underline" to={`/clinic/patients/${a.patientId}`}>{a.patientName}</Link></span>) }] : []),
         { header: t("Practitioner"), cell: (a) => a.practitionerName },
         { header: t("Status"), cell: (a) => <Badge tone={apptTone(a.status)}>{t(a.status)}</Badge> },
         { header: t("Actions"), cell: (a) => <AppointmentActions a={a} caps={caps} /> },

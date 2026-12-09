@@ -468,4 +468,8 @@ export const hi: Record<string, string> = {
   "Take a payment": "भुगतान लें",
   "Type a page, an action or a patient's name…": "पेज, काम या मरीज़ का नाम लिखें…",
   "↑ ↓ to move · Enter to open · Esc to close": "↑ ↓ से चलें · Enter से खोलें · Esc से बंद करें",
+  // Trends
+  "Appointments per day, last 14 days": "प्रतिदिन अपॉइंटमेंट, पिछले 14 दिन",
+  "Visits per day, last 14 days": "प्रतिदिन विज़िट, पिछले 14 दिन",
+  "Collected per day, last 14 days": "प्रतिदिन प्राप्त, पिछले 14 दिन",
 };

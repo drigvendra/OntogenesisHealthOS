@@ -112,3 +112,17 @@ function ToastItem({ toast, onDone }: { toast: Toast; onDone: () => void }) {
 }
 
 export const useToast = () => useContext(ToastContext);
+
+/** A small single-series trend line under a figure (decorative; the figure and its hint carry the numbers). */
+export function Sparkline({ values, label }: { values: number[]; label: string }) {
+  if (values.length < 2) return null;
+  const max = Math.max(1, ...values);
+  const step = 100 / (values.length - 1);
+  const points = values.map((v, i) => `${(i * step).toFixed(2)},${(28 - (v / max) * 26).toFixed(2)}`).join(" ");
+  return (
+    <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="h-8 w-full" role="img" aria-label={label}>
+      <polyline points={`0,30 ${points} 100,30`} className="fill-brand-50 stroke-none" />
+      <polyline points={points} fill="none" className="stroke-brand-600" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  );
+}

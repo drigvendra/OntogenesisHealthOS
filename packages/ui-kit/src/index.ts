@@ -5,7 +5,7 @@ export { AppShell } from "./AppShell";
 export type { NavItem, NavSection } from "./AppShell";
 export { Badge, Card, DataTable, SelectField, TextAreaField, TextField } from "./Form";
 export type { Column } from "./Form";
-export { Avatar, EmptyState, HelpPanel, PageHeader, StatCard, ToastProvider, useToast } from "./Layout";
+export { Avatar, EmptyState, HelpPanel, PageHeader, Sparkline, StatCard, ToastProvider, useToast } from "./Layout";
 export { Logo, LogoMark } from "./Logo";
 export { IconTile, toneSolid, toneTile } from "./Tone";
 export type { Tone } from "./Tone";

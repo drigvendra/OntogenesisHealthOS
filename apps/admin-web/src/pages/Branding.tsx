@@ -29,6 +29,12 @@ const toForm = (p: BrandProfile): Form => ({
   taxId: p.taxId ?? "", registrationNumber: p.registrationNumber ?? "", brandColor: p.brandColor ?? "#1D4ED8", documentFooter: p.documentFooter ?? "", timeZone: p.timeZone,
 });
 
+/** Ready-made colour themes (each is strong enough for white text on buttons in both light and dark mode). */
+const THEMES = [
+  { name: "Teal", color: "#0F766E" }, { name: "Ocean", color: "#0369A1" }, { name: "Royal", color: "#4338CA" }, { name: "Plum", color: "#7E22CE" },
+  { name: "Rose", color: "#BE123C" }, { name: "Saffron", color: "#C2410C" }, { name: "Forest", color: "#15803D" }, { name: "Charcoal", color: "#334155" },
+];
+
 export function BrandingPage() {
   const profile = useApi<BrandProfile>(PROFILE);
   const [form, setForm] = useState<Form | null>(null);
@@ -75,6 +81,7 @@ export function BrandingPage() {
                 <TextField label="Time zone" value={form.timeZone} onChange={(e) => setForm({ ...form, timeZone: e.target.value })} error={s.field("timeZone")} hint="Times on documents use this zone" />
               </div>
               <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
+                <div>
                 <label className="block text-sm font-medium">
                   Brand colour
                   <span className="mt-1.5 flex items-center gap-2">
@@ -84,6 +91,15 @@ export function BrandingPage() {
                   </span>
                   {s.field("brandColor") ? <span className="mt-1 block text-xs text-danger-text">{s.field("brandColor")}</span> : null}
                 </label>
+                  <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Colour themes">
+                    {THEMES.map((th) => (
+                      <button key={th.color} type="button" title={th.name} aria-label={`Theme: ${th.name}`} aria-pressed={form.brandColor.toUpperCase() === th.color}
+                        onClick={() => setForm({ ...form, brandColor: th.color })}
+                        className={`h-7 w-7 rounded-full border-2 ${form.brandColor.toUpperCase() === th.color ? "border-text" : "border-surface-raised"} shadow-sm outline-offset-2 focus-visible:outline-2 focus-visible:outline-brand-600`}
+                        style={{ background: th.color }} />
+                    ))}
+                  </div>
+                </div>
                 <TextField label="Document footer (optional)" value={form.documentFooter} maxLength={300} onChange={(e) => setForm({ ...form, documentFooter: e.target.value })}
                   error={s.field("documentFooter")} hint="E.g. clinic hours or a thank-you line" />
               </div>
