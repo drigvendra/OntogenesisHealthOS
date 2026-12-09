@@ -25,6 +25,10 @@ public sealed class TestHost : WebApplicationFactory<Program>
         ["Authentication:Oidc:Authority"] = "https://idp.example.invalid/realms/test",
         ["Authentication:Oidc:ClientId"] = "test-client",
         ["Authentication:Oidc:ClientSecret"] = "test-secret",
+        // No background jobs: they would race the host's start-up checks (and the database is a closed port anyway).
+        ["ClinicOS:Reminders:RunWorker"] = "false",
+        ["Notifications:Email:RunDispatcher"] = "false",
+        ["Workflows:SlaMonitor:Enabled"] = "false",
     };
 
     public TestHost With(string key, string? value)
