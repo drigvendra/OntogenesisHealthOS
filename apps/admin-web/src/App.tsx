@@ -204,7 +204,12 @@ function SignedIn({ user }: { user: CurrentUser }) {
       }
     >
       <Routes>
-        <Route path="/" element={<HomePage user={user} tenants={tenants.data ?? []} />} />
+        <Route path="/" element={
+          // Clinic staff who do not administer the organization start on the clinic's Today page.
+          inTenant && hasClinic && can("clinicos.patients.read") && !can("core.modules.status.read") && !user.isPlatformOperator
+            ? <Navigate to="/clinic" replace />
+            : <HomePage user={user} tenants={tenants.data ?? []} />
+        } />
         {inTenant ? (
           <>
             <Route path="/structure" element={<StructurePage />} />

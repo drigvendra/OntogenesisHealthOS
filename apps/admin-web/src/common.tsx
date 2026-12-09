@@ -9,7 +9,14 @@ export function useApi<T>(path: string | null) {
 }
 
 export function QueryState({ error, isPending, label }: { error: unknown; isPending: boolean; label: string }) {
-  if (isPending) return <p role="status">Loading {label}…</p>;
+  if (isPending) {
+    return (
+      <div role="status" className="space-y-2.5 py-1" aria-busy="true">
+        <span className="sr-only">Loading {label}…</span>
+        {[92, 78, 85].map((w) => <div key={w} className="h-3.5 animate-pulse rounded bg-surface-sunken" style={{ width: `${w}%` }} aria-hidden="true" />)}
+      </div>
+    );
+  }
   if (error) return <Alert tone="danger" title={`Could not load ${label}`}>{error instanceof Error ? error.message : null}</Alert>;
   return null;
 }
