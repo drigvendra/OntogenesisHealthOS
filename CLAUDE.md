@@ -3,7 +3,7 @@
 The authoritative specification is `Ontogenesis_HealthOS_Modular_Claude_Code_Master.md`. If this file and the spec disagree, the spec wins until an ADR changes it.
 
 ## Current state
-- M0–M6 complete (approved; owner demos of M5/M6 pending). **M7 Dental and Vision packs complete, awaiting owner approval** — see `docs/milestones/m7-report.md`. Next: **P1 dental pilot readiness** (`docs/milestones/pilot-readiness-plan.md`, ADR-0007 Proposed); M8 deferred.
+- M0–M7 approved (owner demos of M5–M7 pending). **P1 pilot readiness: application slices P1.1–P1.7 and P1.9–P1.13 done; stopped for the owner's testing** — see `docs/milestones/p1-report.md`. P1.8 hosting deferred (AWS, after the app is tested). Next after testing: plan HospitalOS (spec M10) as the owner asked; M8 deferred.
 - ADR-0001 Accepted with amendments; ADRs 0002–0007 Proposed, followed by default.
 - Work on branch `dev`; fast-forward `main` only when CI is green. CI (GitHub Actions) is the test environment of record.
 - AI: only the deterministic fake provider exists; connecting a real model is an owner/legal decision (ADR-0005, `docs/ai/`).

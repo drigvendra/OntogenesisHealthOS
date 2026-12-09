@@ -58,7 +58,7 @@ Order: P1.1 → P1.2 → P1.3 → P1.4 → P1.5 → P1.6 → P1.7 → P1.8 → P
 | P1.11 Eye clinic readiness | ✅ done (CI green on 11fee22, all jobs) | signed spectacle prescriptions (final, voidable, PDF original + copies), eye demo data, eye screens in Hindi |
 | Clinic day (gate item 1, automated) | ✅ passing (CI green on aabfff0) | `ClinicDayApiTests`: onboarding → letterhead and GST → CSV import → booking and reminder → check-in → finding and signed note → accepted estimate → treatment completed → signed prescription PDF → GST invoice with discount → payment and receipt PDF → recall reminder → day close. The owner demo is still to do |
 | P1.12 Periodontal charts and lab work | ✅ done (CI green on aabfff0, all jobs) | six-site perio charts (permanent, corrections as new charts, counts as display aid), dental lab orders from order to fitting with lab slip PDF (no patient name) and open-work list |
-| P1.13 Contact-lens prescriptions | 🔄 CI pending | contact-lens prescriptions with prescriber-entered powers, base curve and diameter, wear and replacement; same signing, finality and PDF as spectacles |
+| P1.13 Contact-lens prescriptions | ✅ done (CI green on 7e46145, all jobs) | contact-lens prescriptions with prescriber-entered powers, base curve and diameter, wear and replacement; same signing, finality and PDF as spectacles |
 
 ## Decisions needed from the owner
 | Decision | Needed for | Recommendation |
