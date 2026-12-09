@@ -34,6 +34,8 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
+      # Keycloak's own database (users, sessions) survives restarts and container updates; the realm file is imported once.
+      - kcdata:/opt/keycloak/data
       - ./keycloak:/opt/keycloak/data/import:ro
       - ./keycloak-themes/healthos:/opt/keycloak/themes/healthos:ro
     healthcheck:
@@ -64,4 +66,5 @@ services:
       - "127.0.0.1:1025:1025" # SMTP
 
 volumes:
+  kcdata:
   pgdata:
