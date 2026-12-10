@@ -25,6 +25,27 @@ public sealed class HostTests : IClassFixture<TestHost>
     }
 
     [Fact]
+    public async Task Public_submissions_are_rate_limited_per_address_with_a_friendly_answer()
+    {
+        using var host = new TestHost().With("RateLimits:PublicWritesPerMinute", "2");
+        var client = host.ApiClient();
+        var ct = TestContext.Current.CancellationToken;
+        var uri = new Uri("/api/public/clinics/demo/feedback/aaaaaaaaaaaaaaaaaaaaaaaa", UriKind.Relative);
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.NotEqual(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync(uri, new { rating = 5 }, ct)).StatusCode);
+        }
+
+        var limited = await client.PostAsJsonAsync(uri, new { rating = 5 }, ct);
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.True(limited.Headers.RetryAfter is not null);
+        Assert.Contains("Too many requests", await limited.Content.ReadAsStringAsync(ct), StringComparison.Ordinal);
+
+        // Reading the public page has its own, larger budget.
+        Assert.NotEqual(HttpStatusCode.TooManyRequests, (await client.GetAsync(uri, ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task Readiness_fails_when_database_is_unreachable()
     {
         var r = await _host.ApiClient().GetAsync(new Uri("/health/ready", UriKind.Relative), TestContext.Current.CancellationToken);

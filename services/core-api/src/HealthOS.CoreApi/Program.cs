@@ -92,6 +92,7 @@ builder.Services.AddAuthorization(o =>
     o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
 });
 builder.Services.AddProblemDetails();
+builder.Services.AddHealthOsRateLimits(builder.Configuration);
 
 // ---- Health ----------------------------------------------------------------------------------------
 builder.Services.AddHealthChecks()
@@ -130,6 +131,7 @@ app.Use(async (ctx, next) =>
 
 app.UseMiddleware<CsrfHeaderMiddleware>();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseMiddleware<RequestContextMiddleware>();
 app.UseMiddleware<PublicTenantRouteMiddleware>();
 app.UseMiddleware<ModuleGateMiddleware>();
