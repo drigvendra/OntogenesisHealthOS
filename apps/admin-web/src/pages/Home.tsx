@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { AuditEvent, CurrentUser, Member, ModuleStatus, NavigationItem, Site, TenantSummary } from "../api";
 import { useApi } from "../common";
-import { usePermissions } from "../Shell";
+import { usePermissions, type AppBrand } from "../Shell";
+import { OwnerDashboard } from "./OwnerDashboard";
 import { SetupChecklistCard } from "./Setup";
 
 function greeting(): string {
@@ -15,10 +16,18 @@ function greeting(): string {
 
 export function HomePage({ user, tenants }: { user: CurrentUser; tenants: TenantSummary[] }) {
   const active = tenants.find((t) => t.id === user.activeTenantId);
+  const brand = useApi<AppBrand>(active ? "/api/core/tenancy/brand" : null);
 
   return (
     <div className="space-y-8">
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-800 via-brand-600 to-accent-500 p-8 text-white shadow-[var(--shadow-card)]">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-800 via-brand-600 to-accent-500 p-8 text-white shadow-[var(--shadow-card)] md:min-h-48">
+        {active && brand.data?.hasCover ? (
+          <>
+            <img src={`/api/core/tenancy/brand/cover?v=${encodeURIComponent(brand.data.updatedAt ?? "")}`} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-r from-brand-800/95 via-brand-800/75 to-brand-800/10" aria-hidden="true" />
+          </>
+        ) : null}
+        <div className="relative">
         <p className="text-sm text-white/80">{greeting()}</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">Welcome, {user.displayName ?? "user"}</h1>
         <p className="mt-2 max-w-2xl text-white/85">
@@ -28,7 +37,8 @@ export function HomePage({ user, tenants }: { user: CurrentUser; tenants: Tenant
               ? "You are signed in as a platform operator. Create and onboard customer organizations from Tenants."
               : "Choose an organization to start working."}
         </p>
-        <div className="pointer-events-none absolute bottom-2 right-6 hidden rounded-2xl bg-white/90 p-2 md:block"><Illustration name="chart" className="h-24 w-32" /></div>
+        </div>
+        {active && brand.data?.hasCover ? null : <div className="pointer-events-none absolute bottom-2 right-6 hidden rounded-2xl bg-white/90 p-2 md:block"><Illustration name="chart" className="h-24 w-32" /></div>}
         <svg className="pointer-events-none absolute -bottom-24 -right-16 h-72 w-72 opacity-20" viewBox="0 0 200 200" aria-hidden="true">
           {[90, 65, 40].map((r) => <circle key={r} cx="100" cy="100" r={r} fill="none" stroke="white" strokeWidth="1" />)}
         </svg>
@@ -72,6 +82,7 @@ function TenantDashboard() {
 
   return (
     <>
+      {isClinic && can("clinicos.reports.read") ? <OwnerDashboard /> : null}
       <Launchpad can={can} modules={moduleIds} />
       {isClinic ? <DayFlow /> : null}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

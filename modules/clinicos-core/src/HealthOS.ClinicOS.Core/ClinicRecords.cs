@@ -29,5 +29,8 @@ internal sealed class ClinicRecords(ClinicDbContext db, PatientService patients)
             .Select(p => new PractitionerRef(p.Id, p.UserId, p.DisplayName, p.Specialty, p.RegistrationNumber, p.Active))
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 
+    public async Task<byte[]?> PractitionerSignatureImageAsync(Guid practitionerId, CancellationToken cancellationToken) =>
+        await db.Set<PractitionerProfile>().AsNoTracking().Where(p => p.PractitionerId == practitionerId).Select(p => p.Signature).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+
     private static PatientRef Ref(Patient p) => new(p.Id, p.Mrn, p.GivenName + " " + p.FamilyName, p.DateOfBirth, p.Sex, p.MergedIntoId);
 }

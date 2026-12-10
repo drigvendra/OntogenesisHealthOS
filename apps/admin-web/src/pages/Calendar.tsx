@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { api, ApiError, post, put, type Appointment, type ClinicCapabilities, type PatientSummary } from "../api";
 import { QueryState, SubmitError, useApi, useSubmit } from "../common";
 import { currentLocale, useT } from "../i18n";
+import { DoctorAvatar, usePractitionerProfiles } from "./Practitioners";
 
 export interface Session { weekday: number; starts: string; ends: string }
 export interface TimeOff { id: string; startsOn: string; endsOn: string; reason: string | null }
@@ -49,6 +50,7 @@ export function CalendarPage() {
   const [anchor, setAnchor] = useState<string | null>(null);
   const [practitionerId, setPractitionerId] = useState("");
   const all = useApi<CalendarWeek>(`${API}/calendar${anchor ? `?week=${anchor}` : ""}`);
+  const profiles = usePractitionerProfiles();
   const chosen = practitionerId || all.data?.practitioners[0]?.id || "";
   const [slot, setSlot] = useState<{ date: string; minutes: number } | null>(null);
   const week = all.data;
@@ -63,9 +65,21 @@ export function CalendarPage() {
       {week ? (
         <>
           <div className="flex flex-wrap items-end gap-3">
-            <SelectField label={t("Practitioner")} value={chosen} onChange={(e) => { setPractitionerId(e.target.value); setSlot(null); }}>
-              {week.practitioners.map((p) => <option key={p.id} value={p.id}>{p.displayName} · {p.specialty}</option>)}
-            </SelectField>
+            {week.practitioners.length > 0 && week.practitioners.length <= 8 ? (
+              <div role="group" aria-label={t("Practitioner")} className="flex flex-wrap gap-2">
+                {week.practitioners.map((p) => (
+                  <button key={p.id} type="button" aria-pressed={chosen === p.id} onClick={() => { setPractitionerId(p.id); setSlot(null); }}
+                    className={`flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm transition ${chosen === p.id ? "border-brand-600 bg-brand-50 font-semibold" : "border-border bg-surface-raised hover:border-brand-600"}`}>
+                    <DoctorAvatar id={p.id} name={p.displayName} profile={profiles.get(p.id)} size="sm" />
+                    <span className="text-left leading-tight">{p.displayName}<span className="block text-[11px] font-normal text-text-muted">{p.specialty}</span></span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <SelectField label={t("Practitioner")} value={chosen} onChange={(e) => { setPractitionerId(e.target.value); setSlot(null); }}>
+                {week.practitioners.map((p) => <option key={p.id} value={p.id}>{p.displayName} · {p.specialty}</option>)}
+              </SelectField>
+            )}
             <div className="flex items-center gap-1">
               <Button variant="secondary" icon={<ChevronLeft />} aria-label={t("Previous week")} onClick={() => { setAnchor(addDays(week.weekStart, -7)); setSlot(null); }} />
               <Button variant="secondary" onClick={() => { setAnchor(null); setSlot(null); }}>{t("This week")}</Button>

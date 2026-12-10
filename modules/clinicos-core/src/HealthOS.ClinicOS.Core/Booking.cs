@@ -4,6 +4,7 @@ using HealthOS.Core.Tenancy.Contracts;
 using HealthOS.Modules.Sdk.Configuration;
 using HealthOS.Modules.Sdk.Context;
 using HealthOS.Platform.Data;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 
 namespace HealthOS.ClinicOS.Core;
@@ -28,13 +29,14 @@ public sealed class BookingRequest
     public Guid? AppointmentId { get; set; }
 }
 
-public sealed record PublicPractitioner(Guid Id, string Name, string Specialty);
+public sealed record PublicPractitioner(Guid Id, string Name, string Specialty, string? Qualification = null, string? Bio = null, bool HasPhoto = false);
 
 public sealed record PublicSlotDay(DateOnly Day, Guid PractitionerId, IReadOnlyList<DateTimeOffset> Slots);
 
 /// <summary>What the clinic's public booking page shows: who the clinic is and the free slots. No patient data.</summary>
 public sealed record PublicBookingPage(
-    string ClinicName, string? Address, string? Phone, bool HasLogo, string TimeZone, int SlotMinutes, IReadOnlyList<PublicPractitioner> Practitioners, IReadOnlyList<PublicSlotDay> Days);
+    string ClinicName, string? Address, string? Phone, bool HasLogo, string TimeZone, int SlotMinutes, IReadOnlyList<PublicPractitioner> Practitioners, IReadOnlyList<PublicSlotDay> Days,
+    bool HasCover = false, string? BrandColor = null);
 
 public sealed record PublicBookingSubmission(Guid PractitionerId, DateTimeOffset StartsAt, string? Name, string? Phone, string? Reason, bool Consent, string? Website);
 
@@ -75,12 +77,36 @@ public sealed class BookingService(
 
         var (p, _) = await brand.GetAsync(ct).ConfigureAwait(false);
         var minutes = await SlotMinutesAsync(ct).ConfigureAwait(false);
-        var practitioners = await db.Practitioners.AsNoTracking().Where(x => x.Active).OrderBy(x => x.DisplayName)
-            .Select(x => new PublicPractitioner(x.Id, x.DisplayName, x.Specialty)).ToListAsync(ct).ConfigureAwait(false);
+        var practitioners = await (from x in db.Practitioners.AsNoTracking()
+                                   where x.Active
+                                   join pp in db.Set<PractitionerProfile>() on x.Id equals pp.PractitionerId into profiles
+                                   from pp in profiles.DefaultIfEmpty()
+                                   orderby x.DisplayName
+                                   select new PublicPractitioner(x.Id, x.DisplayName, x.Specialty, pp == null ? null : pp.Qualification, pp == null ? null : pp.Bio,
+                                       pp != null && pp.Photo != null))
+            .ToListAsync(ct).ConfigureAwait(false);
         var days = await FreeSlotsAsync(practitioners.Select(x => x.Id).ToList(), minutes, ct).ConfigureAwait(false);
         var address = string.Join(", ", new[] { p.AddressLine1, p.City }.Where(s => !string.IsNullOrWhiteSpace(s)));
         return ClinicResult<PublicBookingPage>.Ok(new PublicBookingPage(p.DisplayName, address.Length == 0 ? null : address, p.Phone, p.HasLogo, p.TimeZone, minutes,
-            practitioners.Where(x => days.Any(d => d.PractitionerId == x.Id)).ToList(), days));
+            practitioners.Where(x => days.Any(d => d.PractitionerId == x.Id)).ToList(), days, p.HasCover, p.BrandColor));
+    }
+
+    /// <summary>The clinic's logo or cover photo, or an active doctor's photo, for its public booking page (only while booking is on).</summary>
+    public async Task<IResult> PublicImageAsync(string kind, Guid? practitionerId, PractitionerProfileService profiles, CancellationToken ct)
+    {
+        if (!await EnabledAsync(ct).ConfigureAwait(false))
+        {
+            return Results.NotFound();
+        }
+
+        if (practitionerId is { } id)
+        {
+            return await db.Practitioners.AsNoTracking().AnyAsync(x => x.Id == id && x.Active, ct).ConfigureAwait(false)
+                ? await profiles.PhotoAsync(id, ct).ConfigureAwait(false)
+                : Results.NotFound();
+        }
+
+        return await brand.ImageAsync(kind, ct).ConfigureAwait(false) is { } image ? Results.File(image.Content, image.ContentType) : Results.NotFound();
     }
 
     public async Task<ClinicResult<PublicBookingReceipt>> RequestAsync(PublicBookingSubmission req, CancellationToken ct)

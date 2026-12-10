@@ -29,10 +29,16 @@ public interface ITenantDirectory
 public sealed record BrandProfile(
     string DisplayName, string? LegalName, string? AddressLine1, string? AddressLine2, string? City, string? State, string? PostalCode,
     string CountryCode, string? Phone, string? Email, string? Website, string? TaxId, string TaxIdLabel, string? RegistrationNumber,
-    string? BrandColor, string? DocumentFooter, string TimeZone, bool HasLogo, bool Saved, DateTimeOffset? UpdatedAt);
+    string? BrandColor, string? DocumentFooter, string TimeZone, bool HasLogo, bool Saved, DateTimeOffset? UpdatedAt, bool HasCover = false);
+
+/// <summary>An image of the organization (logo or cover photo) with its content type.</summary>
+public sealed record BrandImage(byte[] Content, string ContentType);
 
 /// <summary>Branding for document generation in other modules (active tenant).</summary>
 public interface IBrandProfileProvider
 {
     Task<(BrandProfile Profile, byte[]? Logo)> GetAsync(CancellationToken cancellationToken);
+
+    /// <summary>The logo (<c>logo</c>) or cover photo (<c>cover</c>) of the active tenant, or null.</summary>
+    Task<BrandImage?> ImageAsync(string kind, CancellationToken cancellationToken) => Task.FromResult<BrandImage?>(null);
 }

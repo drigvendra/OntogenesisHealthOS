@@ -780,6 +780,16 @@ public sealed class ClinicOsApiTests(PostgresFixture db) : IAsyncLifetime
         Assert.Equal("₹1,00,000.00", Money.Format(10000000, "INR"));
         Assert.NotNull(PdfRenderer.UnsupportedText(doc with { Title = "बिल" }));
         Assert.Null(PdfRenderer.UnsupportedText(doc with { Title = "Facture – José Müller" }));
+
+        // A handwritten signature image and a light brand colour (header darkened for white text) render too.
+        var signed = doc with
+        {
+            Brand = brand with { BrandColor = "#FDE68A" },
+            Blocks = [.. doc.Blocks.Where(b => b is not SignatureBlock), new SignatureBlock("Dr Synthetic", "BDS", DateTimeOffset.UtcNow, "Reviewed", null, Png)],
+        };
+        var withImage = new PdfRenderer().Render(signed);
+        Assert.Null(withImage.Problem);
+        Assert.True(withImage.Pdf!.Length > result.Pdf.Length / 2);
     }
 
     /// <summary>A valid 1×1 PNG.</summary>

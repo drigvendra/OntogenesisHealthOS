@@ -1,13 +1,13 @@
 import { Alert, Button, Illustration, LogoMark, TextField } from "@healthos/ui-kit";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarCheck, Clock, MapPin, Phone, Stethoscope } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { CalendarCheck, Clock, GraduationCap, MapPin, Navigation, Phone, ShieldCheck, Smartphone, Stethoscope, Timer } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ApiError, api, post } from "../api";
 import { currentLocale, LanguageSwitcher, useT } from "../i18n";
 
-interface Practitioner { id: string; name: string; specialty: string }
+interface Practitioner { id: string; name: string; specialty: string; qualification?: string | null; bio?: string | null; hasPhoto?: boolean }
 interface SlotDay { day: string; practitionerId: string; slots: string[] }
-interface BookingPage { clinicName: string; address: string | null; phone: string | null; hasLogo: boolean; timeZone: string; slotMinutes: number; practitioners: Practitioner[]; days: SlotDay[] }
+interface BookingPage { clinicName: string; address: string | null; phone: string | null; hasLogo: boolean; timeZone: string; slotMinutes: number; practitioners: Practitioner[]; days: SlotDay[]; hasCover?: boolean; brandColor?: string | null }
 interface Receipt { reference: string; startsAt: string; practitionerName: string }
 
 /**
@@ -36,6 +36,7 @@ export function PublicBookingPage({ code }: { code: string }) {
   const chosen = practitioner ?? p?.practitioners[0]?.id ?? null;
   const days = useMemo(() => (p?.days ?? []).filter((d) => d.practitionerId === chosen), [p, chosen]);
   const chosenDay = days.find((d) => d.day === day) ?? days[0];
+  useBrandColor(p?.brandColor);
 
   if (page.isPending) return <Shell><p role="status" className="text-center text-text-muted">{t("Loading…")}</p></Shell>;
   if (page.error || !p) {
@@ -70,17 +71,34 @@ export function PublicBookingPage({ code }: { code: string }) {
 
   return (
     <Shell>
-      <header className="mb-6 flex items-start gap-4">
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-600 text-lg font-bold text-white" aria-hidden="true">
-          {p.clinicName.split(/\s+/).slice(0, 2).map((w) => w[0]).join("")}
-        </span>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{p.clinicName}</h1>
-          <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-text-muted">
-            {p.address ? <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" aria-hidden="true" />{p.address}</span> : null}
-            {p.phone ? <a className="inline-flex items-center gap-1 text-link" href={`tel:${p.phone.replace(/\s/g, "")}`}><Phone className="h-3.5 w-3.5" aria-hidden="true" />{p.phone}</a> : null}
-          </p>
+      <header className="mb-6 overflow-hidden rounded-2xl border border-border bg-surface-raised shadow-[var(--shadow-card)]">
+        <div className="relative h-36 bg-gradient-to-br from-brand-800 via-brand-600 to-accent-500 sm:h-44">
+          {p.hasCover ? <img src={`${base}/cover`} alt="" className="absolute inset-0 h-full w-full object-cover" /> : (
+            <div className="absolute bottom-2 right-4 rounded-2xl bg-white/90 p-1.5"><Illustration name="clinic" className="h-24 w-32" /></div>
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/45 to-transparent" aria-hidden="true" />
         </div>
+        <div className="relative px-5 pb-5">
+          <span className="-mt-9 flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-white text-lg font-bold text-brand-600 shadow-lg ring-4 ring-surface-raised">
+            {p.hasLogo ? <img src={`${base}/logo`} alt="" className="h-full w-full object-contain p-1" /> : <span aria-hidden="true">{p.clinicName.split(/\s+/).slice(0, 2).map((w) => w[0]).join("")}</span>}
+          </span>
+          <h1 className="mt-3 text-2xl font-semibold tracking-tight">{p.clinicName}</h1>
+          <p className="mt-1 text-sm text-text-muted">{t("Book your visit online in about a minute.")}</p>
+          <div className="mt-3 flex flex-wrap gap-2 text-sm">
+            {p.phone ? <a className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 font-medium hover:bg-surface-sunken" href={`tel:${p.phone.replace(/\s/g, "")}`}><Phone className="h-4 w-4 text-link" aria-hidden="true" />{p.phone}</a> : null}
+            {p.address ? (
+              <a className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 font-medium hover:bg-surface-sunken" target="_blank" rel="noreferrer"
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.clinicName}, ${p.address}`)}`}>
+                <MapPin className="h-4 w-4 text-link" aria-hidden="true" />{p.address}<Navigation className="h-3.5 w-3.5 text-text-muted" aria-hidden="true" />
+              </a>
+            ) : null}
+          </div>
+        </div>
+        <ul className="grid grid-cols-3 border-t border-border bg-surface-sunken/50 text-center text-xs text-text-muted">
+          <li className="flex flex-col items-center gap-1 px-2 py-3"><Smartphone className="h-4 w-4 text-link" aria-hidden="true" />{t("No sign-up needed")}</li>
+          <li className="flex flex-col items-center gap-1 border-x border-border px-2 py-3"><Timer className="h-4 w-4 text-link" aria-hidden="true" />{t("Takes a minute")}</li>
+          <li className="flex flex-col items-center gap-1 px-2 py-3"><ShieldCheck className="h-4 w-4 text-link" aria-hidden="true" />{t("Clinic calls to confirm")}</li>
+        </ul>
       </header>
 
       {p.practitioners.length === 0 ? (
@@ -96,22 +114,28 @@ export function PublicBookingPage({ code }: { code: string }) {
             .catch((err: unknown) => { setError(err instanceof ApiError ? err.message : t("Something went wrong. Try again.")); void page.refetch(); })
             .finally(() => setBusy(false));
         }}>
-          {p.practitioners.length > 1 ? (
-            <fieldset>
-              <legend className="mb-2 flex items-center gap-2 font-semibold"><Stethoscope className="h-4 w-4 text-link" aria-hidden="true" />{t("Who would you like to see?")}</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {p.practitioners.map((x) => (
-                  <label key={x.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 ${chosen === x.id ? "border-brand-600 bg-brand-50" : "border-border bg-surface-raised"}`}>
-                    <input type="radio" name="practitioner" className="accent-brand-600" checked={chosen === x.id} onChange={() => { setPractitioner(x.id); setDay(null); setSlot(null); }} />
-                    <span><span className="block font-medium">{x.name}</span><span className="text-xs text-text-muted">{x.specialty}</span></span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          ) : null}
+          <fieldset>
+            <legend className="mb-2 flex items-center gap-2 font-semibold"><Step n={1} /><Stethoscope className="h-4 w-4 text-link" aria-hidden="true" />{p.practitioners.length > 1 ? t("Who would you like to see?") : t("Your doctor")}</legend>
+            <div className="grid gap-3">
+              {p.practitioners.map((x) => (
+                <label key={x.id} className={`flex cursor-pointer items-start gap-4 rounded-2xl border p-4 transition ${chosen === x.id ? "border-brand-600 bg-brand-50 ring-1 ring-brand-600" : "border-border bg-surface-raised hover:border-brand-600"}`}>
+                  <input type="radio" name="practitioner" className="sr-only" checked={chosen === x.id} onChange={() => { setPractitioner(x.id); setDay(null); setSlot(null); }} />
+                  {x.hasPhoto
+                    ? <img src={`${base}/practitioners/${x.id}/photo`} alt="" className="h-16 w-16 shrink-0 rounded-2xl object-cover shadow" />
+                    : <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-600 to-accent-500 text-xl font-semibold text-white" aria-hidden="true">{x.name.replace(/^Dr\.?\s+/i, "").split(/\s+/).slice(0, 2).map((w) => w[0]).join("")}</span>}
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{x.name}</span>
+                    <span className="block text-sm text-text-muted">{x.specialty}</span>
+                    {x.qualification ? <span className="mt-1 flex items-center gap-1 text-xs text-text-muted"><GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />{x.qualification}</span> : null}
+                    {x.bio ? <span className="mt-1.5 block text-sm">{x.bio}</span> : null}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
           <fieldset>
-            <legend className="mb-2 flex items-center gap-2 font-semibold"><CalendarCheck className="h-4 w-4 text-link" aria-hidden="true" />{t("Choose a day")}</legend>
+            <legend className="mb-2 flex items-center gap-2 font-semibold"><Step n={2} /><CalendarCheck className="h-4 w-4 text-link" aria-hidden="true" />{t("Choose a day")}</legend>
             {days.length === 0 ? <p className="text-sm text-text-muted">{t("No free times in the coming days. Please call the clinic.")}</p> : (
               <div className="flex gap-2 overflow-x-auto pb-1">
                 {days.map((d) => (
@@ -126,7 +150,7 @@ export function PublicBookingPage({ code }: { code: string }) {
 
           {chosenDay ? (
             <fieldset>
-              <legend className="mb-2 flex items-center gap-2 font-semibold"><Clock className="h-4 w-4 text-link" aria-hidden="true" />{t("Choose a time")}</legend>
+              <legend className="mb-2 flex items-center gap-2 font-semibold"><Step n={3} /><Clock className="h-4 w-4 text-link" aria-hidden="true" />{t("Choose a time")}</legend>
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
                 {chosenDay.slots.map((s) => (
                   <button key={s} type="button" aria-pressed={slot === s} onClick={() => setSlot(s)}
@@ -139,7 +163,7 @@ export function PublicBookingPage({ code }: { code: string }) {
           ) : null}
 
           <fieldset className="space-y-3 rounded-xl border border-border bg-surface-raised p-4">
-            <legend className="px-1 font-semibold">{t("Your details")}</legend>
+            <legend className="flex items-center gap-2 px-1 font-semibold"><Step n={4} />{t("Your details")}</legend>
             <TextField label={t("Your name")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required maxLength={100} autoComplete="name" />
             <TextField label={t("Mobile number")} type="tel" inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required maxLength={20} autoComplete="tel" placeholder="98765 43210" />
             <TextField label={t("Reason (optional)")} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} maxLength={200} placeholder={t("e.g. toothache, check-up")} />
@@ -162,12 +186,28 @@ export function PublicBookingPage({ code }: { code: string }) {
   );
 }
 
+function Step({ n }: { n: number }) {
+  return <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white" aria-hidden="true">{n}</span>;
+}
+
+/** The clinic's own colour on its booking page. */
+function useBrandColor(color: string | null | undefined) {
+  useEffect(() => {
+    const root = document.documentElement.style;
+    if (!color || !/^#[0-9a-fA-F]{6}$/.test(color)) return;
+    root.setProperty("--color-brand-600", color);
+    root.setProperty("--color-brand-500", `color-mix(in oklch, ${color} 80%, white)`);
+    root.setProperty("--color-brand-800", `color-mix(in oklch, ${color} 78%, black)`);
+    return () => ["--color-brand-500", "--color-brand-600", "--color-brand-800"].forEach((v) => root.removeProperty(v));
+  }, [color]);
+}
+
 function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-surface font-sans text-text">
       <div className="h-1.5 bg-gradient-to-r from-brand-600 to-accent-500" />
-      <main className="mx-auto w-full max-w-xl px-4 py-8">
-        <div className="mb-6 flex justify-end"><LanguageSwitcher /></div>
+      <main className="mx-auto w-full max-w-2xl px-4 py-6">
+        <div className="mb-4 flex justify-end"><LanguageSwitcher /></div>
         {children}
         <p className="mt-10 flex items-center justify-center gap-2 text-xs text-text-muted"><LogoMark size={16} /> HealthOS</p>
       </main>

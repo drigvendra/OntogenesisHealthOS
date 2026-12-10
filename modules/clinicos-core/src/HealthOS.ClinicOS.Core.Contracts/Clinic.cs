@@ -144,6 +144,9 @@ public interface IClinicRecords
 
     /// <summary>The member's practitioner profile in this clinic, if they have one (for names and registration numbers on documents).</summary>
     Task<PractitionerRef?> PractitionerForUserAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult<PractitionerRef?>(null);
+
+    /// <summary>The practitioner's own handwritten signature image (PNG/JPEG) for documents they signed, or null.</summary>
+    Task<byte[]?> PractitionerSignatureImageAsync(Guid practitionerId, CancellationToken cancellationToken) => Task.FromResult<byte[]?>(null);
 }
 
 /// <summary>Clinic-level preferences the UI needs (from configuration).</summary>

@@ -14,7 +14,7 @@ import {
   ApiError, api, download, loginUrl, post, put, type Appointment, type ClinicCapabilities, type ClinicSummary, type DuplicateCandidate, type Encounter, type FollowUp,
   type Invoice, type InvoiceSummary, type Patient, type PatientChart, type PatientSummary, type Practitioner, type Receipt as ReceiptData,
 } from "../api";
-import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
+import { formatDate, QueryState, shrinkPhoto, SubmitError, useApi, useSubmit } from "../common";
 import { currentLocale, useT } from "../i18n";
 import { SpecialtyLinks } from "./Specialty";
 import { AllergyCard, PrescriptionSection } from "./Prescriptions";
@@ -24,6 +24,7 @@ import { MergedNotice, MergedRecordsCard } from "./Merge";
 import { DemoDataCard } from "./Demo";
 import { SetupBanner } from "./Setup";
 import { ExportButton } from "./Reports";
+import { DoctorCards, ProfileEditor } from "./Practitioners";
 
 const API = "/api/clinicos";
 const useCaps = () => useApi<ClinicCapabilities>(`${API}/me`).data;
@@ -179,21 +180,6 @@ export function ClinicHomePage() {
       </div>
     </div>
   );
-}
-
-/** Shrinks a camera picture to at most 512 px as JPEG before upload (keeps the original if the browser cannot). */
-async function shrinkPhoto(file: File): Promise<Blob> {
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, 512 / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("no image"))), "image/jpeg", 0.85));
-  } catch {
-    return file;
-  }
 }
 
 /** The patient's photo (or initials), with "Add photo" from the camera or a file and "Remove" for members who register patients. */
@@ -956,29 +942,26 @@ function Total({ label, strong, children }: { label: string; strong?: boolean; c
 
 export function PractitionersPage() {
   const caps = useCaps();
+  const t = useT();
   const list = useApi<Practitioner[]>(`${API}/practitioners?all=true`);
   const [hoursFor, setHoursFor] = useState<Practitioner | null>(null);
+  const [editing, setEditing] = useState<Practitioner | null>(null);
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label="Clinic" />
-      <PageHeader icon={<Stethoscope />} tone="teal" illustration="team" tips={["Add doctors and dentists", "Set weekly working hours and breaks", "Record leave and time off"]} title="Practitioners" description="Members who see patients. Only an encounter's practitioner can sign its note." />
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <Card title="Practitioners" icon={<Users />} tone="blue">
-          <QueryState error={list.error} isPending={list.isPending} label="practitioners" />
-          {list.data ? (
-            <DataTable caption="Practitioners" rows={list.data} rowKey={(p) => p.id} empty="No practitioners yet."
-              columns={[
-                { header: "Name", cell: (p) => p.displayName },
-                { header: "Specialty", cell: (p) => p.specialty },
-                { header: "Registration", cell: (p) => p.registrationNumber ?? "—" },
-                { header: "Status", cell: (p) => <Badge tone={p.active ? "success" : "neutral"}>{p.active ? "active" : "inactive"}</Badge> },
-                { header: "Action", cell: (p) => <Button variant="secondary" onClick={() => setHoursFor(p)}>Working hours</Button> },
-              ]} />
-          ) : null}
-        </Card>
-        {hoursFor
-          ? <WorkingHoursEditor key={hoursFor.id} practitionerId={hoursFor.id} name={hoursFor.displayName} canEdit={!!caps?.managePractitioners} onClose={() => setHoursFor(null)} />
-          : caps?.managePractitioners ? <AddPractitioner /> : null}
+      <PageHeader icon={<Stethoscope />} tone="teal" illustration="team" tips={[t("Photos and introductions for patients"), t("Weekly working hours and breaks"), t("Each doctor's own signature on prints")]} title={t("Doctors and practitioners")}
+        description={t("The people who see patients. Photos and introductions appear on your online booking page; only an encounter's practitioner can sign its note.")} />
+      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+        <div className="space-y-4">
+          <QueryState error={list.error} isPending={list.isPending} label={t("practitioners")} />
+          {list.data?.length === 0 ? <EmptyState illustration="team" icon={<Stethoscope />} title={t("No practitioners yet")} description={t("Add the first doctor with the form on the right.")} /> : null}
+          {list.data ? <DoctorCards list={list.data} canManage={!!caps?.managePractitioners} onHours={(p) => { setEditing(null); setHoursFor(p); }} onEdit={(p) => { setHoursFor(null); setEditing(p); }} /> : null}
+        </div>
+        <div className="space-y-6">
+          {editing ? <ProfileEditor key={editing.id} practitioner={editing} onClose={() => setEditing(null)} /> : null}
+          {hoursFor ? <WorkingHoursEditor key={hoursFor.id} practitionerId={hoursFor.id} name={hoursFor.displayName} canEdit={!!caps?.managePractitioners} onClose={() => setHoursFor(null)} /> : null}
+          {!editing && !hoursFor && caps?.managePractitioners ? <AddPractitioner /> : null}
+        </div>
       </div>
     </div>
   );

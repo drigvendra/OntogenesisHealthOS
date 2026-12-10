@@ -1,13 +1,13 @@
 import { Alert, Badge, Button, Card, HelpPanel, PageHeader, SelectField, TextField } from "@healthos/ui-kit";
-import { ImageUp, Palette, Stamp, Trash2 } from "lucide-react";
+import { Image as ImageIcon, ImageUp, Palette, Stamp, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, put } from "../api";
-import { QueryState, SubmitError, useApi, useSubmit } from "../common";
+import { QueryState, shrinkPhoto, SubmitError, uploadImage, useApi, useSubmit } from "../common";
 
 export interface BrandProfile {
   displayName: string; legalName: string | null; addressLine1: string | null; addressLine2: string | null; city: string | null; state: string | null;
   postalCode: string | null; countryCode: string; phone: string | null; email: string | null; website: string | null; taxId: string | null; taxIdLabel: string;
-  registrationNumber: string | null; brandColor: string | null; documentFooter: string | null; timeZone: string; hasLogo: boolean; saved: boolean; updatedAt: string | null;
+  registrationNumber: string | null; brandColor: string | null; documentFooter: string | null; timeZone: string; hasLogo: boolean; saved: boolean; updatedAt: string | null; hasCover?: boolean;
 }
 
 const PROFILE = "/api/core/tenancy/profile";
@@ -21,7 +21,7 @@ const IN_STATES = [
   "Uttar Pradesh", "Uttarakhand", "West Bengal",
 ];
 
-type Form = Record<Exclude<keyof BrandProfile, "hasLogo" | "saved" | "updatedAt" | "taxIdLabel">, string>;
+type Form = Record<Exclude<keyof BrandProfile, "hasLogo" | "hasCover" | "saved" | "updatedAt" | "taxIdLabel">, string>;
 
 const toForm = (p: BrandProfile): Form => ({
   displayName: p.displayName, legalName: p.legalName ?? "", addressLine1: p.addressLine1 ?? "", addressLine2: p.addressLine2 ?? "", city: p.city ?? "",
@@ -112,6 +112,7 @@ export function BrandingPage() {
               <Letterhead form={form} logoUrl={p.hasLogo ? `${LOGO}?v=${logoVersion}` : null} />
             </Card>
             <LogoCard profile={p} onChanged={() => setLogoVersion((v) => v + 1)} />
+            <CoverCard profile={p} />
             <HelpPanel title="Languages on PDFs">
               PDF documents are printed in Latin script. Names or text in Devanagari and other scripts can't be printed as PDF yet; for those, use the
               browser print view of the document.
@@ -189,6 +190,39 @@ function LogoCard({ profile, onChanged }: { profile: BrandProfile; onChanged: ()
           {profile.hasLogo ? (
             <Button variant="ghost" icon={<Trash2 />} disabled={remove.busy}
               onClick={() => void remove.run(null, () => api(LOGO, { method: "DELETE" })).then((ok) => { if (ok) onChanged(); })}>Remove logo</Button>
+          ) : null}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** The clinic's cover photo: reception, building or team. Shown on the home page and the public booking page. */
+function CoverCard({ profile }: { profile: BrandProfile }) {
+  const s = useSubmit([PROFILE, "/api/core/tenancy/brand"], "Cover photo updated");
+  const remove = useSubmit([PROFILE, "/api/core/tenancy/brand"], "Cover photo removed");
+  return (
+    <Card title="Cover photo" icon={<ImageIcon />} tone="teal" description="A wide photo of your reception, building or team. It welcomes your staff on the home page and patients on your online booking page.">
+      {!profile.saved ? <Alert tone="info" title="Save the organization details first" /> : (
+        <div className="space-y-3">
+          {profile.hasCover ? (
+            <img src={`/api/core/tenancy/brand/cover?v=${encodeURIComponent(profile.updatedAt ?? "")}`} alt="Current cover photo" className="aspect-[3/1] w-full rounded-xl object-cover ring-1 ring-border" />
+          ) : (
+            <div className="flex aspect-[3/1] w-full items-center justify-center rounded-xl border-2 border-dashed border-border text-sm text-text-muted">No cover photo yet</div>
+          )}
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface-raised px-4 py-2 text-sm font-medium hover:bg-surface-sunken">
+            <ImageUp className="h-4 w-4" aria-hidden="true" />{profile.hasCover ? "Change cover photo" : "Upload a cover photo"}
+            <input type="file" accept="image/png,image/jpeg" className="sr-only" disabled={s.busy}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void (async () => { const img = await shrinkPhoto(file, 1600); await s.run(null, () => uploadImage(`${PROFILE}/cover`, img, "cover.jpg")); })();
+              }} />
+          </label>
+          <p className="text-xs text-text-muted">Landscape, at least 1200 px wide. Large photos are made smaller automatically. Use photos you own; avoid patients' faces.</p>
+          <SubmitError error={s.error ?? remove.error} />
+          {profile.hasCover ? (
+            <Button variant="ghost" icon={<Trash2 />} disabled={remove.busy} onClick={() => void remove.run(null, () => api(`${PROFILE}/cover`, { method: "DELETE" }))}>Remove cover photo</Button>
           ) : null}
         </div>
       )}

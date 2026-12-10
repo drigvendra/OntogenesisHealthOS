@@ -125,6 +125,8 @@ public sealed class TenancyDbContext(DbContextOptions<TenancyDbContext> options)
             e.Property(x => x.TimeZone).HasColumnName("time_zone");
             e.Property(x => x.Logo).HasColumnName("logo");
             e.Property(x => x.LogoContentType).HasColumnName("logo_content_type");
+            e.Property(x => x.Cover).HasColumnName("cover");
+            e.Property(x => x.CoverContentType).HasColumnName("cover_content_type");
             e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
             e.Property(x => x.UpdatedBy).HasColumnName("updated_by");
         });

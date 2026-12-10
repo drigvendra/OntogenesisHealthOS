@@ -32,12 +32,14 @@ public sealed class BrandProfileRow
     public required string TimeZone { get; set; }
     public byte[]? Logo { get; set; }
     public string? LogoContentType { get; set; }
+    public byte[]? Cover { get; set; }
+    public string? CoverContentType { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public Guid UpdatedBy { get; set; }
 }
 
 /// <summary>What the application frame shows: name, brand colour and whether a logo exists (version for caching).</summary>
-public sealed record AppBrand(string DisplayName, string? BrandColor, bool HasLogo, DateTimeOffset? UpdatedAt);
+public sealed record AppBrand(string DisplayName, string? BrandColor, bool HasLogo, DateTimeOffset? UpdatedAt, bool HasCover = false);
 
 public sealed record UpdateBrandProfileRequest(
     string DisplayName, string? LegalName, string? AddressLine1, string? AddressLine2, string? City, string? State, string? PostalCode,
@@ -51,6 +53,7 @@ public sealed record UpdateBrandProfileRequest(
 internal sealed partial class BrandProfileService(TenancyDbContext db, IRequestContext ctx, TimeProvider clock) : IBrandProfileProvider
 {
     public const int MaxLogoBytes = 256 * 1024;
+    public const int MaxCoverBytes = 1024 * 1024;
 
     [GeneratedRegex(@"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")]
     private static partial Regex Gstin();
@@ -71,10 +74,23 @@ internal sealed partial class BrandProfileService(TenancyDbContext db, IRequestC
 
     public async Task<(BrandProfile Profile, byte[]? Logo)> GetAsync(CancellationToken cancellationToken)
     {
-        var row = await db.Set<BrandProfileRow>().AsNoTracking().SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        if (row is not null)
+        // Everything except the cover photo, which only its own endpoint serves.
+        var found = await db.Set<BrandProfileRow>().AsNoTracking()
+            .Select(r => new
+            {
+                Row = new BrandProfileRow
+                {
+                    TenantId = r.TenantId, DisplayName = r.DisplayName, LegalName = r.LegalName, AddressLine1 = r.AddressLine1, AddressLine2 = r.AddressLine2,
+                    City = r.City, State = r.State, PostalCode = r.PostalCode, CountryCode = r.CountryCode, Phone = r.Phone, Email = r.Email, Website = r.Website,
+                    TaxId = r.TaxId, RegistrationNumber = r.RegistrationNumber, BrandColor = r.BrandColor, DocumentFooter = r.DocumentFooter, TimeZone = r.TimeZone,
+                    Logo = r.Logo, LogoContentType = r.LogoContentType, UpdatedAt = r.UpdatedAt, UpdatedBy = r.UpdatedBy,
+                },
+                HasCover = r.Cover != null,
+            })
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (found is not null)
         {
-            return (ToDto(row), row.Logo);
+            return (ToDto(found.Row) with { HasCover = found.HasCover }, found.Row.Logo);
         }
 
         var tenant = await db.Tenants.AsNoTracking().SingleAsync(t => t.Id == ctx.TenantId, cancellationToken).ConfigureAwait(false);
@@ -154,11 +170,17 @@ internal sealed partial class BrandProfileService(TenancyDbContext db, IRequestC
         return Results.Ok(ToDto(row));
     }
 
-    public async Task<IResult> SetLogoAsync(IFormFile? file, CancellationToken ct)
+    public Task<IResult> SetLogoAsync(IFormFile? file, CancellationToken ct) => SetImageAsync("logo", file, ct);
+
+    public Task<IResult> RemoveLogoAsync(CancellationToken ct) => RemoveImageAsync("logo", ct);
+
+    /// <summary>Sets the logo (PNG/JPEG, at most 256 KB) or the cover photo of the clinic (PNG/JPEG, at most 1 MB).</summary>
+    public async Task<IResult> SetImageAsync(string kind, IFormFile? file, CancellationToken ct)
     {
-        if (file is null || file.Length == 0 || file.Length > MaxLogoBytes)
+        var max = kind == "cover" ? MaxCoverBytes : MaxLogoBytes;
+        if (file is null || file.Length == 0 || file.Length > max)
         {
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["file"] = ["Upload a PNG or JPEG of at most 256 KB."] });
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["file"] = [$"Upload a PNG or JPEG of at most {(kind == "cover" ? "1 MB" : "256 KB")}."] });
         }
 
         using var ms = new MemoryStream();
@@ -173,31 +195,41 @@ internal sealed partial class BrandProfileService(TenancyDbContext db, IRequestC
         var row = await db.Set<BrandProfileRow>().SingleOrDefaultAsync(ct).ConfigureAwait(false);
         if (row is null)
         {
-            return Results.Conflict(new { title = "Save the organization profile before adding a logo." });
+            return Results.Conflict(new { title = $"Save the organization profile before adding a {(kind == "cover" ? "cover photo" : "logo")}." });
         }
 
-        (row.Logo, row.LogoContentType, row.UpdatedAt, row.UpdatedBy) = (bytes, type, clock.GetUtcNow(), ctx.UserId!.Value);
-        await db.SaveChangesWithAuditAsync(new AuditRecord("core.tenancy.brand-profile.logo-updated", "tenant", row.TenantId.ToString(),
+        if (kind == "cover") { (row.Cover, row.CoverContentType) = (bytes, type); }
+        else { (row.Logo, row.LogoContentType) = (bytes, type); }
+        (row.UpdatedAt, row.UpdatedBy) = (clock.GetUtcNow(), ctx.UserId!.Value);
+        await db.SaveChangesWithAuditAsync(new AuditRecord($"core.tenancy.brand-profile.{kind}-updated", "tenant", row.TenantId.ToString(),
             Details: new Dictionary<string, object?> { ["bytes"] = bytes.Length, ["type"] = type }), ct).ConfigureAwait(false);
         return Results.Ok(ToDto(row));
     }
 
-    public async Task<IResult> RemoveLogoAsync(CancellationToken ct)
+    public async Task<IResult> RemoveImageAsync(string kind, CancellationToken ct)
     {
-        if (await db.Set<BrandProfileRow>().SingleOrDefaultAsync(ct).ConfigureAwait(false) is not { Logo: not null } row)
+        var row = await db.Set<BrandProfileRow>().SingleOrDefaultAsync(ct).ConfigureAwait(false);
+        if (row is null || (kind == "cover" ? row.Cover : row.Logo) is null)
         {
             return Results.NotFound();
         }
 
-        (row.Logo, row.LogoContentType, row.UpdatedAt, row.UpdatedBy) = (null, null, clock.GetUtcNow(), ctx.UserId!.Value);
-        await db.SaveChangesWithAuditAsync(new AuditRecord("core.tenancy.brand-profile.logo-removed", "tenant", row.TenantId.ToString()), ct).ConfigureAwait(false);
+        if (kind == "cover") { (row.Cover, row.CoverContentType) = (null, null); }
+        else { (row.Logo, row.LogoContentType) = (null, null); }
+        (row.UpdatedAt, row.UpdatedBy) = (clock.GetUtcNow(), ctx.UserId!.Value);
+        await db.SaveChangesWithAuditAsync(new AuditRecord($"core.tenancy.brand-profile.{kind}-removed", "tenant", row.TenantId.ToString()), ct).ConfigureAwait(false);
         return Results.Ok(ToDto(row));
     }
 
-    public async Task<IResult> LogoAsync(CancellationToken ct) =>
-        await db.Set<BrandProfileRow>().AsNoTracking().Where(r => r.Logo != null).Select(r => new { r.Logo, r.LogoContentType }).SingleOrDefaultAsync(ct).ConfigureAwait(false) is { } l
-            ? Results.File(l.Logo!, l.LogoContentType!)
-            : Results.NotFound();
+    public async Task<BrandImage?> ImageAsync(string kind, CancellationToken cancellationToken) =>
+        kind == "cover"
+            ? await db.Set<BrandProfileRow>().AsNoTracking().Where(r => r.Cover != null).Select(r => new BrandImage(r.Cover!, r.CoverContentType!)).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+            : await db.Set<BrandProfileRow>().AsNoTracking().Where(r => r.Logo != null).Select(r => new BrandImage(r.Logo!, r.LogoContentType!)).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<IResult> ImageResultAsync(string kind, CancellationToken ct) =>
+        await ImageAsync(kind, ct).ConfigureAwait(false) is { } image ? Results.File(image.Content, image.ContentType) : Results.NotFound();
+
+    public Task<IResult> LogoAsync(CancellationToken ct) => ImageResultAsync("logo", ct);
 
     internal static string? Sniff(byte[] b) =>
         b.Length > 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47 && b[4] == 0x0D && b[5] == 0x0A && b[6] == 0x1A && b[7] == 0x0A ? "image/png"
@@ -206,7 +238,7 @@ internal sealed partial class BrandProfileService(TenancyDbContext db, IRequestC
 
     private static BrandProfile ToDto(BrandProfileRow r) =>
         new(r.DisplayName, r.LegalName, r.AddressLine1, r.AddressLine2, r.City, r.State, r.PostalCode, r.CountryCode, r.Phone, r.Email, r.Website,
-            r.TaxId, TaxIdLabel(r.CountryCode), r.RegistrationNumber, r.BrandColor, r.DocumentFooter, r.TimeZone, r.Logo is not null, true, r.UpdatedAt);
+            r.TaxId, TaxIdLabel(r.CountryCode), r.RegistrationNumber, r.BrandColor, r.DocumentFooter, r.TimeZone, r.Logo is not null, true, r.UpdatedAt, r.Cover is not null);
 
     public static void Map(RouteGroupBuilder g)
     {
@@ -226,7 +258,7 @@ internal sealed partial class BrandProfileService(TenancyDbContext db, IRequestC
                 }
 
                 var (p, _) = await s.GetAsync(ct);
-                return Results.Ok(new AppBrand(p.DisplayName, p.BrandColor, p.HasLogo, p.UpdatedAt));
+                return Results.Ok(new AppBrand(p.DisplayName, p.BrandColor, p.HasLogo, p.UpdatedAt, p.HasCover));
             })
             .RequireAuthenticatedUser("Members see their own organization's name, colour and logo in the application frame.");
         g.MapGet("/brand/logo", async (BrandProfileService s, IRequestContext ctx, CancellationToken ct) => ctx.TenantId is null ? Results.NotFound() : await s.LogoAsync(ct))
@@ -235,6 +267,15 @@ internal sealed partial class BrandProfileService(TenancyDbContext db, IRequestC
             .RequirePermission("core.tenancy.structure.manage")
             .DisableAntiforgery();
         g.MapDelete("/profile/logo", (BrandProfileService s, CancellationToken ct) => s.RemoveLogoAsync(ct))
+            .RequirePermission("core.tenancy.structure.manage");
+
+        // The clinic's cover photo (reception, building, team): home page banner and the public booking page.
+        g.MapGet("/brand/cover", async (BrandProfileService s, IRequestContext ctx, CancellationToken ct) => ctx.TenantId is null ? Results.NotFound() : await s.ImageResultAsync("cover", ct))
+            .RequireAuthenticatedUser("Members see their own organization's cover photo on the home page.");
+        g.MapPut("/profile/cover", (IFormFile? file, BrandProfileService s, CancellationToken ct) => s.SetImageAsync("cover", file, ct))
+            .RequirePermission("core.tenancy.structure.manage")
+            .DisableAntiforgery();
+        g.MapDelete("/profile/cover", (BrandProfileService s, CancellationToken ct) => s.RemoveImageAsync("cover", ct))
             .RequirePermission("core.tenancy.structure.manage");
     }
 }

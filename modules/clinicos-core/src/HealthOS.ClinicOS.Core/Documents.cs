@@ -215,7 +215,7 @@ public sealed class ClinicDocuments(
 
         blocks.Add(new SignatureBlock(note.SignedByName ?? practitioner.DisplayName,
             practitioner.RegistrationNumber is null ? practitioner.Specialty : $"{practitioner.Specialty}, reg. no. {practitioner.RegistrationNumber}",
-            note.SignedAt!.Value, note.SignatureMeaning ?? "", note.SignatureSha256));
+            note.SignedAt!.Value, note.SignatureMeaning ?? "", note.SignatureSha256, await SignatureImageAsync(practitioner.Id, ct).ConfigureAwait(false)));
 
         // A visit summary is per note version: an amendment produces a new original.
         return await IssueAsync("visit-summary", note.Id, e.PatientId, $"visit-{e.Mrn}-{e.StartedAt:yyyyMMdd}-v{note.Version}.pdf",
@@ -265,7 +265,7 @@ public sealed class ClinicDocuments(
 
         blocks.Add(new SignatureBlock(practitioner.DisplayName,
             practitioner.RegistrationNumber is null ? practitioner.Specialty : $"{practitioner.Specialty}, reg. no. {practitioner.RegistrationNumber}",
-            rx.SignedAt.Value, rx.SignatureMeaning ?? "", rx.SignatureSha256));
+            rx.SignedAt.Value, rx.SignatureMeaning ?? "", rx.SignatureSha256, await SignatureImageAsync(practitioner.Id, ct).ConfigureAwait(false)));
         return await IssueAsync("prescription", rx.Id, rx.PatientId, $"{rx.Number}.pdf",
             new PrintDocument("Prescription", rx.Number, b, blocks, await PaperAsync(ct).ConfigureAwait(false), null, tz), ct).ConfigureAwait(false);
     }
@@ -357,6 +357,9 @@ public sealed class ClinicDocuments(
 
         return ClinicResult<GeneratedPdf>.Ok(new GeneratedPdf(pdf, fileName, true));
     }
+
+    private async Task<byte[]?> SignatureImageAsync(Guid practitionerId, CancellationToken ct) =>
+        await db.Set<PractitionerProfile>().AsNoTracking().Where(p => p.PractitionerId == practitionerId).Select(p => p.Signature).SingleOrDefaultAsync(ct).ConfigureAwait(false);
 
     private async Task<(PrintBrand Brand, string TimeZone)> BrandAsync(CancellationToken ct)
     {

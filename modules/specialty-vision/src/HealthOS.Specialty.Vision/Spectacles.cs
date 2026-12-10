@@ -296,7 +296,8 @@ public sealed class SpectacleService(
         blocks.Add(new ParagraphBlock(rx.Kind == PrescriptionKinds.ContactLenses
             ? "Powers in dioptres (D), base curve and diameter in mm, as written by the prescriber. Follow the wearing and replacement schedule and the lens care instructions; remove the lenses and seek care at once if an eye becomes red or painful or your vision changes."
             : "Powers in dioptres (D), minus-cylinder or plus-cylinder as written by the prescriber. Have your eyes checked again before the date above, or sooner if your vision changes.", Muted: true));
-        blocks.Add(new SignatureBlock(signer, qualification, rx.SignedAt, rx.SignatureMeaning, rx.SignatureSha256));
+        var signatureImage = practitioner is null ? null : await clinic.PractitionerSignatureImageAsync(practitioner.Id, ct).ConfigureAwait(false);
+        blocks.Add(new SignatureBlock(signer, qualification, rx.SignedAt, rx.SignatureMeaning, rx.SignatureSha256, signatureImage));
 
         var paper = (await settings.GetAsync("clinicos.documents.paperSize", null, ct).ConfigureAwait(false)).Value.GetString() == "A5" ? PaperSize.A5 : PaperSize.A4;
         var banner = options.Value.Banner;

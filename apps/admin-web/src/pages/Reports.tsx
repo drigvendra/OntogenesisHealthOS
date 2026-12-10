@@ -6,18 +6,18 @@ import { QueryState, useApi } from "../common";
 import { currentLocale, useT } from "../i18n";
 import { money } from "./Clinic";
 
-interface DayFigures { day: string; invoicedMinor: number; collectedMinor: number; newPatients: number; appointments: number; visits: number }
-interface MethodFigures { method: string; collectedMinor: number; payments: number }
-interface TreatmentFigures { treatment: string; quantity: number; amountMinor: number }
-interface PractitionerFigures { practitionerId: string; name: string; visits: number; appointments: number; invoicedMinor: number }
-interface AgeingBucket { bucket: string; invoices: number; outstandingMinor: number }
-interface Analytics {
+export interface DayFigures { day: string; invoicedMinor: number; collectedMinor: number; newPatients: number; appointments: number; visits: number }
+export interface MethodFigures { method: string; collectedMinor: number; payments: number }
+export interface TreatmentFigures { treatment: string; quantity: number; amountMinor: number }
+export interface PractitionerFigures { practitionerId: string; name: string; visits: number; appointments: number; invoicedMinor: number }
+export interface AgeingBucket { bucket: string; invoices: number; outstandingMinor: number }
+export interface Analytics {
   from: string; to: string; timeZone: string; currency: string; invoicedMinor: number; collectedMinor: number; discountMinor: number; taxMinor: number;
   newPatients: number; appointments: number; visits: number; completed: number; cancelled: number; noShows: number; noShowPercent: number; outstandingMinor: number;
   days: DayFigures[]; methods: MethodFigures[]; treatments: TreatmentFigures[]; practitioners: PractitionerFigures[]; appointmentStatuses: Record<string, number>; ageing: AgeingBucket[];
 }
 
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const shortDay = (s: string) => {
   const [y, m, d] = s.split("-").map(Number);

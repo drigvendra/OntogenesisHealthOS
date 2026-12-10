@@ -107,6 +107,12 @@ public sealed class PdfRenderer : IPdfRenderer
         (section.PageSetup.LeftMargin, section.PageSetup.RightMargin, section.PageSetup.TopMargin, section.PageSetup.BottomMargin) = (margin, margin, margin, Unit.FromCentimeter(2.2));
         var width = section.PageSetup.PageWidth - section.PageSetup.LeftMargin - section.PageSetup.RightMargin;
 
+        // A strip of the clinic's colour across the top of the page.
+        var strip = section.AddParagraph();
+        strip.Format.Font.Size = 3;
+        strip.Format.Shading.Color = accent;
+        strip.Format.SpaceAfter = 10;
+
         if (d.Banner is not null)
         {
             var banner = section.AddParagraph(d.Banner);
@@ -155,18 +161,24 @@ public sealed class PdfRenderer : IPdfRenderer
         var title = hr.Cells[2].AddParagraph(d.Title.ToUpperInvariant());
         title.Format.Alignment = ParagraphAlignment.Right;
         title.Format.Font.Bold = true;
-        title.Format.Font.Size = baseSize + 3;
+        title.Format.Font.Size = baseSize + 4;
+        title.Format.Font.Color = accent;
         if (d.Reference is not null)
         {
-            var reference = hr.Cells[2].AddParagraph(d.Reference);
+            var reference = hr.Cells[2].AddParagraph();
             reference.Format.Alignment = ParagraphAlignment.Right;
-            reference.Format.Font.Color = muted;
+            reference.Format.SpaceBefore = 3;
+            var refText = reference.AddFormattedText(" " + d.Reference + " ");
+            refText.Font.Bold = true;
+            refText.Font.Color = Darken(accent);
+            refText.Font.Size = baseSize;
+            reference.Format.Shading.Color = Tint(accent, 0.10);
         }
 
         var rule = section.AddParagraph();
-        rule.Format.Borders.Bottom.Color = accent;
-        rule.Format.Borders.Bottom.Width = 1.5;
-        rule.Format.SpaceAfter = 10;
+        rule.Format.Borders.Bottom.Color = Tint(accent, 0.45);
+        rule.Format.Borders.Bottom.Width = 0.75;
+        rule.Format.SpaceAfter = 12;
 
         foreach (var block in d.Blocks)
         {
@@ -177,8 +189,10 @@ public sealed class PdfRenderer : IPdfRenderer
         var footer = section.Footers.Primary.AddParagraph();
         footer.Format.Font.Size = baseSize - 1.5;
         footer.Format.Font.Color = muted;
-        footer.Format.Borders.Top.Color = new Color(0xD1, 0xD5, 0xDB);
-        footer.Format.Borders.Top.Width = 0.5;
+        footer.Format.Alignment = ParagraphAlignment.Center;
+        footer.Format.Borders.Top.Color = Tint(accent, 0.45);
+        footer.Format.Borders.Top.Width = 0.75;
+        footer.Format.Borders.DistanceFromTop = 4;
         if (!string.IsNullOrWhiteSpace(d.Brand.Footer))
         {
             footer.AddText(d.Brand.Footer + "  ·  ");
@@ -199,10 +213,14 @@ public sealed class PdfRenderer : IPdfRenderer
                 var hp = section.AddParagraph(h.Text);
                 hp.Format.Font.Bold = true;
                 hp.Format.Font.Size = size + 1.5;
-                hp.Format.Font.Color = accent;
+                hp.Format.Font.Color = Darken(accent);
                 hp.Format.SpaceBefore = 10;
-                hp.Format.SpaceAfter = 4;
+                hp.Format.SpaceAfter = 5;
                 hp.Format.KeepWithNext = true;
+                hp.Format.Borders.Left.Color = accent;
+                hp.Format.Borders.Left.Width = 2.5;
+                hp.Format.Borders.DistanceFromLeft = 5;
+                hp.Format.LeftIndent = Unit.FromPoint(7.5);
                 break;
             case ParagraphBlock p:
                 foreach (var line in p.Text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
@@ -216,6 +234,8 @@ public sealed class PdfRenderer : IPdfRenderer
             case FactsBlock f:
                 var ft = section.AddTable();
                 ft.Borders.Visible = false;
+                ft.Shading.Color = Tint(accent, 0.06);
+                ft.LeftPadding = ft.RightPadding = Unit.FromPoint(6);
                 for (var i = 0; i < 2; i++)
                 {
                     ft.AddColumn(width * 0.16);
@@ -225,7 +245,8 @@ public sealed class PdfRenderer : IPdfRenderer
                 for (var i = 0; i < f.Facts.Count; i += 2)
                 {
                     var row = ft.AddRow();
-                    row.TopPadding = 1.5;
+                    row.TopPadding = i == 0 ? 6 : 1.5;
+                    row.BottomPadding = i + 2 >= f.Facts.Count ? 6 : 1.5;
                     for (var j = 0; j < 2 && i + j < f.Facts.Count; j++)
                     {
                         var (label, value) = f.Facts[i + j];
@@ -251,19 +272,26 @@ public sealed class PdfRenderer : IPdfRenderer
 
                 var header = table.AddRow();
                 header.HeadingFormat = true;
-                header.Shading.Color = new Color(0xF3, 0xF4, 0xF6);
+                header.Shading.Color = Strong(accent);
+                header.TopPadding = 3;
+                header.BottomPadding = 3;
+                header.Borders.Visible = false;
                 for (var i = 0; i < t.Columns.Count; i++)
                 {
                     var hp2 = header.Cells[i].AddParagraph(t.Columns[i].Header);
                     hp2.Format.Font.Bold = true;
+                    hp2.Format.Font.Color = Colors.White;
                     hp2.Format.Alignment = Map(t.Columns[i].Align);
                 }
 
+                var zebra = false;
                 foreach (var r in t.Rows)
                 {
                     var row = table.AddRow();
-                    row.TopPadding = 2;
-                    row.BottomPadding = 2;
+                    row.TopPadding = 3;
+                    row.BottomPadding = 3;
+                    if (zebra) { row.Shading.Color = new Color(0xF8, 0xFA, 0xFC); }
+                    zebra = !zebra;
                     for (var i = 0; i < t.Columns.Count && i < r.Count; i++)
                     {
                         // Line breaks within a cell: the first line is the value, further lines are smaller notes.
@@ -290,13 +318,31 @@ public sealed class PdfRenderer : IPdfRenderer
                     var vp = row.Cells[t.Columns.Count - 1].AddParagraph(value);
                     vp.Format.Alignment = ParagraphAlignment.Right;
                     lp.Format.Font.Bold = vp.Format.Font.Bold = strong;
+                    if (strong)
+                    {
+                        // The amount that matters (total, balance due) stands out in the clinic's colour.
+                        row.TopPadding = row.BottomPadding = 3;
+                        row.Cells[t.Columns.Count - 1].Shading.Color = Tint(accent, 0.12);
+                        vp.Format.Font.Color = Darken(accent);
+                        vp.Format.Font.Size = size + 1;
+                    }
                 }
 
                 section.AddParagraph().Format.SpaceAfter = 6;
                 break;
             case SignatureBlock s:
+                if (s.Image is { Length: > 0 })
+                {
+                    var ip = section.AddParagraph();
+                    ip.Format.SpaceBefore = 14;
+                    ip.Format.KeepWithNext = true;
+                    var sig = ip.AddImage("base64:" + Convert.ToBase64String(s.Image));
+                    sig.LockAspectRatio = true;
+                    sig.Height = Unit.FromCentimeter(1.3);
+                }
+
                 var sp = section.AddParagraph();
-                sp.Format.SpaceBefore = 14;
+                sp.Format.SpaceBefore = s.Image is { Length: > 0 } ? 2 : 14;
                 sp.Format.Borders.Top.Color = new Color(0xD1, 0xD5, 0xDB);
                 sp.Format.Borders.Top.Width = 0.5;
                 sp.Format.KeepTogether = true;
@@ -329,6 +375,16 @@ public sealed class PdfRenderer : IPdfRenderer
         Align.Center => ParagraphAlignment.Center,
         _ => ParagraphAlignment.Left,
     };
+
+    /// <summary>The colour mixed with white: <paramref name="amount"/> 0 is white, 1 the colour itself.</summary>
+    private static Color Tint(Color c, double amount) =>
+        new((byte)(255 - (255 - c.R) * amount), (byte)(255 - (255 - c.G) * amount), (byte)(255 - (255 - c.B) * amount));
+
+    /// <summary>The colour, darkened when it is too light for white text on it.</summary>
+    private static Color Strong(Color c) => 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B > 150 ? Darken(Darken(c)) : c;
+
+    /// <summary>A darker shade of the colour for text, so light brand colours stay readable on white.</summary>
+    private static Color Darken(Color c) => new((byte)(c.R * 0.7), (byte)(c.G * 0.7), (byte)(c.B * 0.7));
 
     private static Color? ParseColor(string? hex) =>
         hex is { Length: 7 } && hex[0] == '#' && uint.TryParse(hex.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var v)

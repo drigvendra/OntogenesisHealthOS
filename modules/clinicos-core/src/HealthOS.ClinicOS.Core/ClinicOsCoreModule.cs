@@ -38,6 +38,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         services.AddScoped<ClinicReports>();
         services.AddScoped<ClinicAnalyticsService>();
         services.AddScoped<PatientPhotoService>();
+        services.AddScoped<PractitionerProfileService>();
         services.AddScoped<ShareService>();
         services.AddScoped<BookingService>();
         services.AddScoped<SignatureService>();
@@ -149,6 +150,12 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         publicBooking.MapGet("/", async (BookingService b, CancellationToken ct) => ToResult(await b.PageAsync(ct)))
             .ResolvesTenantFromRoute("clinic")
             .AllowPublic("A clinic's own online booking page, only when the clinic switched it on: its name and contact details, practitioners and free times; no patient data.");
+        publicBooking.MapGet("/{kind:regex(^(logo|cover)$)}", (string kind, BookingService b, PractitionerProfileService profiles, CancellationToken ct) => b.PublicImageAsync(kind, null, profiles, ct))
+            .ResolvesTenantFromRoute("clinic")
+            .AllowPublic("The clinic's own logo and cover photo on its online booking page, only while online booking is on.");
+        publicBooking.MapGet("/practitioners/{id:guid}/photo", (Guid id, BookingService b, PractitionerProfileService profiles, CancellationToken ct) => b.PublicImageAsync("photo", id, profiles, ct))
+            .ResolvesTenantFromRoute("clinic")
+            .AllowPublic("Photos of the clinic's active doctors on its online booking page, only while online booking is on.");
         publicBooking.MapPost("/requests", async (PublicBookingSubmission req, BookingService b, CancellationToken ct) => ToResult(await b.RequestAsync(req, ct)))
             .ResolvesTenantFromRoute("clinic")
             .AllowPublic("Visitors ask the clinic for a free slot (when online booking is on); limited per mobile number and per hour, honeypot-protected, nothing is booked until staff confirm.");
@@ -197,6 +204,21 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         // Practitioners and appointments
         g.MapGet("/practitioners", async (bool? all, SchedulingService s, CancellationToken ct) => TypedResults.Ok(await s.PractitionersAsync(all != true, ct)))
             .RequirePermission(PatientService.ReadPermission);
+
+        // Doctor profiles: photo, introduction, qualifications and their own signature image.
+        g.MapGet("/practitioner-profiles", async (PractitionerProfileService s, CancellationToken ct) => TypedResults.Ok(await s.ListAsync(ct)))
+            .RequirePermission(PatientService.ReadPermission);
+        g.MapGet("/practitioners/{id:guid}/photo", (Guid id, PractitionerProfileService s, CancellationToken ct) => s.PhotoAsync(id, ct))
+            .RequirePermission(PatientService.ReadPermission);
+        g.MapPut("/practitioners/{id:guid}/profile", (Guid id, UpdatePractitionerProfileRequest req, ClaimsPrincipal user, PractitionerProfileService s, CancellationToken ct) => s.UpdateAsync(id, req, user, ct))
+            .RequireAuthenticatedUser("A doctor edits their own profile; others need clinicos.practitioners.manage (checked by the service).");
+        g.MapPut("/practitioners/{id:guid}/{kind:regex(^(photo|signature)$)}", (Guid id, string kind, IFormFile? file, ClaimsPrincipal user, PractitionerProfileService s, CancellationToken ct) => s.SetImageAsync(id, kind, file, user, ct))
+            .RequireAuthenticatedUser("A doctor uploads their own photo and signature; managers may upload photos only (checked by the service).")
+            .DisableAntiforgery();
+        g.MapDelete("/practitioners/{id:guid}/{kind:regex(^(photo|signature)$)}", (Guid id, string kind, ClaimsPrincipal user, PractitionerProfileService s, CancellationToken ct) => s.RemoveImageAsync(id, kind, user, ct))
+            .RequireAuthenticatedUser("A doctor or a practitioner manager removes a photo or signature (checked by the service).");
+        g.MapGet("/practitioners/{id:guid}/signature", (Guid id, ClaimsPrincipal user, PractitionerProfileService s, CancellationToken ct) => s.SignatureAsync(id, user, ct))
+            .RequireAuthenticatedUser("The doctor and practitioner managers see the signature image that will be printed (checked by the service).");
 
         g.MapGet("/practitioners/candidates", async (SchedulingService s, CancellationToken ct) => TypedResults.Ok(await s.CandidatesAsync(ct)))
             .RequirePermission(SchedulingService.PractitionersPermission);

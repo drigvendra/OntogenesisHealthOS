@@ -151,3 +151,31 @@ export function Sparkline({ values, label }: { values: number[]; label: string }
     </svg>
   );
 }
+
+/**
+ * A number that counts up from zero when it first appears (about 0.8 s, easing out). Shows the final value at once for
+ * people who prefer reduced motion and where animation is unavailable; screen readers always get the final value.
+ */
+export function CountUp({ value, format = (n) => n.toLocaleString() }: { value: number; format?: (n: number) => string }) {
+  const animate = typeof window !== "undefined" && typeof window.matchMedia === "function" && typeof window.requestAnimationFrame === "function"
+    && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [shown, setShown] = useState(animate ? 0 : value);
+  useEffect(() => {
+    if (!animate) { setShown(value); return; }
+    let frame = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / 800);
+      setShown(value * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value, animate]);
+  return (
+    <>
+      <span aria-hidden="true">{format(Math.round(shown))}</span>
+      <span className="sr-only">{format(value)}</span>
+    </>
+  );
+}

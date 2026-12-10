@@ -5,7 +5,7 @@ import { useNavigate } from "react-router";
 import { useApi } from "./common";
 import { useT } from "./i18n";
 
-interface AppBrand { displayName: string; brandColor: string | null; hasLogo: boolean; updatedAt: string | null }
+export interface AppBrand { displayName: string; brandColor: string | null; hasLogo: boolean; updatedAt: string | null; hasCover?: boolean }
 interface PatientHit { id: string; mrn: string; givenName: string; familyName: string; dateOfBirth: string; sex: string }
 
 /** The signed-in member's permissions in the active tenant (empty outside a tenant). Screens use it to offer only allowed actions. */

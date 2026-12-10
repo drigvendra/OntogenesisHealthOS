@@ -44,8 +44,11 @@ public sealed record TableColumn(string Header, double WidthWeight = 1, Align Al
 /// <summary>A table with optional total rows (label in the first column span, value in the last column).</summary>
 public sealed record TableBlock(IReadOnlyList<TableColumn> Columns, IReadOnlyList<IReadOnlyList<string>> Rows, IReadOnlyList<(string Label, string Value, bool Strong)>? Totals = null) : PrintBlock;
 
-/// <summary>An electronic signature statement: who signed, when, what it means, and its fingerprint.</summary>
-public sealed record SignatureBlock(string SignedBy, string? Qualification, DateTimeOffset SignedAt, string Meaning, string? Fingerprint) : PrintBlock;
+/// <summary>
+/// An electronic signature statement: who signed, when, what it means, and its fingerprint; optionally above it the signer's
+/// own handwritten signature image (PNG/JPEG) as they uploaded it.
+/// </summary>
+public sealed record SignatureBlock(string SignedBy, string? Qualification, DateTimeOffset SignedAt, string Meaning, string? Fingerprint, byte[]? Image = null) : PrintBlock;
 
 public sealed record PrintDocument(
     string Title,

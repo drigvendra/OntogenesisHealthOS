@@ -57,3 +57,25 @@ export function SubmitError({ error }: { error: ApiError | null }) {
 export function formatDate(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString(currentLocale()) : "—";
 }
+
+/** Shrinks a picture to at most <max> px as JPEG before upload (keeps the original if the browser cannot). */
+export async function shrinkPhoto(file: File, max = 512): Promise<Blob> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("no image"))), "image/jpeg", 0.85));
+  } catch {
+    return file;
+  }
+}
+
+/** Uploads one image file to an endpoint that takes a multipart "file" field (PUT). */
+export function uploadImage(path: string, file: Blob, name = "image.jpg") {
+  const form = new FormData();
+  form.append("file", file, name);
+  return api(path, { method: "PUT", body: form });
+}
