@@ -5,7 +5,7 @@ import { Link, useParams } from "react-router";
 import { api, download, post } from "../api";
 import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
 import { NewEstimateButton, type PriceItem } from "./Estimates";
-import { useT } from "../i18n";
+import { currentLocale, useT } from "../i18n";
 import { LabOrdersCard, OpenLabOrdersCard, PerioCard } from "./DentalExtras";
 
 // ---------- types (pack APIs) ----------
@@ -28,7 +28,7 @@ const DENTAL = "/api/specialty/dental";
 
 export const dateOnly = (d: string) => {
   const [y, m, dd] = d.split("-").map(Number);
-  return new Date(y ?? 1970, (m ?? 1) - 1, dd ?? 1).toLocaleDateString();
+  return new Date(y ?? 1970, (m ?? 1) - 1, dd ?? 1).toLocaleDateString(currentLocale(), { day: "numeric", month: "short", year: "numeric" });
 };
 
 export function BackLink({ to, label }: { to: string; label: string }) {

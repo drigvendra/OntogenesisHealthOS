@@ -49,3 +49,4 @@ deploy/local/data/
 
 # Local run outputs (scripts/dev-*.sh)
 .run/
+tests/e2e/visual-output/

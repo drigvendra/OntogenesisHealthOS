@@ -32,7 +32,7 @@ const API = "/api/clinicos";
 const useCaps = () => useApi<ClinicCapabilities>(`${API}/me`).data;
 
 export function money(minor: number, currency: string): string {
-  return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(minor / 100);
+  return new Intl.NumberFormat(currentLocale(), { style: "currency", currency }).format(minor / 100);
 }
 
 const day = (iso: string) => new Date(iso).toLocaleDateString();
@@ -45,7 +45,7 @@ const isoDay = (offset: number) => {
 /** A calendar date (YYYY-MM-DD) shown without any time-zone shift. */
 const dateOnly = (d: string) => {
   const [y, m, dd] = d.split("-").map(Number);
-  return new Date(y ?? 1970, (m ?? 1) - 1, dd ?? 1).toLocaleDateString();
+  return new Date(y ?? 1970, (m ?? 1) - 1, dd ?? 1).toLocaleDateString(currentLocale(), { day: "numeric", month: "short", year: "numeric" });
 };
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const ageOf = (dob: string) => {

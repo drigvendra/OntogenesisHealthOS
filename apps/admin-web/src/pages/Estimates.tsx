@@ -1,6 +1,6 @@
 import { WhatsAppButton } from "./Share";
 import { SignButton, SignedMark, useSignatures } from "./Signature";
-import { useT } from "../i18n";
+import { currentLocale, useT } from "../i18n";
 import { ExportButton } from "./Reports";
 import { Alert, Badge, Button, Card, DataTable, EmptyState, HelpPanel, PageHeader, SelectField, TextField } from "@healthos/ui-kit";
 import { ArrowLeft, CheckCircle2, ClipboardList, FileDown, Plus, Receipt, Search, Tags, Trash2, XCircle } from "lucide-react";
@@ -24,7 +24,7 @@ const PRICES = `${API}/price-list`;
 
 const dateOnly = (d: string) => {
   const [y, m, dd] = d.split("-").map(Number);
-  return new Date(y ?? 1970, (m ?? 1) - 1, dd ?? 1).toLocaleDateString();
+  return new Date(y ?? 1970, (m ?? 1) - 1, dd ?? 1).toLocaleDateString(currentLocale(), { day: "numeric", month: "short", year: "numeric" });
 };
 
 export function EstimateStatus({ e }: { e: { status: string; expired: boolean; invoiceId: string | null } }) {

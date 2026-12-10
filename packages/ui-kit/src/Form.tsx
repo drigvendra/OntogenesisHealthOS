@@ -145,24 +145,27 @@ export function DataTable<T>({ caption, columns, rows, rowKey, empty }: {
     ) : <>{empty}</>;
   }
 
+  // Phones: each row becomes a small card with "label: value" lines (CSS only, so there is one table in the page and
+  // explicit roles keep it a table for screen readers). Tablets and up: a normal table that scrolls sideways if needed.
+  const label = "max-sm:before:w-28 max-sm:before:shrink-0 max-sm:before:pt-0.5 max-sm:before:text-[11px] max-sm:before:font-semibold max-sm:before:uppercase max-sm:before:tracking-wide max-sm:before:text-text-muted max-sm:before:content-[attr(data-label)]";
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="min-w-full text-left text-sm">
+      <table role="table" className="min-w-full text-left text-sm max-sm:block">
         <caption className="sr-only">{caption}</caption>
-        <thead className="bg-surface-sunken">
-          <tr>
+        <thead role="rowgroup" className="bg-surface-sunken max-sm:sr-only">
+          <tr role="row">
             {columns.map((c) => (
-              <th key={c.header} scope="col" className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-text-muted">
+              <th key={c.header} role="columnheader" scope="col" className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-text-muted">
                 {c.header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-border">
+        <tbody role="rowgroup" className="divide-y divide-border max-sm:block">
           {rows.map((r) => (
-            <tr key={rowKey(r)} className="transition-colors hover:bg-surface-sunken/60">
+            <tr key={rowKey(r)} role="row" className="transition-colors hover:bg-surface-sunken/60 max-sm:block max-sm:px-4 max-sm:py-3">
               {columns.map((c) => (
-                <td key={c.header} className="px-4 py-3 align-top">
+                <td key={c.header} role="cell" data-label={c.header || undefined} className={`px-4 py-3 align-top max-sm:flex max-sm:items-start max-sm:gap-3 max-sm:px-0 max-sm:py-1 max-sm:empty:hidden ${c.header ? label : ""}`}>
                   {c.cell(r)}
                 </td>
               ))}

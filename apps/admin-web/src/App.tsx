@@ -216,12 +216,13 @@ function SignedIn({ user }: { user: CurrentUser }) {
       topBar={
         <>
           {inTenant ? <BrandTheme /> : null}
-          <KeyboardShortcuts targets={goTargets} />
+          <span className="hidden lg:contents"><KeyboardShortcuts targets={goTargets} /></span>
           <CommandPalette entries={paletteEntries} searchPatients={inTenant && hasClinic && can("clinicos.patients.read")} />
-          <TenantSwitcher user={user} tenants={tenants.data ?? []} />
+          {/* With one organization its name is already in the menu; phones hide the switcher to keep the top bar on one row. */}
+          <span className={(tenants.data?.length ?? 0) > 1 ? "contents" : "hidden sm:contents"}><TenantSwitcher user={user} tenants={tenants.data ?? []} /></span>
           {inTenant ? <NotificationBell /> : null}
           <LanguageSwitcher />
-          <DensityToggle />
+          <span className="hidden sm:contents"><DensityToggle /></span>
           <ThemeToggle />
           <div className="hidden items-center gap-3 border-l border-border pl-3 2xl:flex">
             <Avatar name={name} />
@@ -326,7 +327,7 @@ function TenantSwitcher({ user, tenants }: { user: CurrentUser; tenants: TenantS
       <ShieldCheck className="h-4 w-4 text-link" aria-hidden="true" />
       <span className="sr-only 2xl:not-sr-only text-text-muted">Tenant</span>
       <select
-        className="rounded-lg border border-border bg-surface-raised px-3 py-1.5 text-sm shadow-sm"
+        className="max-w-[8.5rem] rounded-lg border border-border bg-surface-raised px-3 py-1.5 text-sm shadow-sm sm:max-w-none"
         value={user.activeTenantId ?? ""}
         onChange={(e) => void select(e.target.value)}
       >

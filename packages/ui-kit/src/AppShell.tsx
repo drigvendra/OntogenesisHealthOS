@@ -94,21 +94,26 @@ export function AppShell({
       {open ? (
         <div className="fixed inset-0 z-40 md:hidden">
           <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-          <aside aria-label="Mobile sidebar" className="absolute inset-y-0 left-0 flex w-72 flex-col bg-sidebar">
+          {/* Tapping a page in the menu opens it and closes the menu. */}
+          <aside aria-label="Mobile sidebar" className="absolute inset-y-0 left-0 flex w-[min(18rem,85vw)] flex-col overflow-y-auto bg-sidebar shadow-2xl"
+            onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }}
+            onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
             <div className="flex items-center justify-between px-5 py-5">
               {brand ?? <Logo product={productName} />}
               <button type="button" className="rounded p-1 text-sidebar-text" aria-label="Close menu" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button>
             </div>
             {nav}
+            {footer ? <div className="border-t border-white/10 px-5 py-4 text-xs text-sidebar-muted">{footer}</div> : null}
           </aside>
         </div>
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-surface-raised/90 px-4 backdrop-blur md:px-8">
-          <button type="button" className="rounded p-1.5 md:hidden" aria-label="Open menu" onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></button>
-          <div className="min-w-[12rem] flex-1">{search}</div>
-          <div className="flex min-w-0 shrink items-center justify-end gap-2">{topBar}</div>
+        {/* Phones: menu button and actions on the first row, search full width underneath. Tablets and up: one row. */}
+        <header className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface-raised/90 px-3 py-2 backdrop-blur sm:px-4 md:flex-nowrap md:px-8 md:py-0">
+          <button type="button" className="rounded p-2 md:hidden" aria-label="Open menu" onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></button>
+          {search ? <div className="order-last w-full md:order-none md:w-auto md:min-w-[12rem] md:flex-1">{search}</div> : <div className="flex-1" />}
+          <div className="ml-auto flex min-w-0 shrink items-center justify-end gap-1 sm:gap-2">{topBar}</div>
         </header>
         <main id="main" className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 md:px-8 md:py-8">
           {children}

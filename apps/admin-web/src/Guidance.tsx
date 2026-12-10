@@ -84,7 +84,7 @@ export function KeyboardShortcuts({ targets }: { targets: GoTarget[] }) {
   ];
   return (
     <>
-      <Button variant="ghost" icon={<Keyboard />} aria-label={t("Keyboard shortcuts")} title={t("Keyboard shortcuts (?)")} onClick={() => setOpen(true)} className="hidden lg:inline-flex" />
+      <Button variant="ghost" icon={<Keyboard />} aria-label={t("Keyboard shortcuts")} title={t("Keyboard shortcuts (?)")} onClick={() => setOpen(true)} />
       <Modal open={open} onClose={() => setOpen(false)} labelledBy="shortcuts-title">
         <div className="flex items-center justify-between border-b border-border px-6 py-4">
           <h2 id="shortcuts-title" className="text-lg font-semibold">{t("Keyboard shortcuts")}</h2>

@@ -55,7 +55,7 @@ export function SubmitError({ error }: { error: ApiError | null }) {
 }
 
 export function formatDate(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleString(currentLocale()) : "—";
+  return iso ? new Date(iso).toLocaleString(currentLocale(), { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "—";
 }
 
 /** Shrinks a picture to at most <max> px as JPEG before upload (keeps the original if the browser cannot). */
