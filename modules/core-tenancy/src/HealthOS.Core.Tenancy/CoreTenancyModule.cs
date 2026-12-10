@@ -48,6 +48,8 @@ public sealed partial class CoreTenancyModule : HealthOsModule
         services.AddModuleDatabase<TenancyDbContext>(Manifest.Id, TenancyDbContext.SchemaName);
         services.AddScoped<ITenantDirectory, TenantDirectory>();
         services.AddScoped<BrandProfileService>();
+        services.AddScoped<OrganizationDataExport>();
+        services.AddModuleDataExport<TenancyDbContext>(Manifest.Id, "organization");
         services.AddScoped<IBrandProfileProvider>(sp => sp.GetRequiredService<BrandProfileService>());
         services.AddScoped<ISetupContributor, TenancySetup>();
         services.AddOptions<TenancyOptions>().Bind(configuration.GetSection("Platform"));
@@ -58,6 +60,8 @@ public sealed partial class CoreTenancyModule : HealthOsModule
         MapPlatformEndpoints(endpoints.MapGroup("/api/platform/tenants").WithTags("platform.tenants"));
         var tenant = endpoints.MapGroup("/api/core/tenancy").WithTags("core.tenancy");
         MapTenantEndpoints(tenant);
+        tenant.MapGet("/export", (OrganizationDataExport export, CancellationToken ct) => export.ExportAsync(ct))
+            .RequirePermission(OrganizationDataExport.Permission);
         BrandProfileService.Map(tenant);
     }
 

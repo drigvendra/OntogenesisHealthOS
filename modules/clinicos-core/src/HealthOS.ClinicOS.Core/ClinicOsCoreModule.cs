@@ -25,6 +25,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
     public override void ConfigureServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDatabase<ClinicDbContext>(Manifest.Id, ClinicDbContext.SchemaName);
+        services.AddModuleDataExport<ClinicDbContext>(Manifest.Id, "clinic");
         services.AddScoped<ClinicNames>();
         services.AddScoped<PatientService>();
         services.AddScoped<PatientImportService>();

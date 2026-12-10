@@ -23,6 +23,7 @@ public sealed class VisionPackModule : HealthOsModule
     public override void ConfigureServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDatabase<VisionDbContext>(Manifest.Id, VisionDbContext.SchemaName);
+        services.AddModuleDataExport<VisionDbContext>(Manifest.Id, "vision");
         services.AddScoped<VisionService>();
         services.AddScoped<SpectacleService>();
         services.AddScoped<VisionDemoService>();

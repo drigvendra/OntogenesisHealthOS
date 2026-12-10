@@ -50,6 +50,7 @@ public sealed class ApiHost(PostgresFixture db, params IHealthOsModule[] extraMo
         builder.UseSetting("Workflows:SlaMonitor:Enabled", "false");
         builder.UseSetting("Notifications:Email:RunDispatcher", "false");
         builder.UseSetting("ClinicOS:Reminders:RunWorker", "false");
+        builder.UseSetting("Identity:SyncAdminRolesAtStartup", "false");
         builder.ConfigureTestServices(s =>
         {
             s.AddAuthentication().AddScheme<AuthenticationSchemeOptions, SessionHeaderAuth>(SessionHeaderAuth.Name, _ => { });

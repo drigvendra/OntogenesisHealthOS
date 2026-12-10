@@ -23,6 +23,7 @@ public sealed class DentalPackModule : HealthOsModule
     public override void ConfigureServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDatabase<DentalDbContext>(Manifest.Id, DentalDbContext.SchemaName);
+        services.AddModuleDataExport<DentalDbContext>(Manifest.Id, "dental");
         services.AddScoped<DentalService>();
         services.AddScoped<DentalImageService>();
         services.AddScoped<DentalDemoService>();

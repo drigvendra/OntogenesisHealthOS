@@ -290,6 +290,76 @@ public sealed class OperationsApiTests(PostgresFixture db) : IAsyncLifetime
     }
 
     /// <summary>Row-level security: in the other clinic's database session the rows do not exist.</summary>
+    [Fact]
+    public async Task The_owner_exports_all_of_the_clinics_data_and_nothing_of_another_clinic()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var (t, admin) = await ClinicAsync();
+        var (t2, admin2) = await ClinicAsync();
+        var mine = "Export" + Guid.NewGuid().ToString("N")[..8];
+        var theirs = "Other" + Guid.NewGuid().ToString("N")[..8];
+        await Ok<PatientDto>(await _api.As(admin, t.Id).PostAsJsonAsync("/api/clinicos/patients", new
+        {
+            givenName = "=Meera", familyName = mine, dateOfBirth = "1990-01-01", sex = "female", duplicateOverrideReason = "Synthetic test patient",
+        }, Ct), HttpStatusCode.Created);
+        await Ok<PatientDto>(await _api.As(admin2, t2.Id).PostAsJsonAsync("/api/clinicos/patients", new
+        {
+            givenName = "Ravi", familyName = theirs, dateOfBirth = "1990-01-01", sex = "male", duplicateOverrideReason = "Synthetic test patient",
+        }, Ct), HttpStatusCode.Created);
+
+        // A bulk export of health records needs a multi-factor sign-in.
+        Assert.Equal(HttpStatusCode.Forbidden, (await _api.As(admin, t.Id, mfa: false).GetAsync("/api/core/tenancy/export", Ct)).StatusCode);
+
+        var res = await _api.As(admin, t.Id).GetAsync("/api/core/tenancy/export", Ct);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal("application/zip", res.Content.Headers.ContentType?.MediaType);
+        await using var body = await res.Content.ReadAsStreamAsync(Ct);
+        using var zip = new System.IO.Compression.ZipArchive(body, System.IO.Compression.ZipArchiveMode.Read);
+        string Read(string name)
+        {
+            using var r = new StreamReader(zip.GetEntry(name)!.Open());
+            return r.ReadToEnd();
+        }
+
+        Assert.Contains("clinic/patient.csv", Read("README.txt"), StringComparison.Ordinal);
+        var patients = Read("clinic/patient.csv");
+        Assert.Contains(mine, patients, StringComparison.Ordinal);
+        Assert.Contains("'=Meera", patients, StringComparison.Ordinal);
+        Assert.DoesNotContain(theirs, patients, StringComparison.Ordinal);
+        Assert.Contains(zip.Entries, e => e.FullName.StartsWith("organization/", StringComparison.Ordinal));
+        Assert.Contains(zip.Entries, e => e.FullName.StartsWith("dental/", StringComparison.Ordinal));
+        Assert.DoesNotContain(zip.Entries.Where(e => e.FullName.EndsWith(".csv", StringComparison.Ordinal)), e => ReadEntry(e).Contains(theirs, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Existing_administrators_receive_permissions_that_new_versions_add()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var (t, admin) = await ClinicAsync();
+        await using (var conn = new NpgsqlConnection(db.AdminDatabaseConnectionString))
+        {
+            await conn.OpenAsync(Ct);
+            // As if the export permission had shipped after this clinic's administrator was appointed.
+            await PostgresFixture.Exec(conn, $"DELETE FROM core_identity.role_permission WHERE tenant_id = '{t.Id}' AND permission = 'core.tenancy.data.export'");
+        }
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await _api.As(admin, t.Id).GetAsync("/api/core/tenancy/export", Ct)).StatusCode);
+        await using (var sp = db.BuildServices())
+        await using (var scope = sp.CreateAsyncScope())
+        {
+            scope.ServiceProvider.GetRequiredService<RequestContext>().EnterPlatformScope();
+            Assert.True(await scope.ServiceProvider.GetRequiredService<AccessControl>().SyncTenantAdminRolesAsync(Ct) >= 1);
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await _api.As(admin, t.Id).GetAsync("/api/core/tenancy/export", Ct)).StatusCode);
+    }
+
+    private static string ReadEntry(System.IO.Compression.ZipArchiveEntry e)
+    {
+        using var r = new StreamReader(e.Open());
+        return r.ReadToEnd();
+    }
+
     private async Task AssertHiddenAsync(Guid otherTenant, string countSql)
     {
         await using var conn = new NpgsqlConnection(db.AppConnectionString);

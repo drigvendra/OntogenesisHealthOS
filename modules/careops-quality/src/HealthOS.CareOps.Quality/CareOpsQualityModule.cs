@@ -24,6 +24,7 @@ public sealed class CareOpsQualityModule : HealthOsModule
     public override void ConfigureServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDatabase<QualityDbContext>(Manifest.Id, QualityDbContext.SchemaName);
+        services.AddModuleDataExport<QualityDbContext>(Manifest.Id, "quality");
         services.AddScoped<MemberNames>();
         services.AddScoped<ControlledDocumentService>();
         services.AddScoped<TrainingService>();

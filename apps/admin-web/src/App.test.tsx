@@ -560,6 +560,16 @@ describe("ClinicOS", () => {
     expect(document.activeElement).toHaveAttribute("data-shortcut", "patient-search");
   });
 
+  it("lets the owner download all of the clinic's data, explaining what is inside", async () => {
+    window.history.pushState({}, "", "/organization/export");
+    mockApi({ ...base(caps()), "/api/core/identity/me/permissions": () => ({ status: 200, body: [...ALL_PERMISSIONS, "core.tenancy.data.export"] }) });
+    const { container } = renderApp();
+    expect(await screen.findByRole("heading", { name: "Export all my data" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Export all my data" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByText("Contains health information")).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+  });
+
   it("shows a friendly page for an unknown address", async () => {
     window.history.pushState({}, "", "/clinic/no-such-page");
     mockApi(base(caps()));

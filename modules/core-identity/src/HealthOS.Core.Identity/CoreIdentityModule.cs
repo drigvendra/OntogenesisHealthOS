@@ -52,6 +52,7 @@ public sealed partial class CoreIdentityModule : HealthOsModule
         services.AddScoped<IAccessControl>(sp => sp.GetRequiredService<AccessControl>());
         services.AddScoped<IOperatorAdministration>(sp => sp.GetRequiredService<AccessControl>());
         services.AddScoped<IPermissionEvaluator, PermissionEvaluator>();
+        services.AddHostedService<TenantAdminRoleSync>();
         services.AddScoped<HealthOS.Modules.Sdk.Configuration.IUserRoles, UserRoles>();
         services.AddScoped<HealthOS.Modules.Sdk.Composition.IRoleAdministration, RoleAdministration>();
     }

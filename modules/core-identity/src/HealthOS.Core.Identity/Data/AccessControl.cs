@@ -145,6 +145,39 @@ internal sealed class AccessControl(IdentityDbContext db, PermissionCatalog cata
             Details: new Dictionary<string, object?> { ["userId"] = userId }), ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Brings every tenant's system "tenant-admin" role up to date with the tenant-scoped permissions of the installed
+    /// modules: a new version can add permissions (for example a new page), and existing administrators should not have to
+    /// be appointed again to get them. Only adds, never removes. Runs in platform scope. Idempotent.
+    /// </summary>
+    public async Task<int> SyncTenantAdminRolesAsync(CancellationToken ct)
+    {
+        var codes = catalog.TenantScoped.Select(p => p.Code).ToList();
+        var roles = await db.Roles.AsNoTracking().Where(r => r.Code == TenantAdminRoleCode && r.IsSystem)
+            .Select(r => new { r.Id, r.TenantId }).ToListAsync(ct).ConfigureAwait(false);
+        var added = 0;
+        foreach (var role in roles)
+        {
+            var existing = await db.RolePermissions.AsNoTracking().Where(p => p.RoleId == role.Id).Select(p => p.Permission).ToListAsync(ct).ConfigureAwait(false);
+            var missing = codes.Except(existing, StringComparer.Ordinal).ToList();
+            if (missing.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (var code in missing)
+            {
+                db.RolePermissions.Add(new RolePermission { TenantId = role.TenantId, RoleId = role.Id, Permission = code });
+            }
+
+            await db.SaveChangesWithAuditAsync(new AuditRecord("core.identity.tenant-admin.permissions-added", "tenant", role.TenantId.ToString(),
+                Details: new Dictionary<string, object?> { ["permissions"] = string.Join(",", missing) }), ct).ConfigureAwait(false);
+            added += missing.Count;
+        }
+
+        return added;
+    }
+
     public async Task GrantPlatformOperatorAsync(Guid userId, Guid? grantedBy, CancellationToken ct)
     {
         if (!await db.PlatformOperators.AnyAsync(o => o.UserId == userId, ct).ConfigureAwait(false))

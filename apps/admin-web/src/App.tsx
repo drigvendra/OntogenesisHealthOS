@@ -1,9 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
-import {
-  ALargeSmall, AlertTriangle, Lightbulb, Globe, CalendarPlus, UserPlus, BarChart3, Blocks, Bot, Building2, FileCog, FileText, Gauge, GraduationCap, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users,
-  Building, History, ClipboardCheck, FileCheck, HeartPulse, CalendarDays, CalendarRange, Stethoscope, ListTodo, Wallet, Toothbrush, Eye, Stamp, ClipboardList, Tags, BellRing, Receipt, PackageCheck,
-} from "lucide-react";
+import { ALargeSmall, AlertTriangle, BarChart3, BellRing, Blocks, Bot, Building, Building2, CalendarDays, CalendarPlus, CalendarRange, ClipboardCheck, ClipboardList, Eye, FileArchive, FileCheck, FileCog, FileText, Gauge, Globe, GraduationCap, HeartPulse, History, KeyRound, Lightbulb, ListTodo, LogOut, Moon, PackageCheck, Receipt, ScrollText, ShieldCheck, Stamp, Stethoscope, Sun, Tags, Toothbrush, UserPlus, Users, Wallet, Workflow } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { fetchSession, loginUrl, logout, put, type CurrentUser, type NavigationItem, type TenantSummary } from "./api";
@@ -36,6 +33,7 @@ import { MessagesPage } from "./pages/Messages";
 import { ReportsPage } from "./pages/Reports";
 import { PublicBookingPage } from "./pages/PublicBooking";
 import { PublicFeedbackPage } from "./pages/PublicFeedback";
+import { DataExportPage } from "./pages/DataExport";
 import { NotFoundPage, PageErrorBoundary, SessionExpiredDialog } from "./Resilience";
 import { KeyboardShortcuts, WelcomeTour, type GoTarget } from "./Guidance";
 import { BookingRequestsPage } from "./pages/Bookings";
@@ -113,6 +111,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
             { label: t("Organization"), href: "/structure", icon: <Building2 />, perm: "core.tenancy.structure.read", tone: "slate" },
             { label: t("Members & roles"), href: "/members", icon: <Users />, perm: "core.identity.users.read", tone: "blue" },
             { label: t("Branding & documents"), href: "/organization/branding", icon: <Stamp />, perm: "core.tenancy.structure.read", tone: "rose" },
+            { label: t("Export all my data"), href: "/organization/export", icon: <FileArchive />, perm: "core.tenancy.data.export", tone: "indigo" },
           ]
         : [],
     },
@@ -255,6 +254,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
             <Route path="/structure" element={<StructurePage />} />
             <Route path="/members" element={<MembersPage />} />
             <Route path="/organization/branding" element={<BrandingPage />} />
+            <Route path="/organization/export" element={<DataExportPage />} />
             <Route path="/documents" element={<DocumentsPage />} />
             <Route path="/documents/:documentId" element={<DocumentPage />} />
             <Route path="/workflows" element={<WorkflowsPage />} />
