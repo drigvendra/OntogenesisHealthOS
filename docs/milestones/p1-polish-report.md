@@ -28,6 +28,7 @@
 | Expenses and day close | Expenses (voided with a reason, never deleted). Daily cash closing: expected cash = cash in − cash refunds − cash expenses. A difference needs a note, and a closing is final. |
 | Patient feedback | A personal WhatsApp link after a visit: one to five stars and a comment, answered once within 30 days. Patients who give 4–5 stars are then offered the clinic's review page (setting `clinicos.feedback.reviewUrl`, https only). Reports show the average, the spread of stars and recent comments. |
 | Never lose work | Notes and patient registration keep what was typed in the browser tab (not on the computer after the tab is closed) and offer "restore / discard". You are warned before leaving with unsaved changes. When the sign-in ends, a "Sign in again" box brings you back to the same page. |
+| Patient register | Clinic → Patients lists every patient, page by page (10–100 per page), with search as you type, quick filters with counts (upcoming visit, open follow-ups, balance due, not seen for 6+ months, new this month) and sorting. Each row shows last and next visit, follow-ups (overdue in red), balance due, consent and allergies, with Open and Call. Viewing the list is audited. Added after the owner's first test (`b0db620`). |
 | Export all my data | Organization → Export all my data: one ZIP with a CSV per table (clinic, dental, eye, quality, organization), photos, signatures and logos as files, and a README. It needs a multi-factor sign-in, and every export is audited. Link secrets are left out, and spreadsheet formulas are neutralised. |
 
 ### Go-live hardening
@@ -66,6 +67,9 @@
 | Day close sheet | 125 ms | 1,000 ms |
 | Patients not seen for 6 months | 107 ms | 3,000 ms |
 | Export all data (13 MB ZIP) | 2.6 s | 120 s |
+| Patient register, first page with all counts (run on `b0db620`) | 605 ms | 1,500 ms |
+| Patient register, search (`b0db620`) | 807 ms | 1,500 ms |
+| Patient register, balance due filter (`b0db620`) | 1,106 ms | 1,500 ms |
 
 The seeded data has no clinical notes, encounters or images, so the export and the lapsed-patients figure will be larger for a real clinic.
 
@@ -89,3 +93,4 @@ The seeded data has no clinical notes, encounters or images, so the export and t
 4. Type a note, reload the page, and see it restored. Press `?` for shortcuts.
 5. Organization → Export all my data, then open the ZIP in Excel.
 6. Open the app on a phone.
+7. Clinic → Patients: try the filters, search, sorting and paging. Press Back after opening a patient; the list keeps its place.
