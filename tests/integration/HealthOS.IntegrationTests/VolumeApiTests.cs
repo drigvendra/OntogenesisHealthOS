@@ -136,12 +136,12 @@ public sealed class VolumeApiTests(PostgresFixture db) : IAsyncLifetime
                    s.at - interval '3 days', {u}, s.at
             FROM generate_series(1, {Appointments}) n
             CROSS JOIN LATERAL (SELECT date_trunc('day', now()) - interval '700 days' + ((n / 140) * interval '1 day') + interval '3 hours 30 minutes' + ((n % 140) * interval '5 minutes') AS at) s
-            JOIN vp ON vp.rn = 1 + (n * 7919) % {Patients};
+            JOIN vp ON vp.rn = 1 + (n::bigint * 7919) % {Patients};
             """);
         await PostgresFixture.Exec(conn, $"""
             CREATE TEMP TABLE vi AS
             SELECT gen_random_uuid() AS id, n, vp.id AS patient_id, now() - interval '700 days' + (n * interval '1000 seconds') AS at, 50000 + (n % 40) * 25000 AS total
-            FROM generate_series(1, {Invoices}) n JOIN vp ON vp.rn = 1 + (n * 104729) % {Patients};
+            FROM generate_series(1, {Invoices}) n JOIN vp ON vp.rn = 1 + (n::bigint * 104729) % {Patients};
             INSERT INTO clinicos.invoice (id, tenant_id, number, patient_id, currency, status, total_minor, created_at, created_by, issued_at, issued_by)
             SELECT id, {t}, 'V-INV-' || n, patient_id, 'INR', 'issued', total, at, {u}, at, {u} FROM vi;
             INSERT INTO clinicos.invoice_line (id, tenant_id, invoice_id, description, quantity, unit_price_minor, amount_minor)
