@@ -42,6 +42,7 @@ public sealed class VolumeApiTests(PostgresFixture db) : IAsyncLifetime
         PostgresFixture.SkipIfUnavailable();
         var (tenant, admin) = await ClinicAsync();
         var h = _api.As(admin, tenant.Id);
+        h.Timeout = Timeout.InfiniteTimeSpan; // each screen gets its own 30 s cap below
         var practitioner = await (await h.PostAsJsonAsync("/api/clinicos/practitioners", new { userId = admin, specialty = "Dentist" }, Ct)).Content.ReadFromJsonAsync<PractitionerDto>(Ct);
         Assert.NotNull(practitioner);
 
@@ -68,7 +69,6 @@ public sealed class VolumeApiTests(PostgresFixture db) : IAsyncLifetime
         };
 
         // Every screen is measured even when one is slow (capped at 30 s each), so a single run shows all problems.
-        h.Timeout = Timeout.InfiniteTimeSpan;
         async Task<long> TimeAsync(string path, TimeSpan cap)
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
