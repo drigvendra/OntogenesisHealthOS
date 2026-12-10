@@ -37,6 +37,7 @@ import { ReportsPage } from "./pages/Reports";
 import { PublicBookingPage } from "./pages/PublicBooking";
 import { PublicFeedbackPage } from "./pages/PublicFeedback";
 import { NotFoundPage, PageErrorBoundary, SessionExpiredDialog } from "./Resilience";
+import { KeyboardShortcuts, WelcomeTour, type GoTarget } from "./Guidance";
 import { BookingRequestsPage } from "./pages/Bookings";
 import { PatientImportPage } from "./pages/Import";
 import { CalendarPage } from "./pages/Calendar";
@@ -195,6 +196,14 @@ function SignedIn({ user }: { user: CurrentUser }) {
     ...sections.flatMap((sec) => sec.items.map((i) => ({ label: i.label, href: i.href, icon: i.icon, tone: i.tone, group: sec.title ?? t("Home") }))),
   ];
   const name = user.displayName ?? user.subjectId;
+  const clinicNav = inTenant && hasClinic;
+  const goTargets: GoTarget[] = [
+    { key: "h", label: t("Home"), href: "/" },
+    ...(clinicNav && can("clinicos.patients.read") ? [{ key: "t", label: t("Today"), href: "/clinic" }, { key: "p", label: t("Patients"), href: "/clinic/patients" }] : []),
+    ...(clinicNav && can("clinicos.appointments.manage") ? [{ key: "c", label: t("Calendar"), href: "/clinic/calendar" }] : []),
+    ...(clinicNav && can("clinicos.billing.manage") ? [{ key: "b", label: t("Billing"), href: "/clinic/billing" }] : []),
+    ...(clinicNav && can("clinicos.reports.read") ? [{ key: "r", label: t("Reports"), href: "/clinic/reports" }] : []),
+  ];
   return (
     <AppShell
       productName="HealthOS"
@@ -208,6 +217,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
       topBar={
         <>
           {inTenant ? <BrandTheme /> : null}
+          <KeyboardShortcuts targets={goTargets} />
           <CommandPalette entries={paletteEntries} searchPatients={inTenant && hasClinic && can("clinicos.patients.read")} />
           <TenantSwitcher user={user} tenants={tenants.data ?? []} />
           {inTenant ? <NotificationBell /> : null}
@@ -231,6 +241,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
       }
     >
       <SessionExpiredDialog />
+      {inTenant ? <WelcomeTour name={name} /> : null}
       <PageErrorBoundary resetKey={location.pathname}>
       <Routes>
         <Route path="/" element={

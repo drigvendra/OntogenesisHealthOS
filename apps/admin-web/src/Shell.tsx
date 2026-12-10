@@ -96,7 +96,7 @@ export function PatientSearch() {
         <span className="sr-only">{t("Find a patient")}</span>
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" aria-hidden="true" />
         <input
-          type="search" role="combobox" aria-expanded={open && results.length > 0} aria-controls={listId} aria-autocomplete="list"
+          type="search" role="combobox" data-shortcut="patient-search" aria-expanded={open && results.length > 0} aria-controls={listId} aria-autocomplete="list"
           aria-activedescendant={open && results[active] ? `${listId}-${active}` : undefined}
           placeholder={t("Find a patient: name, ID or phone")} value={q}
           className="w-full rounded-lg border border-border bg-surface py-2 pl-9 pr-3 text-sm text-text placeholder:text-text-muted focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/30"

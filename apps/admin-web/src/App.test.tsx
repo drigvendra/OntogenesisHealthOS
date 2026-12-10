@@ -525,6 +525,41 @@ describe("ClinicOS", () => {
     expect(screen.getByRole("link", { name: "Sign in again" }).getAttribute("href")).toBe(`/bff/login?returnUrl=${encodeURIComponent("/clinic/encounters/e-1")}`);
   });
 
+  it("welcomes a first-time visitor with a short tour that is shown only once", async () => {
+    window.localStorage.removeItem("healthos.tour.v1");
+    mockApi(base(caps()));
+    const first = renderApp();
+    expect(await screen.findByRole("heading", { name: "Welcome to HealthOS, Synthetic Admin" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("heading", { name: "Start from Today" })).toBeInTheDocument();
+    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+    expect(screen.queryByRole("heading", { name: "Help is always nearby" })).not.toBeInTheDocument();
+    first.unmount();
+
+    mockApi(base(caps()));
+    renderApp();
+    await screen.findByRole("link", { name: "Organization" });
+    expect(screen.queryByRole("heading", { name: /Welcome to HealthOS/ })).not.toBeInTheDocument();
+  });
+
+  it("lists keyboard shortcuts on ? and opens pages with g then a letter", async () => {
+    window.history.pushState({}, "", "/clinic/no-such-page");
+    mockApi({ ...base(caps()), "/api/clinicos/patients": () => ({ status: 200, body: [] }) });
+    renderApp();
+    await screen.findByRole("heading", { name: "We couldn't find that page" });
+    fireEvent.keyDown(window, { key: "?" });
+    expect(await screen.findByRole("heading", { name: "Keyboard shortcuts" })).toBeInTheDocument();
+    expect(screen.getByText("Go to Patients")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    fireEvent.keyDown(window, { key: "g" });
+    fireEvent.keyDown(window, { key: "p" });
+    await waitFor(() => expect(window.location.pathname).toBe("/clinic/patients"));
+    fireEvent.keyDown(window, { key: "/" });
+    expect(document.activeElement).toHaveAttribute("data-shortcut", "patient-search");
+  });
+
   it("shows a friendly page for an unknown address", async () => {
     window.history.pushState({}, "", "/clinic/no-such-page");
     mockApi(base(caps()));
