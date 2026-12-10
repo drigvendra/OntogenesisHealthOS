@@ -291,6 +291,49 @@ public sealed class OperationsApiTests(PostgresFixture db) : IAsyncLifetime
 
     /// <summary>Row-level security: in the other clinic's database session the rows do not exist.</summary>
     [Fact]
+    public async Task The_patient_register_lists_every_patient_with_filters_paging_and_nothing_of_another_clinic()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var (t, admin) = await ClinicAsync();
+        var (t2, admin2) = await ClinicAsync();
+        var h = _api.As(admin, t.Id);
+        var family = "Reg" + Guid.NewGuid().ToString("N")[..8];
+        var ids = new List<Guid>();
+        foreach (var given in new[] { "Asha", "Bina", "Chitra" })
+        {
+            ids.Add((await Ok<PatientDto>(await h.PostAsJsonAsync("/api/clinicos/patients", new
+            {
+                givenName = given, familyName = family, dateOfBirth = "1980-02-02", sex = "female", phone = "9876500001", duplicateOverrideReason = "Synthetic test patient",
+            }, Ct), HttpStatusCode.Created)).Id);
+        }
+
+        await Ok<PatientDto>(await _api.As(admin2, t2.Id).PostAsJsonAsync("/api/clinicos/patients", new
+        {
+            givenName = "Other", familyName = family, dateOfBirth = "1980-02-02", sex = "male", duplicateOverrideReason = "Synthetic test patient",
+        }, Ct), HttpStatusCode.Created);
+        await Ok<JsonElement>(await h.PostAsJsonAsync("/api/clinicos/follow-ups",
+            new CreateFollowUpRequest(ids[1], null, "Synthetic review", DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1), null), Ct), HttpStatusCode.Created);
+
+        var all = await Ok<PatientRegisterPage>(await h.GetAsync("/api/clinicos/patient-register?pageSize=10", Ct));
+        Assert.Equal(3, all.Total);
+        Assert.Equal(["Asha", "Bina", "Chitra"], all.Items.Select(i => i.GivenName));
+        Assert.DoesNotContain(all.Items, i => i.GivenName == "Other");
+        Assert.Equal(3, all.Counts["new"]);
+        Assert.Equal(1, all.Counts["follow-ups"]);
+        var bina = all.Items.Single(i => i.GivenName == "Bina");
+        Assert.Equal((1, 1), (bina.OpenFollowUps, bina.OverdueFollowUps));
+
+        var followUps = await Ok<PatientRegisterPage>(await h.GetAsync("/api/clinicos/patient-register?filter=follow-ups", Ct));
+        Assert.Equal(ids[1], Assert.Single(followUps.Items).Id);
+        var searched = await Ok<PatientRegisterPage>(await h.GetAsync("/api/clinicos/patient-register?q=chitra", Ct));
+        Assert.Equal(ids[2], Assert.Single(searched.Items).Id);
+        var second = await Ok<PatientRegisterPage>(await h.GetAsync("/api/clinicos/patient-register?sort=mrn&page=2&pageSize=10", Ct));
+        Assert.Empty(second.Items);
+        Assert.Equal(3, second.Total);
+        Assert.Equal(HttpStatusCode.BadRequest, await Status(h.GetAsync("/api/clinicos/patient-register?filter=everything", Ct)));
+    }
+
+    [Fact]
     public async Task The_owner_exports_all_of_the_clinics_data_and_nothing_of_another_clinic()
     {
         PostgresFixture.SkipIfUnavailable();

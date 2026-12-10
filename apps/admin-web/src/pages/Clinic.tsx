@@ -27,6 +27,7 @@ import { DemoDataCard } from "./Demo";
 import { SetupBanner } from "./Setup";
 import { ExportButton } from "./Reports";
 import { DoctorCards, ProfileEditor } from "./Practitioners";
+import { PatientRegisterTable } from "./PatientRegister";
 
 const API = "/api/clinicos";
 const useCaps = () => useApi<ClinicCapabilities>(`${API}/me`).data;
@@ -230,31 +231,12 @@ function Initials({ name }: { name: string }) {
 const quickAction = "inline-flex items-center gap-2 rounded-lg border border-border bg-surface-raised px-4 py-2 text-sm font-medium text-text shadow-sm hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-brand-600";
 const quickActionPrimary = "inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
 
-function PatientSearch() {
+function RegisterToggle() {
   const t = useT();
-  const [q, setQ] = useState("");
-  const [submitted, setSubmitted] = useState("");
-  const results = useApi<PatientSummary[]>(submitted.length >= 2 ? `${API}/patients?q=${encodeURIComponent(submitted)}` : null);
-  return (
-    <Card title={t("Find a patient")} icon={<Search />} tone="blue">
-      <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); setSubmitted(q.trim()); }}>
-        <div className="flex-1"><TextField label={t("Name, MRN or date of birth (YYYY-MM-DD)")} value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <Button type="submit" variant="secondary" icon={<Search />}>{t("Search")}</Button>
-      </form>
-      <QueryState error={results.error} isPending={results.isPending && submitted.length >= 2} label={t("patients")} />
-      {results.data ? (
-        <ul className="mt-4 divide-y divide-border text-sm">
-          {results.data.length === 0 ? <li className="py-2 text-text-muted">{t("No matching patients.")}</li> : null}
-          {results.data.map((p) => (
-            <li key={p.id} className="py-2">
-              <Link className="font-medium text-link hover:underline" to={`/clinic/patients/${p.id}`}>{p.familyName}, {p.givenName}</Link>
-              <span className="ml-2 text-text-muted">{p.mrn} · {t("born {date}", { date: dateOnly(p.dateOfBirth) })}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </Card>
-  );
+  const [open, setOpen] = useState(false);
+  return open
+    ? <div className="max-w-2xl space-y-2"><RegisterPatient /><Button variant="ghost" onClick={() => setOpen(false)}>{t("Close")}</Button></div>
+    : <Button icon={<UserPlus />} onClick={() => setOpen(true)}>{t("Register a patient")}</Button>;
 }
 
 // ---------- patients ----------
@@ -265,13 +247,11 @@ export function PatientsPage() {
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label={t("Clinic")} />
-      <PageHeader icon={<Users />} tone="blue" illustration="patients" tips={[t("Find any patient by name, ID or phone"), t("Register a new patient with consent"), t("Import your old patient list"), t("Merge duplicate records safely")]} title={t("Patients")} description={t("Search the register or add a new patient. Opening a patient's record is logged in the audit trail.")}
+      <PageHeader icon={<Users />} tone="blue" illustration="patients" tips={[t("Find any patient by name, ID or phone"), t("Register a new patient with consent"), t("Import your old patient list"), t("Merge duplicate records safely")]} title={t("Patients")} description={t("Every registered patient, with visits, follow-ups and balances. Opening a patient's record is logged in the audit trail.")}
         actions={caps?.importPatients ? <Link to="/clinic/patients/import" className="text-sm font-medium text-link hover:underline">{t("Import from a spreadsheet")}</Link> : undefined} />
       <SyntheticNotice />
-      <div className="grid gap-6 lg:grid-cols-2">
-        <PatientSearch />
-        {caps?.register ? <RegisterPatient /> : null}
-      </div>
+      {caps?.register ? <RegisterToggle /> : null}
+      <PatientRegisterTable />
     </div>
   );
 }

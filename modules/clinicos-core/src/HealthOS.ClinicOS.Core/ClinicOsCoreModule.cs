@@ -45,6 +45,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         services.AddScoped<StockService>();
         services.AddScoped<ExpenseService>();
         services.AddScoped<FeedbackService>();
+        services.AddScoped<PatientRegisterService>();
         services.AddScoped<ShareService>();
         services.AddScoped<BookingService>();
         services.AddScoped<SignatureService>();
@@ -90,6 +91,9 @@ public sealed class ClinicOsCoreModule : HealthOsModule
 
         // Patients
         g.MapGet("/patients", async (string? q, PatientService patients, CancellationToken ct) => TypedResults.Ok(await patients.SearchAsync(q, ct)))
+            .RequirePermission(PatientService.ReadPermission);
+        g.MapGet("/patient-register", async (string? q, string? filter, string? sort, int? page, int? pageSize, PatientRegisterService register, CancellationToken ct) =>
+                ToResult(await register.PageAsync(q, filter, sort, page, pageSize, ct)))
             .RequirePermission(PatientService.ReadPermission);
 
         g.MapPost("/patients/duplicates", async (RegisterPatientRequest req, PatientService patients, CancellationToken ct) =>

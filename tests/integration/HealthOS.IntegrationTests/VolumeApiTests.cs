@@ -55,6 +55,9 @@ public sealed class VolumeApiTests(PostgresFixture db) : IAsyncLifetime
         var somePatient = await ScalarAsync<Guid>($"SELECT id FROM clinicos.patient WHERE tenant_id = '{tenant.Id}' AND mrn = 'V-0012345'");
         var checks = new (string Name, string Path, int BudgetMs)[]
         {
+            ("Patient register (page 1, all counts)", "/api/clinicos/patient-register", 1500),
+            ("Patient register: patients with dues", "/api/clinicos/patient-register?filter=due", 1500),
+            ("Patient register: search", "/api/clinicos/patient-register?q=Synthfam77", 1500),
             ("Find a patient by name", "/api/clinicos/patients?q=Synthfam77", 800),
             ("Find a patient by phone", "/api/clinicos/patients?q=9000012345", 800),
             ("Open a patient's record", $"/api/clinicos/patients/{somePatient}", 800),

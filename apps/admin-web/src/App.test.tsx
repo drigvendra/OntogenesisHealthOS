@@ -6,7 +6,7 @@ import { ToastProvider } from "@healthos/ui-kit";
 import { App } from "./App";
 import { setLanguage } from "./i18n";
 
-type Handler = (init?: RequestInit) => { status: number; body?: unknown };
+type Handler = (init?: RequestInit, url?: string) => { status: number; body?: unknown };
 
 /** URL-aware fetch mock: unknown routes return 404 so tests notice unexpected calls. */
 /** Every tenant permission, for tests of a clinic administrator (tests of other roles pass their own list). */
@@ -22,7 +22,7 @@ function mockApi(input: Record<string, Handler>) {
   const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input.toString();
     const key = Object.keys(routes).find((k) => url === k || url.startsWith(k + "?"));
-    const { status, body } = key ? routes[key]!(init) : { status: 404 };
+    const { status, body } = key ? routes[key]!(init, url) : { status: 404 };
     return new Response(body === undefined ? null : JSON.stringify(body), { status });
   });
   vi.stubGlobal("fetch", fn);
@@ -479,6 +479,7 @@ describe("ClinicOS", () => {
     const { container } = renderApp();
 
     expect(await screen.findByText("Synthetic data only")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Register a patient" }));
     fireEvent.change(await screen.findByLabelText("Given name"), { target: { value: "Asha" } });
     fireEvent.change(screen.getByLabelText("Family name"), { target: { value: "Synthetic" } });
     fireEvent.change(screen.getByLabelText("Date of birth"), { target: { value: "1985-04-12" } });
@@ -488,6 +489,48 @@ describe("ClinicOS", () => {
     expect(screen.getByRole("link", { name: "Synthetic, Asha (P-000001)" })).toHaveAttribute("href", "/clinic/patients/p-1");
     expect(screen.getByRole("button", { name: "Register anyway" })).toBeInTheDocument();
     expect(bodies[0]).toMatchObject({ duplicateOverrideReason: null });
+    await expectNoAxeViolations(container);
+  });
+
+  it("lists every patient with status, filters with counts and pages through the register", async () => {
+    window.history.pushState({}, "", "/clinic/patients");
+    const calls: string[] = [];
+    const row = (i: number, over: Record<string, unknown> = {}) => ({
+      id: `p-${i}`, mrn: `P-00000${i}`, givenName: `Asha${i}`, familyName: "Synthetic", dateOfBirth: "1985-04-12", sex: "female", phone: "+91 90000 0000" + i,
+      registeredAt: "2026-01-01T09:00:00Z", lastVisitAt: "2026-02-01T09:00:00Z", nextAppointmentAt: null, openFollowUps: 0, overdueFollowUps: 0,
+      balanceMinor: 0, treatmentConsent: true, activeAllergies: 0, hasPhoto: false, ...over,
+    });
+    mockApi({
+      ...base(caps()),
+      "/api/clinicos/preferences": () => ({ status: 200, body: { currency: "INR", paperSize: "A4", estimateValidDays: 30, appointmentMinutes: 15, taxMode: "none" } }),
+      "/api/clinicos/patient-register": (_init, url) => {
+        calls.push(String(url));
+        const page = Number(new URL(String(url), "http://x").searchParams.get("page"));
+        return { status: 200, body: { total: 30, page, pageSize: 25,
+          counts: { all: 30, due: 1, "follow-ups": 1, upcoming: 0, lapsed: 0, new: 2 },
+          items: page === 1
+            ? [row(1, { balanceMinor: 150000, overdueFollowUps: 1, openFollowUps: 2, activeAllergies: 1 }), row(2, { treatmentConsent: false, phone: null })]
+            : [row(9)] } };
+      },
+    });
+    const { container } = renderApp();
+
+    const table = await screen.findByRole("table", { name: "Patient register" });
+    expect(within(table).getByRole("link", { name: /Asha1 Synthetic/ })).toHaveAttribute("href", "/clinic/patients/p-1");
+    expect(within(table).getByText("1 overdue · 1 open")).toBeInTheDocument();
+    expect(within(table).getByText("No consent")).toBeInTheDocument();
+    expect(within(table).getByText("Allergies")).toBeInTheDocument();
+    expect(screen.getByText("Showing 1–25 of 30")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Balance due/ })).toHaveTextContent("1");
+    expect(screen.queryByRole("button", { name: "Register a patient" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await within(await screen.findByRole("table", { name: "Patient register" })).findByText(/Asha9/)).toBeInTheDocument();
+    expect(window.location.search).toContain("page=2");
+
+    fireEvent.click(screen.getByRole("button", { name: /Balance due/ }));
+    await waitFor(() => expect(calls.at(-1)).toContain("filter=due"));
+    expect(calls.at(-1)).toContain("page=1");
     await expectNoAxeViolations(container);
   });
 
@@ -1249,6 +1292,7 @@ describe("Language", () => {
     const { container } = renderApp();
 
     expect(await screen.findByRole("heading", { name: "Patients" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Register a patient" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Language" }), { target: { value: "hi" } });
     expect(await screen.findByRole("heading", { name: "मरीज़" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "कैलेंडर" })).toBeInTheDocument();

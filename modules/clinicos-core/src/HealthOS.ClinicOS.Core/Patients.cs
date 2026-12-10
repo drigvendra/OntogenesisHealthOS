@@ -34,6 +34,20 @@ public sealed partial class PatientService(ClinicDbContext db, ClinicNames names
     [GeneratedRegex(@"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$")]
     private static partial Regex EmailPattern();
 
+    /// <summary>Patients matching a name, patient ID, phone (parts of any) or an exact date of birth (YYYY-MM-DD).</summary>
+    internal static IQueryable<Patient> Matching(IQueryable<Patient> query, string text)
+    {
+        if (DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dob))
+        {
+            return query.Where(p => p.DateOfBirth == dob);
+        }
+
+        var like = "%" + text.Replace("%", "", StringComparison.Ordinal).Replace("_", "", StringComparison.Ordinal) + "%";
+        return query.Where(p => p.Mrn == text.ToUpperInvariant() || EF.Functions.ILike(p.FamilyName, like) || EF.Functions.ILike(p.GivenName, like)
+                                || EF.Functions.ILike(p.FamilyName + " " + p.GivenName, like) || EF.Functions.ILike(p.GivenName + " " + p.FamilyName, like)
+                                || EF.Functions.ILike(p.Mrn, like) || (p.Phone != null && EF.Functions.ILike(p.Phone, like)));
+    }
+
     public async Task<IReadOnlyList<PatientSummary>> SearchAsync(string? q, CancellationToken ct)
     {
         var text = q?.Trim() ?? "";
@@ -42,18 +56,7 @@ public sealed partial class PatientService(ClinicDbContext db, ClinicNames names
             return [];
         }
 
-        var query = db.Patients.AsNoTracking().Where(p => p.MergedIntoId == null);
-        if (DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dob))
-        {
-            query = query.Where(p => p.DateOfBirth == dob);
-        }
-        else
-        {
-            var like = "%" + text.Replace("%", "", StringComparison.Ordinal).Replace("_", "", StringComparison.Ordinal) + "%";
-            query = query.Where(p => p.Mrn == text.ToUpperInvariant() || EF.Functions.ILike(p.FamilyName, like) || EF.Functions.ILike(p.GivenName, like)
-                                     || EF.Functions.ILike(p.FamilyName + " " + p.GivenName, like) || EF.Functions.ILike(p.GivenName + " " + p.FamilyName, like)
-                                     || EF.Functions.ILike(p.Mrn, like) || (p.Phone != null && EF.Functions.ILike(p.Phone, like)));
-        }
+        var query = Matching(db.Patients.AsNoTracking().Where(p => p.MergedIntoId == null), text);
 
         var rows = await query.OrderBy(p => p.FamilyName).ThenBy(p => p.GivenName).Take(50)
             .Select(p => new PatientSummary(p.Id, p.Mrn, p.GivenName, p.FamilyName, p.DateOfBirth, p.Sex)).ToListAsync(ct).ConfigureAwait(false);
