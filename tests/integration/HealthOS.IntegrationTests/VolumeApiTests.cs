@@ -67,19 +67,39 @@ public sealed class VolumeApiTests(PostgresFixture db) : IAsyncLifetime
             ("Patients not seen for 6 months", "/api/clinicos/recalls/lapsed?months=6", 3000),
         };
 
+        // Every screen is measured even when one is slow (capped at 30 s each), so a single run shows all problems.
+        h.Timeout = Timeout.InfiniteTimeSpan;
+        async Task<long> TimeAsync(string path, TimeSpan cap)
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            cts.CancelAfter(cap);
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                var res = await h.GetAsync(path, cts.Token);
+                await res.Content.ReadAsByteArrayAsync(cts.Token);
+                return res.StatusCode == HttpStatusCode.OK ? sw.ElapsedMilliseconds : -(long)res.StatusCode;
+            }
+            catch (OperationCanceledException) when (!Ct.IsCancellationRequested)
+            {
+                return long.MaxValue;
+            }
+        }
+
         var results = new List<(string Name, long Ms, int Budget)>();
         foreach (var (name, path, budget) in checks)
         {
-            Assert.Equal(HttpStatusCode.OK, (await h.GetAsync(path, Ct)).StatusCode); // warm-up (query plans, JIT)
+            var warm = await TimeAsync(path, TimeSpan.FromSeconds(30)); // warm-up (query plans, JIT)
+            if (warm is long.MaxValue or < 0)
+            {
+                results.Add((name, warm, budget));
+                continue;
+            }
+
             var times = new List<long>();
             for (var i = 0; i < 3; i++)
             {
-                var sw = Stopwatch.StartNew();
-                var res = await h.GetAsync(path, Ct);
-                await res.Content.ReadAsByteArrayAsync(Ct);
-                sw.Stop();
-                Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-                times.Add(sw.ElapsedMilliseconds);
+                times.Add(await TimeAsync(path, TimeSpan.FromSeconds(30)));
             }
 
             times.Sort();
@@ -90,12 +110,18 @@ public sealed class VolumeApiTests(PostgresFixture db) : IAsyncLifetime
         var zip = await h.GetAsync("/api/core/tenancy/export", Ct);
         var bytes = (await zip.Content.ReadAsByteArrayAsync(Ct)).LongLength;
         export.Stop();
-        Assert.Equal(HttpStatusCode.OK, zip.StatusCode);
-        results.Add(($"Export all data ({bytes / 1024 / 1024} MB zip)", export.ElapsedMilliseconds, 120_000));
+        results.Add(($"Export all data ({bytes / 1024 / 1024} MB zip)", zip.StatusCode == HttpStatusCode.OK ? export.ElapsedMilliseconds : -(long)zip.StatusCode, 120_000));
 
         Report(seed.Elapsed, results);
-        Assert.All(results, r => Assert.True(r.Ms <= r.Budget, $"{r.Name} took {r.Ms} ms (budget {r.Budget} ms)"));
+        Assert.All(results, r => Assert.True(r.Ms >= 0 && r.Ms <= r.Budget, $"{r.Name}: {Show(r.Ms)} (budget {r.Budget} ms)"));
     }
+
+    private static string Show(long ms) => ms switch
+    {
+        long.MaxValue => "over 30 s (stopped)",
+        < 0 => $"HTTP {-ms}",
+        _ => $"{ms:N0} ms",
+    };
 
     private static void Report(TimeSpan seed, List<(string Name, long Ms, int Budget)> results)
     {
@@ -104,7 +130,7 @@ public sealed class VolumeApiTests(PostgresFixture db) : IAsyncLifetime
             $"### Speed with a busy clinic's data ({Patients:N0} patients, {Appointments:N0} appointments, {Invoices:N0} invoices; seeded in {seed.TotalSeconds:N0} s)",
             "", "| Screen | Median of 3 | Budget |", "|---|---:|---:|",
         };
-        lines.AddRange(results.Select(r => $"| {r.Name} | {r.Ms:N0} ms | {r.Budget:N0} ms |"));
+        lines.AddRange(results.Select(r => $"| {r.Name} | {Show(r.Ms)} | {r.Budget:N0} ms |"));
         TestContext.Current.TestOutputHelper?.WriteLine(string.Join('\n', lines));
         if (Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY") is { Length: > 0 } summary)
         {
