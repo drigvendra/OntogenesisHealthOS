@@ -259,6 +259,72 @@ public sealed class GeneralPracticeApiTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_diagnosis_list_keeps_each_condition_once_never_deletes_and_lists_patients_by_condition()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var c = await GeneralClinicAsync();
+        var p = await PatientAsync(c);
+        var q = await PatientAsync(c);
+        var h = _api.As(c.Admin, c.Tenant);
+        Task<HttpResponseMessage> Add(Guid patient, object body) => h.PostAsJsonAsync($"/api/specialty/general/patients/{patient}/conditions", body, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await Add(p, new { name = "  " })).StatusCode);
+        var list = await Ok<List<ConditionDto>>(await Add(p, new { name = "Hypertension", since = "2019", note = "On treatment" }));
+        var htn = Assert.Single(list);
+        Assert.Equal(("Hypertension", "2019", "active"), (htn.Name, htn.Since, htn.Status));
+        // The same condition is active only once per patient (spacing and case do not matter).
+        Assert.Equal(HttpStatusCode.Conflict, (await Add(p, new { name = "  hypertension " })).StatusCode);
+        await Ok<List<ConditionDto>>(await Add(p, new { name = "Type 2 diabetes" }));
+        await Ok<List<ConditionDto>>(await Add(q, new { name = "hypertension" }));
+        await Ok<GeneralRecordDto>(await h.PostAsJsonAsync($"/api/specialty/general/patients/{q}/vitals", new { systolic = 152, diastolic = 94 }, Ct));
+
+        // Resolved, then active again; entered in error needs a reason and is final.
+        Task<HttpResponseMessage> Status(Guid id, object body) => h.PostAsJsonAsync($"/api/specialty/general/patients/{p}/conditions/{id}/status", body, Ct);
+        list = await Ok<List<ConditionDto>>(await Status(htn.Id, new { status = "resolved" }));
+        Assert.Equal("resolved", list.Single(x => x.Id == htn.Id).Status);
+        list = await Ok<List<ConditionDto>>(await Status(htn.Id, new { status = "active" }));
+        var diabetes = list.Single(x => x.Name == "Type 2 diabetes");
+        Assert.Equal(HttpStatusCode.BadRequest, (await Status(diabetes.Id, new { status = "entered-in-error" })).StatusCode);
+        list = await Ok<List<ConditionDto>>(await Status(diabetes.Id, new { status = "entered-in-error", reason = "Recorded for the wrong patient" }));
+        Assert.Equal("entered-in-error", list.Last().Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await Status(diabetes.Id, new { status = "active" })).StatusCode);
+        var record = await Ok<GeneralRecordDto>(await h.GetAsync($"/api/specialty/general/patients/{p}/record", Ct));
+        Assert.True(record.CanEditConditions);
+        Assert.Equal(["Hypertension", "Type 2 diabetes"], record.Conditions!.Select(x => x.Name));
+
+        // The clinic's counts and the patients with a condition (least recently measured first, with their latest BP).
+        var summary = await Ok<List<ConditionCountDto>>(await h.GetAsync("/api/specialty/general/conditions", Ct));
+        Assert.Equal(2, summary.Single(x => x.Name.Equals("hypertension", StringComparison.OrdinalIgnoreCase)).Patients);
+        Assert.DoesNotContain(summary, x => x.Name == "Type 2 diabetes");
+        var patients = await Ok<List<ConditionPatientDto>>(await h.GetAsync("/api/specialty/general/conditions/patients?name=Hypertension", Ct));
+        Assert.Equal([p, q], patients.Select(x => x.PatientId));
+        Assert.Equal((152, 94), (patients[1].LastSystolic!.Value, patients[1].LastDiastolic!.Value));
+
+        // Front desk can read but not change the list; another clinic sees nothing; the database keeps names and rows.
+        var (desk, deskEmail) = await NewUserAsync("desk");
+        Assert.Equal(HttpStatusCode.Created, (await h.PostAsJsonAsync("/api/core/identity/members", new { email = deskEmail }, Ct)).StatusCode);
+        var roles = await Ok<List<RoleDto>>(await h.GetAsync("/api/core/identity/roles", Ct));
+        Assert.True((await h.PostAsJsonAsync($"/api/core/identity/members/{desk}/roles", new AssignRoleRequest(roles.Single(r => r.Code == "front-desk").Id, null), Ct)).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _api.As(desk, c.Tenant).PostAsJsonAsync($"/api/specialty/general/patients/{p}/conditions", new { name = "Asthma" }, Ct)).StatusCode);
+        Assert.False((await Ok<GeneralRecordDto>(await _api.As(desk, c.Tenant).GetAsync($"/api/specialty/general/patients/{p}/record", Ct))).CanEditConditions);
+        var other = await GeneralClinicAsync();
+        var outsider = _api.As(other.Admin, other.Tenant);
+        Assert.Equal(HttpStatusCode.NotFound, (await outsider.PostAsJsonAsync($"/api/specialty/general/patients/{p}/conditions/{htn.Id}/status", new { status = "resolved" }, Ct)).StatusCode);
+        Assert.Empty(await Ok<List<ConditionPatientDto>>(await outsider.GetAsync("/api/specialty/general/conditions/patients?name=Hypertension", Ct)));
+
+        await using var conn = new NpgsqlConnection(db.AppConnectionString);
+        await conn.OpenAsync(Ct);
+        await PostgresFixture.Exec(conn, $"SET ROLE \"{db.Roles.ForModuleSchema(GeneralDbContext.SchemaName)}\"");
+        await PostgresFixture.Exec(conn, $"SET app.tenant_id = '{c.Tenant}'");
+        async Task<string> Fails(string sql) => (await Assert.ThrowsAsync<PostgresException>(() => PostgresFixture.Exec(conn, sql))).SqlState;
+        Assert.Equal("23514", await Fails($"UPDATE specialty_general.patient_condition SET name = 'Asthma' WHERE id = '{htn.Id}'"));
+        Assert.Equal("23514", await Fails($"UPDATE specialty_general.patient_condition SET status = 'active' WHERE id = '{diabetes.Id}'"));
+        Assert.Equal("42501", await Fails("DELETE FROM specialty_general.patient_condition"));
+        await PostgresFixture.Exec(conn, $"SET app.tenant_id = '{other.Tenant}'");
+        Assert.Equal(0L, await PostgresFixture.Scalar(conn, $"SELECT count(*) FROM specialty_general.patient_condition WHERE patient_id = '{p}'"));
+    }
+
+    [Fact]
     public async Task General_demo_data_adds_vital_sign_trends_once_and_signs_nothing()
     {
         PostgresFixture.SkipIfUnavailable();

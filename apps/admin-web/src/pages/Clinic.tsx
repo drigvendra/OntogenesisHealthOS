@@ -28,7 +28,7 @@ import { SetupBanner } from "./Setup";
 import { ExportButton } from "./Reports";
 import { DoctorCards, ProfileEditor } from "./Practitioners";
 import { PatientRegisterTable } from "./PatientRegister";
-import { LatestVitalsCard } from "./GeneralPractice";
+import { ConditionChips, LatestVitalsCard } from "./GeneralPractice";
 import { usePermissions } from "../Shell";
 
 const API = "/api/clinicos";
@@ -399,6 +399,7 @@ function PatientHeader({ chart: c, dental, vision, general = false, canEditPhoto
             {!consented ? <li className="inline-flex items-center gap-1.5 rounded-full bg-warning-50 px-3 py-1 text-xs font-semibold text-warning-text">{t("No consent to treatment")}</li> : null}
             {owed > 0 ? <li className="inline-flex items-center gap-1.5 rounded-full bg-warning-50 px-3 py-1 text-xs font-semibold text-warning-text">{t("Balance due {amount}", { amount: money(owed, currency) })}</li> : null}
             {p.mergedIntoId ? <li className="inline-flex items-center rounded-full bg-surface-sunken px-3 py-1 text-xs font-semibold">{t("Merged record")}</li> : null}
+            {general ? <ConditionChips patientId={p.id} /> : null}
           </ul>
         </div>
         <div className="flex flex-wrap gap-2" data-print="hide">

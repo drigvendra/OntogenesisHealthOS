@@ -1,11 +1,12 @@
 import { Alert, Badge, Button, Card, DataTable, PageHeader, SelectField, TextAreaField, TextField } from "@healthos/ui-kit";
-import { Activity, AlertTriangle, Download, FileSignature, HeartPulse, Plus, Stethoscope } from "lucide-react";
+import { Activity, AlertTriangle, Download, FileSignature, HeartPulse, ListChecks, Plus, Stethoscope } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { download, loginUrl, post } from "../api";
 import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
 import { useT } from "../i18n";
 import { InlineAsk } from "./Prescriptions";
+import { TrendChart } from "./Trends";
 import { BackLink, dateOnly } from "./Specialty";
 
 // ---------- types (general practice pack API) ----------
@@ -22,10 +23,27 @@ interface Certificate {
   days: number | null; condition: string | null; purpose: string | null; body: string | null; remarks: string | null; signedAt: string; signedByName: string | null;
   signatureMeaning: string; status: "signed" | "voided"; voidReason: string | null; voidedAt: string | null; patientName?: string | null; mrn?: string | null;
 }
+export interface Condition {
+  id: string; name: string; since: string | null; note: string | null; status: "active" | "resolved" | "entered-in-error"; recordedAt: string; recordedByName: string | null;
+  changedAt: string | null; changedByName: string | null; changeReason: string | null;
+}
 export interface GeneralRecord {
   patientId: string; patientName: string; mrn: string; ageYears: number; sex: string; vitals: VitalSigns[]; certificates: Certificate[];
-  canRecordVitals: boolean; canSignCertificates: boolean;
+  canRecordVitals: boolean; canSignCertificates: boolean; conditions?: Condition[] | null; canEditConditions?: boolean;
 }
+interface ConditionCount { name: string; patients: number }
+interface ConditionPatient {
+  patientId: string; patientName: string | null; mrn: string | null; condition: string; since: string | null; recordedAt: string;
+  lastVitalsAt: string | null; lastSystolic: number | null; lastDiastolic: number | null; lastSugarMgDl: number | null; lastSugarTiming: string | null; lastWeightKg: number | null;
+}
+
+/** Common conditions offered as suggestions while typing (any name can be entered). */
+const COMMON_CONDITIONS = [
+  "Hypertension", "Type 2 diabetes", "Type 1 diabetes", "Prediabetes", "Dyslipidaemia", "Hypothyroidism", "Hyperthyroidism", "Asthma", "COPD", "Allergic rhinitis",
+  "Coronary artery disease", "Heart failure", "Atrial fibrillation", "Chronic kidney disease", "Fatty liver disease", "Gastro-oesophageal reflux", "Irritable bowel syndrome",
+  "Osteoarthritis", "Rheumatoid arthritis", "Gout", "Low back pain", "Migraine", "Epilepsy", "Depression", "Anxiety", "Insomnia", "Obesity", "Anaemia",
+  "Vitamin D deficiency", "Vitamin B12 deficiency", "Polycystic ovary syndrome", "Benign prostatic hyperplasia", "Psoriasis", "Eczema", "Tuberculosis (on treatment)", "Pregnancy",
+];
 
 export const GENERAL = "/api/specialty/general";
 const SUGAR: Record<string, string> = { fasting: "fasting", random: "random", "post-meal": "after a meal" };
@@ -115,7 +133,9 @@ export function GeneralRecordPage() {
         <>
           <PageHeader icon={<Stethoscope />} tone="rose" title={`${t("Vitals & certificates")} · ${r.patientName}`}
             description={t("{mrn} · {age} yrs · {sex}", { mrn: r.mrn, age: r.ageYears, sex: t(r.sex) })} />
+          <ConditionsCard record={r} invalidate={[path]} />
           <Card title={t("Latest readings")} icon={<HeartPulse />} tone="rose"><LatestVitals record={r} /></Card>
+          <TrendsCard record={r} />
           {r.canRecordVitals ? <VitalsForm patientId={r.patientId} invalidate={[path]} /> : null}
           <VitalsHistory record={r} invalidate={[path]} />
           <CertificatesCard record={r} invalidate={[path, `${GENERAL}/certificates?days=30`]} />
@@ -368,7 +388,8 @@ export function GeneralHomePage() {
   return (
     <div className="space-y-6">
       <PageHeader icon={<Stethoscope />} tone="rose" title={t("Vitals & certificates")}
-        description={t("Open a patient's record to record vital signs or issue a medical certificate. Every certificate the clinic signed is listed here.")} />
+        description={t("Open a patient's record to record vital signs, conditions or a medical certificate. Here: the conditions across your clinic and every certificate signed.")} />
+      <ConditionsOverview />
       <Card title={t("Certificate register")} icon={<FileSignature />} tone="indigo"
         actions={<div className="w-40"><SelectField label={t("Period")} value={String(days)} onChange={(e) => setDays(Number(e.target.value))}>
           <option value="7">{t("Last 7 days")}</option><option value="30">{t("Last 30 days")}</option><option value="90">{t("Last 90 days")}</option><option value="366">{t("Last 12 months")}</option>
@@ -386,5 +407,164 @@ export function GeneralHomePage() {
         ) : null}
       </Card>
     </div>
+  );
+}
+
+// ---------- diagnosis list ----------
+
+/** Active conditions as chips for the patient header (empty when there are none). */
+export function ConditionChips({ patientId }: { patientId: string }) {
+  const t = useT();
+  const rec = useApi<GeneralRecord>(`${GENERAL}/patients/${patientId}/record`);
+  const active = (rec.data?.conditions ?? []).filter((c) => c.status === "active");
+  return (
+    <>
+      {active.map((c) => (
+        <li key={c.id} className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+          <span className="sr-only">{t("Condition:")} </span>{c.name}{c.since ? <span className="font-normal"> · {c.since}</span> : null}
+        </li>
+      ))}
+    </>
+  );
+}
+
+function ConditionsCard({ record, invalidate }: { record: GeneralRecord; invalidate: string[] }) {
+  const t = useT();
+  const all = record.conditions ?? [];
+  const active = all.filter((c) => c.status === "active");
+  const past = all.filter((c) => c.status !== "active");
+  const [name, setName] = useState("");
+  const [since, setSince] = useState("");
+  const [note, setNote] = useState("");
+  const add = useSubmit(invalidate, t("Condition added"));
+  const change = useSubmit(invalidate, t("Condition updated"));
+  const status = (id: string, value: Condition["status"], reason?: string) =>
+    void change.run(null, () => post(`${GENERAL}/patients/${record.patientId}/conditions/${id}/status`, { status: value, reason: reason ?? null }));
+  return (
+    <Card title={t("Conditions")} icon={<ListChecks />} tone="blue"
+      description={t("The patient's diagnosis list, as recorded by the doctor. Entries are never deleted: mark them resolved, or entered in error.")}>
+      {active.length === 0 ? <p className="text-sm text-text-muted">{t("No active conditions recorded.")}</p> : null}
+      <ul className="divide-y divide-border">
+        {active.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span>
+              <span className="font-medium">{c.name}</span>{c.since ? <span className="text-text-muted"> · {t("since {when}", { when: c.since })}</span> : null}
+              {c.note ? <span className="block text-sm text-text-muted">{c.note}</span> : null}
+              <span className="block text-xs text-text-muted">{t("Recorded {date} by {name}", { date: formatDate(c.recordedAt), name: c.recordedByName ?? "—" })}</span>
+            </span>
+            {record.canEditConditions ? (
+              <span className="flex flex-wrap items-end gap-2">
+                <Button variant="secondary" disabled={change.busy} onClick={() => status(c.id, "resolved")}>{t("Resolved")}</Button>
+                <InlineAsk label={t("Entered in error…")} field={t("Why is this entry wrong?")} confirm={t("Mark as error")} busy={change.busy}
+                  onSubmit={(reason) => status(c.id, "entered-in-error", reason)} />
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <SubmitError error={change.error} />
+      {past.length > 0 ? (
+        <details className="mt-3 text-sm">
+          <summary className="cursor-pointer font-medium text-link">{t("Past conditions and corrections ({n})", { n: past.length })}</summary>
+          <ul className="mt-2 space-y-1">
+            {past.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center gap-2">
+                <span className={c.status === "entered-in-error" ? "text-text-muted line-through" : ""}>{c.name}</span>
+                <Badge tone={c.status === "resolved" ? "success" : "neutral"}>{c.status === "resolved" ? t("Resolved") : t("Entered in error")}</Badge>
+                {c.changeReason ? <span className="text-xs text-text-muted">{c.changeReason}</span> : null}
+                {record.canEditConditions && c.status === "resolved"
+                  ? <Button variant="ghost" disabled={change.busy} onClick={() => status(c.id, "active")}>{t("Active again")}</Button> : null}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      {record.canEditConditions ? (
+        <form className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-[2fr_1fr_2fr_auto] sm:items-end"
+          onSubmit={(e) => void add.run(e, async () => {
+            await post(`${GENERAL}/patients/${record.patientId}/conditions`, { name: name.trim(), since: since.trim() || null, note: note.trim() || null });
+            setName(""); setSince(""); setNote("");
+          })}>
+          <datalist id="common-conditions">{COMMON_CONDITIONS.map((c) => <option key={c} value={c} />)}</datalist>
+          <TextField label={t("Condition")} list="common-conditions" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} error={add.error?.fieldErrors.name?.[0]} />
+          <TextField label={t("Since (optional)")} value={since} onChange={(e) => setSince(e.target.value)} placeholder="2019" maxLength={40} />
+          <TextField label={t("Note (optional)")} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
+          <Button type="submit" icon={<Plus />} disabled={add.busy || !name.trim()}>{t("Add")}</Button>
+          <div className="sm:col-span-4"><SubmitError error={add.error} /></div>
+        </form>
+      ) : null}
+    </Card>
+  );
+}
+
+// ---------- trends ----------
+
+function TrendsCard({ record }: { record: GeneralRecord }) {
+  const t = useT();
+  const sets = record.vitals.filter((v) => !v.superseded);
+  const at = (v: VitalSigns) => Date.parse(v.takenAt);
+  const bpSets = sets.filter((v) => v.systolic !== null);
+  const weights = sets.filter((v) => v.weightKg !== null);
+  const sugars = sets.filter((v) => v.bloodSugarMgDl !== null);
+  if (bpSets.length < 2 && weights.length < 2 && sugars.length < 2) return null;
+  const adult = record.ageYears >= 18;
+  return (
+    <Card title={t("Trends")} icon={<Activity />} tone="rose"
+      description={t("Each dot is a reading; point at it for the value and date. Dashed lines mark where readings start being marked for adults.")}>
+      <div className="grid gap-6 md:grid-cols-2">
+        {bpSets.length >= 2 ? <TrendChart title={t("Blood pressure")} unit="mmHg"
+          series={[
+            { name: t("upper"), tone: "rose", points: bpSets.map((v) => ({ at: at(v), value: v.systolic! })) },
+            { name: t("lower"), tone: "blue", points: bpSets.map((v) => ({ at: at(v), value: v.diastolic! })) },
+          ]}
+          references={adult ? [{ value: 140, label: "140" }, { value: 90, label: "90" }] : []} /> : null}
+        {weights.length >= 2 ? <TrendChart title={t("Weight")} unit="kg" series={[{ name: t("Weight"), tone: "teal", points: weights.map((v) => ({ at: at(v), value: v.weightKg! })) }]} /> : null}
+        {sugars.length >= 2 ? <TrendChart title={t("Blood sugar")} unit="mg/dL"
+          series={[{ name: t("Blood sugar"), tone: "violet", points: sugars.map((v) => ({ at: at(v), value: v.bloodSugarMgDl!, note: t(SUGAR[v.sugarTiming ?? ""] ?? "") })) }]}
+          references={adult ? [{ value: 126, label: t("126 fasting") }, { value: 200, label: "200" }] : []} /> : null}
+      </div>
+    </Card>
+  );
+}
+
+// ---------- conditions across the clinic ----------
+
+export function ConditionsOverview() {
+  const t = useT();
+  const summary = useApi<ConditionCount[]>(`${GENERAL}/conditions`);
+  const [selected, setSelected] = useState<string | null>(null);
+  const patients = useApi<ConditionPatient[]>(selected ? `${GENERAL}/conditions/patients?name=${encodeURIComponent(selected)}` : null);
+  return (
+    <Card title={t("Conditions in your clinic")} icon={<ListChecks />} tone="blue"
+      description={t("How many patients have each condition on their active list. Choose one to see those patients, least recently measured first.")}>
+      <QueryState error={summary.error} isPending={summary.isPending} label={t("conditions")} />
+      {summary.data && summary.data.length === 0 ? <p className="text-sm text-text-muted">{t("No conditions recorded yet. Add them from a patient's Vitals & certificates page.")}</p> : null}
+      <div role="group" aria-label={t("Conditions")} className="flex flex-wrap gap-2">
+        {(summary.data ?? []).map((c) => {
+          const on = selected === c.name;
+          return (
+            <button key={c.name} type="button" aria-pressed={on} onClick={() => setSelected(on ? null : c.name)}
+              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium ${on ? "border-brand-600 bg-brand-600 text-white" : "border-border bg-surface-raised hover:bg-surface-sunken"}`}>
+              {c.name}<span className={`rounded-full px-1.5 text-xs tabular-nums ${on ? "bg-white/20" : "bg-surface-sunken text-text-muted"}`}>{c.patients}</span>
+            </button>
+          );
+        })}
+      </div>
+      {selected ? (
+        <div className="mt-4">
+          <QueryState error={patients.error} isPending={patients.isPending} label={t("patients")} />
+          {patients.data ? (
+            <DataTable caption={t("Patients with {name}", { name: selected })} rows={patients.data} rowKey={(p) => p.patientId} empty={t("No patients.")}
+              columns={[
+                { header: t("Patient"), cell: (p) => <Link className="font-medium text-link hover:underline" to={`/clinic/general/patients/${p.patientId}`}>{p.patientName ?? "—"}<span className="block text-xs font-normal text-text-muted">{p.mrn}{p.since ? ` · ${t("since {when}", { when: p.since })}` : ""}</span></Link> },
+                { header: t("Last measured"), cell: (p) => p.lastVitalsAt ? <span className="whitespace-nowrap">{formatDate(p.lastVitalsAt)}</span> : <span className="text-text-muted">{t("Never")}</span> },
+                { header: t("BP"), cell: (p) => <Reading value={p.lastSystolic !== null ? `${p.lastSystolic}/${p.lastDiastolic}` : null} /> },
+                { header: t("Sugar"), cell: (p) => p.lastSugarMgDl === null ? <Reading value={null} /> : <span><Reading value={p.lastSugarMgDl} /> <span className="text-xs text-text-muted">{t(SUGAR[p.lastSugarTiming ?? ""] ?? "")}</span></span> },
+                { header: t("Weight"), cell: (p) => <Reading value={p.lastWeightKg} unit="kg" /> },
+              ]} />
+          ) : null}
+        </div>
+      ) : null}
+    </Card>
   );
 }

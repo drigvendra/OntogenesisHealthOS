@@ -130,7 +130,9 @@ public sealed class OnlineBookingApiTests(PostgresFixture db) : IAsyncLifetime
         Assert.DoesNotContain(slot, (await Ok<PublicBookingPage>(await anon.GetAsync(page, Ct))).Days.SelectMany(d => d.Slots));
 
         // At most three open requests per mobile number.
-        var later = (await Ok<PublicBookingPage>(await anon.GetAsync(page, Ct))).Days.First(d => d.PractitionerId == c.PractitionerId).Slots;
+        // Across days: late in the day the first day may have fewer than three slots left.
+        var later = (await Ok<PublicBookingPage>(await anon.GetAsync(page, Ct))).Days.Where(d => d.PractitionerId == c.PractitionerId).SelectMany(d => d.Slots).ToList();
+        Assert.True(later.Count >= 3, "Expected at least three bookable slots.");
         Assert.Equal(HttpStatusCode.OK, (await Ask(Body("98765 11111", at: later[0]))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Ask(Body("98765 11111", at: later[1]))).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Ask(Body("98765 11111", at: later[2]))).StatusCode);

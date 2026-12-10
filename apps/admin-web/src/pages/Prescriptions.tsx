@@ -1,9 +1,9 @@
 import { WhatsAppButton } from "./Share";
-import { Alert, Badge, Button, Card, SelectField, TextField } from "@healthos/ui-kit";
+import { Alert, Badge, Button, Card, EmptyState, PageHeader, SelectField, TextField } from "@healthos/ui-kit";
 import { AlertTriangle, FileDown, Pill, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ApiError, download, loginUrl, post, put } from "../api";
-import { formatDate, SubmitError, useApi, useSubmit } from "../common";
+import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
 
 export interface Allergy { id: string; substance: string; reaction: string | null; severity: string; status: string; recordedAt: string; recordedByName: string | null; errorReason: string | null }
 export interface RxItem { medicine: string; dose: string; frequency: string; timing: string | null; duration: string; quantity: string | null; instructions: string | null }
@@ -103,18 +103,21 @@ function Composer({ encounterId, draft, invalidate }: { encounterId: string; dra
   const templates = useApi<Template[]>(`${API}/prescription-templates`);
   const s = useSubmit(invalidate, "Prescription saved");
   const tpl = useSubmit([`${API}/prescription-templates`], "Template saved");
-  const set = (i: number, k: keyof RxItem, v: string) => setItems(items.map((it, n) => (n === i ? { ...it, [k]: v || null } : it)));
   const clean = () => items.filter((i) => i.medicine.trim()).map((i) => ({ ...i, dose: i.dose ?? "", frequency: i.frequency ?? "", duration: i.duration ?? "" }));
   return (
     <Card title={draft ? `Prescription ${draft.number} (draft)` : "Prescription"} icon={<Pill />} tone="rose" actions={<Badge tone="warning">Draft · not signed</Badge>}
       description="Written by the clinician. HealthOS does not suggest medicines or check interactions.">
-      <datalist id="rx-frequencies">{FREQUENCIES.map((f) => <option key={f} value={f} />)}</datalist>
-      <datalist id="rx-durations">{DURATIONS.map((f) => <option key={f} value={f} />)}</datalist>
       {templates.data && templates.data.length > 0 ? (
         <div className="mb-4 max-w-sm">
-          <SelectField label="Start from a template" value="" onChange={(e) => {
+          <SelectField label="Add from a template" value="" hint="Adds its medicines to those already entered; you can change or remove any of them." onChange={(e) => {
             const t = templates.data?.find((x) => x.id === e.target.value);
-            if (t) { setItems(t.items.map((i) => ({ ...i }))); setAdvice(t.advice ?? ""); }
+            if (t) {
+              const kept = items.filter((i) => i.medicine.trim());
+              const names = new Set(kept.map((i) => i.medicine.trim().toLowerCase()));
+              const added = t.items.filter((i) => !names.has(i.medicine.trim().toLowerCase())).map((i) => ({ ...i }));
+              setItems([...kept, ...added].slice(0, 20));
+              if (t.advice) setAdvice(advice.trim() ? `${advice.trim()}\n${t.advice}` : t.advice);
+            }
           }}>
             <option value="">Choose…</option>
             {templates.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -122,26 +125,7 @@ function Composer({ encounterId, draft, invalidate }: { encounterId: string; dra
         </div>
       ) : null}
       <form className="space-y-3" onSubmit={(e) => void s.run(e, () => put(`${API}/encounters/${encounterId}/prescription`, { items: clean(), advice: advice || null }))}>
-        <ol className="space-y-3">
-          {items.map((it, i) => (
-            <li key={i} className="rounded-lg border border-border p-3">
-              <div className="grid gap-2 md:grid-cols-[2fr_1fr_1fr_1fr_1fr_80px_auto] md:items-end">
-                <TextField label={`Medicine ${i + 1} with strength`} value={it.medicine} onChange={(e) => set(i, "medicine", e.target.value)} placeholder="e.g. Amoxicillin 500 mg capsule" maxLength={200} />
-                <TextField label="Dose" value={it.dose} onChange={(e) => set(i, "dose", e.target.value)} placeholder="1 tablet" maxLength={60} />
-                <TextField label="Frequency" list="rx-frequencies" value={it.frequency} onChange={(e) => set(i, "frequency", e.target.value)} placeholder="1-0-1" maxLength={40} />
-                <SelectField label="When" value={it.timing ?? ""} onChange={(e) => set(i, "timing", e.target.value)}>
-                  <option value="">—</option>
-                  {TIMINGS.map((t) => <option key={t}>{t}</option>)}
-                </SelectField>
-                <TextField label="Duration" list="rx-durations" value={it.duration} onChange={(e) => set(i, "duration", e.target.value)} placeholder="5 days" maxLength={40} />
-                <TextField label="Qty" value={it.quantity ?? ""} onChange={(e) => set(i, "quantity", e.target.value)} maxLength={40} />
-                <Button variant="ghost" icon={<Trash2 />} aria-label={`Remove medicine ${i + 1}`} disabled={items.length === 1} onClick={() => setItems(items.filter((_, n) => n !== i))} />
-              </div>
-              <div className="mt-2"><TextField label="Instructions (optional)" value={it.instructions ?? ""} onChange={(e) => set(i, "instructions", e.target.value)} maxLength={300} /></div>
-            </li>
-          ))}
-        </ol>
-        <Button variant="secondary" icon={<Plus />} disabled={items.length >= 20} onClick={() => setItems([...items, { ...emptyItem }])}>Add medicine</Button>
+        <MedicineRows items={items} setItems={setItems} />
         <TextField label="Advice (optional)" value={advice} onChange={(e) => setAdvice(e.target.value)} maxLength={2000} />
         <SubmitError error={s.error} />
         <div className="flex flex-wrap gap-2">
@@ -154,6 +138,37 @@ function Composer({ encounterId, draft, invalidate }: { encounterId: string; dra
         <SubmitError error={tpl.error} />
       </form>
     </Card>
+  );
+}
+
+/** The medicine rows of a prescription or template: medicine with strength, dose, frequency, timing, duration, quantity and instructions. */
+function MedicineRows({ items, setItems }: { items: RxItem[]; setItems: (items: RxItem[]) => void }) {
+  const set = (i: number, k: keyof RxItem, v: string) => setItems(items.map((it, n) => (n === i ? { ...it, [k]: v || null } : it)));
+  return (
+    <>
+      <datalist id="rx-frequencies">{FREQUENCIES.map((f) => <option key={f} value={f} />)}</datalist>
+      <datalist id="rx-durations">{DURATIONS.map((f) => <option key={f} value={f} />)}</datalist>
+      <ol className="space-y-3">
+        {items.map((it, i) => (
+          <li key={i} className="rounded-lg border border-border p-3">
+            <div className="grid gap-2 md:grid-cols-[2fr_1fr_1fr_1fr_1fr_80px_auto] md:items-end">
+              <TextField label={`Medicine ${i + 1} with strength`} value={it.medicine} onChange={(e) => set(i, "medicine", e.target.value)} placeholder="e.g. Amoxicillin 500 mg capsule" maxLength={200} />
+              <TextField label="Dose" value={it.dose} onChange={(e) => set(i, "dose", e.target.value)} placeholder="1 tablet" maxLength={60} />
+              <TextField label="Frequency" list="rx-frequencies" value={it.frequency} onChange={(e) => set(i, "frequency", e.target.value)} placeholder="1-0-1" maxLength={40} />
+              <SelectField label="When" value={it.timing ?? ""} onChange={(e) => set(i, "timing", e.target.value)}>
+                <option value="">—</option>
+                {TIMINGS.map((t) => <option key={t}>{t}</option>)}
+              </SelectField>
+              <TextField label="Duration" list="rx-durations" value={it.duration} onChange={(e) => set(i, "duration", e.target.value)} placeholder="5 days" maxLength={40} />
+              <TextField label="Qty" value={it.quantity ?? ""} onChange={(e) => set(i, "quantity", e.target.value)} maxLength={40} />
+              <Button variant="ghost" icon={<Trash2 />} aria-label={`Remove medicine ${i + 1}`} disabled={items.length === 1} onClick={() => setItems(items.filter((_, n) => n !== i))} />
+            </div>
+            <div className="mt-2"><TextField label="Instructions (optional)" value={it.instructions ?? ""} onChange={(e) => set(i, "instructions", e.target.value)} maxLength={300} /></div>
+          </li>
+        ))}
+      </ol>
+      <Button variant="secondary" icon={<Plus />} disabled={items.length >= 20} onClick={() => setItems([...items, { ...emptyItem }])}>Add medicine</Button>
+    </>
   );
 }
 
@@ -219,6 +234,72 @@ function SignedPrescription({ encounterId, p, canVoid, invalidate }: { encounter
       </div>
       {pdfError ? <div className="mt-2"><Alert tone="warning" title={pdfError} /></div> : null}
       <SubmitError error={v.error} />
+    </Card>
+  );
+}
+
+// ---------- the clinic's prescription templates ----------
+
+/**
+ * Prescription templates: starting points the clinic's doctors write themselves (HealthOS ships none and suggests no
+ * medicine or dose). Using one fills the prescription composer; the doctor still reviews and signs every prescription.
+ */
+export function PrescriptionTemplatesPage() {
+  const templates = useApi<Template[]>(`${API}/prescription-templates`);
+  const [creating, setCreating] = useState(false);
+  return (
+    <div className="space-y-6">
+      <PageHeader icon={<Pill />} tone="rose" title="Prescription templates"
+        description="Your clinic's own starting points for common prescriptions. In a visit, choose “Add from a template”: the medicines are added for the doctor to check, change and sign. HealthOS does not suggest medicines or doses." />
+      {creating ? <NewTemplate onDone={() => setCreating(false)} /> : <Button icon={<Plus />} onClick={() => setCreating(true)}>New template</Button>}
+      <QueryState error={templates.error} isPending={templates.isPending} label="templates" />
+      {templates.data && templates.data.length === 0
+        ? <EmptyState icon={<Pill />} title="No templates yet" description="Create one here, or write a prescription in a visit and choose “Save as template…”." /> : null}
+      <div className="grid gap-4 lg:grid-cols-2">
+        {(templates.data ?? []).map((t) => <TemplateCard key={t.id} template={t} />)}
+      </div>
+    </div>
+  );
+}
+
+function TemplateCard({ template: t }: { template: Template }) {
+  const s = useSubmit([`${API}/prescription-templates`], "Template retired");
+  return (
+    <Card title={t.name} icon={<Pill />} tone="rose"
+      actions={<InlineAsk label="Retire…" field="Type the template name to retire it" confirm="Retire" busy={s.busy}
+        onSubmit={(name) => { if (name.trim().toLowerCase() === t.name.trim().toLowerCase()) void s.run(null, () => post(`${API}/prescription-templates/${t.id}/retire`, {})); }} />}>
+      <ol className="list-decimal space-y-1 pl-5 text-sm">
+        {t.items.map((i, n) => (
+          <li key={n}><span className="font-medium">{i.medicine}</span> · {[i.dose, i.frequency, i.timing, i.duration].filter(Boolean).join(" · ")}{i.instructions ? <span className="text-text-muted"> · {i.instructions}</span> : null}</li>
+        ))}
+      </ol>
+      {t.advice ? <p className="mt-2 text-sm text-text-muted">{t.advice}</p> : null}
+      <SubmitError error={s.error} />
+    </Card>
+  );
+}
+
+function NewTemplate({ onDone }: { onDone: () => void }) {
+  const [name, setName] = useState("");
+  const [items, setItems] = useState<RxItem[]>([{ ...emptyItem }]);
+  const [advice, setAdvice] = useState("");
+  const s = useSubmit([`${API}/prescription-templates`], "Template saved");
+  const clean = () => items.filter((i) => i.medicine.trim()).map((i) => ({ ...i, dose: i.dose ?? "", frequency: i.frequency ?? "", duration: i.duration ?? "" }));
+  return (
+    <Card title="New template" icon={<Plus />} tone="rose">
+      <form className="space-y-3" onSubmit={(e) => void s.run(e, async () => {
+        await post(`${API}/prescription-templates`, { name: name.trim(), items: clean(), advice: advice.trim() || null });
+        onDone();
+      })}>
+        <div className="max-w-md"><TextField label="Template name (e.g. Fever, adult)" value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} /></div>
+        <MedicineRows items={items} setItems={setItems} />
+        <TextField label="Advice (optional)" value={advice} onChange={(e) => setAdvice(e.target.value)} maxLength={2000} />
+        <SubmitError error={s.error} />
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={s.busy || !name.trim() || clean().length === 0}>Save template</Button>
+          <Button variant="ghost" onClick={onDone}>Cancel</Button>
+        </div>
+      </form>
     </Card>
   );
 }

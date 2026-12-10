@@ -48,4 +48,24 @@ public sealed record CertificateDto(
 
 public sealed record GeneralRecordDto(
     Guid PatientId, string PatientName, string Mrn, int AgeYears, string Sex, IReadOnlyList<VitalSignsDto> Vitals, IReadOnlyList<CertificateDto> Certificates,
-    bool CanRecordVitals, bool CanSignCertificates);
+    bool CanRecordVitals, bool CanSignCertificates, IReadOnlyList<ConditionDto>? Conditions = null, bool CanEditConditions = false);
+
+public static class ConditionStatuses
+{
+    public const string Active = "active";
+    public const string Resolved = "resolved";
+    public const string EnteredInError = "entered-in-error";
+}
+
+/// <summary>A condition on the patient's diagnosis list, as the doctor recorded it.</summary>
+public sealed record ConditionDto(
+    Guid Id, string Name, string? Since, string? Note, string Status, DateTimeOffset RecordedAt, string? RecordedByName,
+    DateTimeOffset? ChangedAt, string? ChangedByName, string? ChangeReason);
+
+/// <summary>How many patients have a condition on their active list.</summary>
+public sealed record ConditionCountDto(string Name, int Patients);
+
+/// <summary>A patient with an active condition, with their latest readings (for follow-up of chronic conditions).</summary>
+public sealed record ConditionPatientDto(
+    Guid PatientId, string? PatientName, string? Mrn, string Condition, string? Since, DateTimeOffset RecordedAt,
+    DateTimeOffset? LastVitalsAt, int? LastSystolic, int? LastDiastolic, int? LastSugarMgDl, string? LastSugarTiming, decimal? LastWeightKg);

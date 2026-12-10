@@ -2,7 +2,7 @@
   "$schema": "../../packages/module-sdk/schema/module-manifest.v1.schema.json",
   "id": "specialty.general",
   "kind": "pack",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "General practice pack",
   "requiresCore": "^0.1.0",
   "dependencies": [
@@ -14,16 +14,17 @@
     { "id": "core.tenancy", "version": "^0.1.1" }
   ],
   "license": { "productCode": "GENERAL", "feature": "pack" },
-  "capabilities": ["vital-signs", "medical-certificates"],
+  "capabilities": ["vital-signs", "medical-certificates", "diagnosis-list"],
   "permissions": [
     { "code": "specialty.general.records.read", "description": "View vital signs and medical certificates" },
     { "code": "specialty.general.vitals.write", "description": "Record vital signs (blood pressure, pulse, temperature, weight, oxygen, blood sugar)" },
+    { "code": "specialty.general.conditions.write", "description": "Record a patient's conditions (diagnosis list) and mark them resolved or entered in error" },
     { "code": "specialty.general.certificates.sign", "description": "Sign and void medical certificates (electronic signature)", "requiresESignature": true, "requiresMfa": true },
     { "code": "specialty.general.demo.seed", "description": "Add demo vital signs to a clinic filled with demo data" }
   ],
   "settings": [],
   "ui": { "routes": [{ "path": "/clinic/general", "app": "admin-web", "permission": "specialty.general.records.read" }] },
-  "contracts": { "provides": { "api": [{ "name": "specialty-general-api", "version": "0.1.0" }], "events": [] } },
+  "contracts": { "provides": { "api": [{ "name": "specialty-general-api", "version": "0.2.0" }], "events": [] } },
   "database": { "schema": "specialty_general" },
   "dataRetention": { "defaultPolicy": "regulated-record", "destructiveUninstall": false },
   "healthChecks": []

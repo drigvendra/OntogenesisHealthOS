@@ -11,7 +11,7 @@ const unmatched = new Set<string>();
 const pages: [string, string][] = [
   ["home", "/"], ["today", "/clinic"], ["patients", "/clinic/patients"], ["patient", "/clinic/patients/p-1"], ["calendar", "/clinic/calendar"],
   ["billing", "/clinic/billing"], ["reports", "/clinic/reports"], ["recalls", "/clinic/recalls"], ["stock", "/clinic/stock"], ["expenses", "/clinic/expenses"],
-  ["practitioners", "/clinic/practitioners"], ["export", "/organization/export"], ["vitals", "/clinic/general/patients/p-1"], ["certificates", "/clinic/general"], ["not-found", "/clinic/nothing-here"],
+  ["practitioners", "/clinic/practitioners"], ["export", "/organization/export"], ["vitals", "/clinic/general/patients/p-1"], ["certificates", "/clinic/general"], ["rx-templates", "/clinic/prescription-templates"], ["not-found", "/clinic/nothing-here"],
   ["public-booking", "/book/sunrise"], ["public-feedback", "/feedback/sunrise/AbCdEfGhIjKlMnOpQrStUvWx"],
 ];
 const sizes = [["phone", 390, 844], ["tablet", 820, 1180], ["laptop", 1366, 768]] as const;

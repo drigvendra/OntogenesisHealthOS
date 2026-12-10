@@ -11,7 +11,8 @@ const PERMISSIONS = [
   "core.workflows.instances.read", "clinicos.patients.read", "clinicos.patients.register", "clinicos.appointments.manage", "clinicos.billing.manage",
   "clinicos.notes.write", "clinicos.notes.sign", "clinicos.reports.read", "clinicos.stock.manage", "clinicos.followups.manage", "clinicos.practitioners.manage",
   "specialty.dental.chart.read", "specialty.dental.chart.write",
-  "specialty.general.records.read", "specialty.general.vitals.write", "specialty.general.certificates.sign",
+  "specialty.general.records.read", "specialty.general.vitals.write", "specialty.general.certificates.sign", "specialty.general.conditions.write",
+  "clinicos.prescriptions.write",
 ];
 
 const people = [
@@ -108,6 +109,18 @@ export function respond(url: URL, method: string): { status: number; body?: Json
     "/api/clinicos/practitioner-profiles": () => practitioners.map((p, i) => ({ practitionerId: p.id, qualification: ["BDS, MDS (Endodontics)", "B.Optom"][i], bio: "Synthetic profile for the visual tour.", hasPhoto: false, hasSignature: i === 0, updatedAt: null })),
     "/api/clinicos/patients": () => patients,
     "/api/specialty/general/certificates": () => certificates.map((c, i) => ({ ...c, patientId: patients[i]!.id, patientName: `${patients[i]!.givenName} ${patients[i]!.familyName}`, mrn: patients[i]!.mrn })),
+    "/api/specialty/general/conditions": () => [{ name: "Hypertension", patients: 38 }, { name: "Type 2 diabetes", patients: 27 }, { name: "Hypothyroidism", patients: 11 }, { name: "Asthma", patients: 6 }],
+    "/api/specialty/general/conditions/patients": () => patients.slice(0, 5).map((p, i) => ({ patientId: p.id, patientName: `${p.givenName} ${p.familyName}`, mrn: p.mrn,
+      condition: q.get("name") ?? "Hypertension", since: ["2019", "2021", null, "2023", "2018"][i], recordedAt: at(-300 + i * 40, 11),
+      lastVitalsAt: i === 4 ? null : at(-(120 - i * 25), 10), lastSystolic: i === 4 ? null : 150 - i * 5, lastDiastolic: i === 4 ? null : 96 - i * 3,
+      lastSugarMgDl: i % 2 === 0 && i !== 4 ? 140 - i * 6 : null, lastSugarTiming: i % 2 === 0 && i !== 4 ? "fasting" : null, lastWeightKg: i === 4 ? null : 70 + i * 3 })),
+    "/api/clinicos/prescription-templates": () => [
+      { id: "rt-1", name: "Viral fever (adult)", advice: "Plenty of fluids and rest. Come back if the fever lasts beyond three days.", items: [
+        { medicine: "Paracetamol 650 mg tablet", dose: "1 tablet", frequency: "1-1-1", timing: "After food", duration: "3 days", quantity: "9", instructions: "Only when the temperature is above 100 °F" }] },
+      { id: "rt-2", name: "Post-extraction care", advice: "Soft, cold food today. No spitting or straws for 24 hours.", items: [
+        { medicine: "Amoxicillin 500 mg capsule", dose: "1 capsule", frequency: "1-0-1", timing: "After food", duration: "5 days", quantity: "10", instructions: null },
+        { medicine: "Ibuprofen 400 mg tablet", dose: "1 tablet", frequency: "1-0-1", timing: "After food", duration: "3 days", quantity: "6", instructions: null }] },
+    ],
     "/api/clinicos/patient-register": () => ({ total: 412, page: 1, pageSize: 25,
       counts: { all: 412, due: 23, "follow-ups": 9, upcoming: 31, lapsed: 88, new: 64 },
       items: patients.map((p, i) => ({ ...p, phone: i % 4 === 3 ? null : `+91 90000 ${String(10001 + i * 7)}`, registeredAt: day(-200 + i * 9).toISOString(),
@@ -184,6 +197,11 @@ function generalRecord(id: string) {
   return {
     patientId: p.id, patientName: `${p.givenName} ${p.familyName}`, mrn: p.mrn, ageYears: 2026 - Number(p.dateOfBirth.slice(0, 4)), sex: p.sex,
     vitals: [vital(3, 3, 134, 86, 76, 101.2, 97, 79.8, 112, ["temperature"]), vital(2, 45, 142, 90, 78, 98.2, 98, 81.0, 124, ["bp-high"]), vital(1, 90, 148, 94, 82, 98.4, 98, 82.5, 132, ["bp-high", "sugar-high"])],
-    certificates: [{ ...certificates[0]!, patientId: p.id }], canRecordVitals: true, canSignCertificates: true,
+    certificates: [{ ...certificates[0]!, patientId: p.id }], canRecordVitals: true, canSignCertificates: true, canEditConditions: true,
+    conditions: [
+      { id: "cd-1", name: "Hypertension", since: "2021", note: "On treatment from the clinic", status: "active", recordedAt: at(-90, 10, 20), recordedByName: "Dr. Nisha Inventa", changedAt: null, changedByName: null, changeReason: null },
+      { id: "cd-2", name: "Type 2 diabetes", since: null, note: null, status: "active", recordedAt: at(-90, 10, 21), recordedByName: "Dr. Nisha Inventa", changedAt: null, changedByName: null, changeReason: null },
+      { id: "cd-3", name: "Acute bronchitis", since: null, note: null, status: "resolved", recordedAt: at(-200, 11), recordedByName: "Dr. Nisha Inventa", changedAt: at(-180, 11), changedByName: "Dr. Nisha Inventa", changeReason: null },
+    ],
   };
 }

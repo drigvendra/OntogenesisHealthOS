@@ -58,9 +58,12 @@ public sealed class PatientRegisterService(ClinicDbContext db, TimeProvider cloc
             all = PatientService.Matching(all, text);
         }
 
+        // Balances need every issued invoice's payments and credit notes: work them out once per request, not once per query.
+        var dueIds = await due.Distinct().ToListAsync(ct).ConfigureAwait(false);
+
         IQueryable<Patient> Filtered(string f) => f switch
         {
-            "due" => all.Where(p => due.Contains(p.Id)),
+            "due" => all.Where(p => dueIds.Contains(p.Id)),
             "follow-ups" => all.Where(p => followUps.Contains(p.Id)),
             "upcoming" => all.Where(p => upcoming.Contains(p.Id)),
             "lapsed" => all.Where(p => seen.Contains(p.Id) && !seenRecently.Contains(p.Id)),

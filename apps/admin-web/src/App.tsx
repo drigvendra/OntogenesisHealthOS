@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
-import { ALargeSmall, AlertTriangle, BarChart3, BellRing, Blocks, Bot, Building, Building2, CalendarDays, CalendarPlus, CalendarRange, ClipboardCheck, ClipboardList, Eye, FileArchive, FileCheck, FileCog, FileText, Gauge, Globe, GraduationCap, HeartPulse, History, KeyRound, Lightbulb, ListTodo, LogOut, Moon, PackageCheck, Receipt, ScrollText, ShieldCheck, Stamp, Stethoscope, Sun, Tags, Toothbrush, UserPlus, Users, Wallet, Workflow, FileSignature } from "lucide-react";
+import { ALargeSmall, AlertTriangle, BarChart3, BellRing, Blocks, Bot, Building, Building2, CalendarDays, CalendarPlus, CalendarRange, ClipboardCheck, ClipboardList, Eye, FileArchive, FileCheck, FileCog, FileText, Gauge, Globe, GraduationCap, HeartPulse, History, KeyRound, Lightbulb, ListTodo, LogOut, Moon, PackageCheck, Receipt, ScrollText, ShieldCheck, Stamp, Stethoscope, Sun, Tags, Toothbrush, UserPlus, Users, Wallet, Workflow, FileSignature, Pill } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { fetchSession, loginUrl, logout, put, type CurrentUser, type NavigationItem, type TenantSummary } from "./api";
@@ -44,6 +44,7 @@ import { EstimatePage, EstimatesPage, PriceListPage } from "./pages/Estimates";
 import { DentalChartPage, DentalHomePage } from "./pages/Specialty";
 import { VisionHomePage, VisionRecordPage } from "./pages/Vision";
 import { GeneralHomePage, GeneralRecordPage } from "./pages/GeneralPractice";
+import { PrescriptionTemplatesPage } from "./pages/Prescriptions";
 
 export function App() {
   // The clinic's public online booking page needs no sign-in.
@@ -134,6 +135,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
             { label: t("Expenses & day close"), href: "/clinic/expenses", icon: <Receipt />, perm: "clinicos.billing.manage", tone: "rose" },
             { label: t("Stock"), href: "/clinic/stock", icon: <PackageCheck />, perm: "clinicos.stock.manage", tone: "teal" },
             { label: t("Reports"), href: "/clinic/reports", icon: <BarChart3 />, perm: "clinicos.reports.read", tone: "indigo" },
+            { label: t("Prescription templates"), href: "/clinic/prescription-templates", icon: <Pill />, perm: "clinicos.prescriptions.write", tone: "rose" },
             { label: t("Price list"), href: "/clinic/price-list", icon: <Tags />, perm: "clinicos.patients.read", tone: "green" },
             ...(hasDental ? [{ label: t("Dental recalls"), href: "/clinic/dental", icon: <Toothbrush />, tone: "teal" as const }] : []),
             ...(hasVision ? [{ label: t("Eye follow-ups"), href: "/clinic/vision", icon: <Eye />, tone: "blue" as const }] : []),
@@ -290,6 +292,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
             <Route path="/clinic/dental/patients/:patientId" element={<DentalChartPage />} />
             <Route path="/clinic/vision" element={<VisionHomePage />} />
             <Route path="/clinic/general" element={<GeneralHomePage />} />
+            <Route path="/clinic/prescription-templates" element={<PrescriptionTemplatesPage />} />
             <Route path="/clinic/general/patients/:patientId" element={<GeneralRecordPage />} />
             <Route path="/clinic/vision/patients/:patientId" element={<VisionRecordPage />} />
             <Route path="/quality" element={<QualityOverviewPage />} />

@@ -56,6 +56,22 @@ public sealed class MedicalCertificate
     public string? DocumentSha256 { get; set; }
 }
 
+public sealed class PatientCondition
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid PatientId { get; set; }
+    public required string Name { get; set; }
+    public string? Since { get; set; }
+    public string? Note { get; set; }
+    public string Status { get; set; } = "active";
+    public DateTimeOffset RecordedAt { get; set; }
+    public Guid RecordedBy { get; set; }
+    public DateTimeOffset? ChangedAt { get; set; }
+    public Guid? ChangedBy { get; set; }
+    public string? ChangeReason { get; set; }
+}
+
 public sealed class GeneralDbContext(DbContextOptions<GeneralDbContext> options) : ModuleDbContext(options)
 {
     public const string SchemaName = "specialty_general";
@@ -64,6 +80,7 @@ public sealed class GeneralDbContext(DbContextOptions<GeneralDbContext> options)
 
     public DbSet<VitalSigns> Vitals => Set<VitalSigns>();
     public DbSet<MedicalCertificate> Certificates => Set<MedicalCertificate>();
+    public DbSet<PatientCondition> Conditions => Set<PatientCondition>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -92,6 +109,22 @@ public sealed class GeneralDbContext(DbContextOptions<GeneralDbContext> options)
             e.Property(x => x.Note).HasColumnName("note").HasMaxLength(500);
             e.Property(x => x.CorrectsId).HasColumnName("corrects_id");
             e.Property(x => x.CorrectionReason).HasColumnName("correction_reason").HasMaxLength(500);
+        });
+        modelBuilder.Entity<PatientCondition>(e =>
+        {
+            e.ToTable("patient_condition");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.Name).HasColumnName("name").HasMaxLength(200);
+            e.Property(x => x.Since).HasColumnName("since").HasMaxLength(40);
+            e.Property(x => x.Note).HasColumnName("note").HasMaxLength(500);
+            e.Property(x => x.Status).HasColumnName("status").HasMaxLength(16);
+            e.Property(x => x.RecordedAt).HasColumnName("recorded_at");
+            e.Property(x => x.RecordedBy).HasColumnName("recorded_by");
+            e.Property(x => x.ChangedAt).HasColumnName("changed_at");
+            e.Property(x => x.ChangedBy).HasColumnName("changed_by");
+            e.Property(x => x.ChangeReason).HasColumnName("change_reason").HasMaxLength(500);
         });
         modelBuilder.Entity<MedicalCertificate>(e =>
         {

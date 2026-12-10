@@ -24,7 +24,7 @@ public sealed record VitalsRequest(
 /// display aid only; nothing is interpreted or diagnosed. BMI is weight / height², shown when both are in the same set.
 /// </summary>
 public sealed class VitalsService(
-    GeneralDbContext db, IClinicRecords clinic, IMemberDirectory members, CertificateService certificates, IPermissionEvaluator permissions,
+    GeneralDbContext db, IClinicRecords clinic, IMemberDirectory members, CertificateService certificates, ConditionService conditions, IPermissionEvaluator permissions,
     IRequestContext ctx, TimeProvider clock)
 {
     public const string ReadPermission = "specialty.general.records.read";
@@ -56,8 +56,9 @@ public sealed class VitalsService(
 
         var canRecord = (await permissions.EvaluateAsync(user, WritePermission, ct).ConfigureAwait(false)).Granted;
         var canSign = (await permissions.EvaluateAsync(user, CertificateService.SignPermission, ct).ConfigureAwait(false)).Granted;
+        var canEditConditions = (await permissions.EvaluateAsync(user, ConditionService.WritePermission, ct).ConfigureAwait(false)).Granted;
         return GeneralResult<GeneralRecordDto>.Ok(new GeneralRecordDto(patient.Id, patient.DisplayName, patient.Mrn, age, patient.Sex, vitals,
-            await certificates.ListAsync(group, ct).ConfigureAwait(false), canRecord, canSign));
+            await certificates.ListAsync(group, ct).ConfigureAwait(false), canRecord, canSign, await conditions.ListAsync(group, ct).ConfigureAwait(false), canEditConditions));
     }
 
     public async Task<GeneralResult<GeneralRecordDto>> RecordVitalsAsync(Guid patientId, VitalsRequest req, ClaimsPrincipal user, CancellationToken ct) =>
