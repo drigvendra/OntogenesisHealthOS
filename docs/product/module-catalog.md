@@ -29,6 +29,7 @@ Every module ships a `module.json` manifest (schema in `docs/architecture/module
 | `clinicos.billing` | product | clinicos.core | ClinicOS AI (plan feature) | M6 |
 | `specialty.dental` | pack | clinicos.core | Dental pack | M7 |
 | `specialty.vision` | pack | clinicos.core | Vision pack | M7 |
+| `specialty.general` | pack | clinicos.core | General practice pack (vital signs, medical certificates) | P1 polish |
 | `hospitalos.*` (adt, beds, nursing, orders, pharmacy, lab, radiology, ot, billing, inventory, reporting) | product | clinical.registry (+ per-department deps) | HospitalOS bundle or per-module | M10 |
 | `medtechos.*` (assets, maintenance, calibration, field-service, contracts, parts) | product | core.documents, core.workflows | MedTechOS AI | M11 |
 | `healthconnect.*` (sdk runtime, mapping, fhir-facade, hl7v2) | product | core.* | HealthConnect | M8 |

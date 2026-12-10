@@ -66,6 +66,11 @@
     <Project Path="modules/specialty-dental/src/HealthOS.Specialty.Dental.Contracts/HealthOS.Specialty.Dental.Contracts.csproj" />
     <Project Path="modules/specialty-dental/src/HealthOS.Specialty.Dental/HealthOS.Specialty.Dental.csproj" />
   </Folder>
+  <Folder Name="/modules/specialty-general/" />
+  <Folder Name="/modules/specialty-general/src/">
+    <Project Path="modules/specialty-general/src/HealthOS.Specialty.General.Contracts/HealthOS.Specialty.General.Contracts.csproj" />
+    <Project Path="modules/specialty-general/src/HealthOS.Specialty.General/HealthOS.Specialty.General.csproj" />
+  </Folder>
   <Folder Name="/modules/specialty-vision/" />
   <Folder Name="/modules/specialty-vision/src/">
     <Project Path="modules/specialty-vision/src/HealthOS.Specialty.Vision.Contracts/HealthOS.Specialty.Vision.Contracts.csproj" />

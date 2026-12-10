@@ -1,4 +1,4 @@
-# Dental and Vision specialty packs — how they work
+# Dental, Vision and General practice packs — how they work
 
 Packs `specialty.dental` (licence `DENTAL:pack`, bundle `dental-clinic`) and `specialty.vision` (licence `VISION:pack`, bundle `eye-clinic`). Each depends only on ClinicOS and Core, keeps its data in its own schema (`specialty_dental`, `specialty_vision`) and reaches patients and encounters through the ClinicOS contract `IClinicRecords` (no cross-schema joins). Status: **development — synthetic data only**.
 
@@ -35,7 +35,21 @@ A pack is active for a clinic when the clinic holds its licence and the module i
 | Contact-lens prescriptions (P1.13) | Same record, signing, finality, voiding and PDF as spectacles, numbered CL-YYYY-NNNN. Lens type (soft, soft toric, rigid gas-permeable), wear (daily or extended), replacement (daily to yearly), optional brand. Powers are **entered by the prescriber** (the form starts from the examination's values, because contact-lens powers usually differ) and each eye with a power needs a base curve (6.5–10.0 mm) and diameter (8.0–16.0 mm); the same refraction step rules apply. The PDF adds care advice |
 | Demo data (P1.11) | In an empty eye clinic where demo data is allowed, **Fill with demo data** adds eye prices, six examinations with refraction and two procedures with their follow-ups. No prescription is signed |
 
-Both packs require the patient's recorded consent to treatment before clinical data is recorded, audit every action against the patient (identifiers only), and never write anything with AI.
+## General practice pack (`specialty.general`)
+In the **clinicos** and **full** bundles, switched on by the **General clinic** template (doctor: record and sign; front desk: record vitals). Clinic → **Vitals & certificates**, a **Vitals & certificates** button on the patient record, and a **Vital signs** card on the record showing the latest readings.
+
+| Feature | Rules |
+|---|---|
+| Vital signs | Blood pressure (both numbers, 50–300 / 20–200 mmHg, lower below upper), pulse 20–250, temperature in °C (30–45) or °F (86–113) kept in the unit measured, breathing rate 4–80, SpO₂ 50–100 %, weight 0.5–400 kg, height 30–250 cm, blood sugar 20–800 mg/dL with its timing (fasting, random, after a meal), note. At least one reading; the time taken may be up to 7 days back. Service and database CHECKs |
+| BMI | Weight / height² when both are in the same set |
+| Flags | For adults (18+): BP ≥ 140/90 or < 90/60, pulse < 50 or > 100, temperature ≥ 38 °C / 100.4 °F or < 35 °C / 95 °F, breathing < 12 or > 20, SpO₂ < 95 %, fasting sugar ≥ 126 or other sugar ≥ 200 mg/dL; sugar < 70 mg/dL at any age. Shown with a warning icon and screen-reader text, never by colour alone — a display aid, not a diagnosis |
+| Corrections | Readings are permanent (UPDATE/DELETE revoked); a correction is a new set naming the old one, with a reason; each set can be corrected once |
+| Medical certificates | Sick leave (unfit from–to, at most 90 days), fitness (fit from a date, to resume normal duties or for a stated purpose) or in the doctor's own words; optional condition and remarks; examination date up to 30 days back. Signed by a member with `specialty.general.certificates.sign` with a multi-factor sign-in within 5 minutes and a stated meaning; numbered MC-YYYY-NNNN per clinic; final in the database (trigger; DELETE revoked); voided with a reason. PDF with letterhead, the doctor's name, registration number and signature image (from the practitioner profile); the first print is archived as the original, later prints say DUPLICATE COPY. The clinic's certificate register lists everything signed in a chosen period |
+| Demo data | Four demo patients get three sets of readings each over three months (so trends show). Nothing is signed |
+
+Not built yet (next): diagnosis list, lab orders and results, vaccination records, medicine templates. Readings are not charted yet.
+
+All packs require the patient's recorded consent to treatment before clinical data is recorded, audit every action against the patient (identifiers only), and never write anything with AI.
 
 ## Demo (Codespaces, synthetic data)
 1. Create two tenants: one from **Dental clinic**, one from **Eye clinic**; add yourself as administrator of both.

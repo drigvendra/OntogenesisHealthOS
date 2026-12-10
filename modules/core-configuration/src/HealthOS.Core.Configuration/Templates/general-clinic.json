@@ -1,13 +1,13 @@
 {
   "code": "general-clinic",
   "displayName": "General clinic",
-  "description": "Outpatient clinic: registration, appointments, clinical notes, billing.",
+  "description": "Outpatient clinic: registration, appointments, clinical notes, vital signs, medical certificates, billing.",
   "industry": "clinic",
   "specialty": null,
-  "modules": ["clinicos.core"],
+  "modules": ["clinicos.core", "specialty.general"],
   "roles": [
-    { "code": "doctor", "name": "Doctor", "permissions": ["clinicos.patients.read", "clinicos.appointments.manage", "clinicos.notes.write", "clinicos.notes.sign", "clinicos.prescriptions.write", "clinicos.billing.discount", "clinicos.followups.manage", "clinicos.reports.read"] },
-    { "code": "front-desk", "name": "Front desk", "permissions": ["clinicos.patients.read", "clinicos.patients.register", "clinicos.consent.manage", "clinicos.appointments.manage", "clinicos.followups.manage", "clinicos.billing.manage", "clinicos.stock.manage"] }
+    { "code": "doctor", "name": "Doctor", "permissions": ["clinicos.patients.read", "clinicos.appointments.manage", "clinicos.notes.write", "clinicos.notes.sign", "clinicos.prescriptions.write", "clinicos.billing.discount", "clinicos.followups.manage", "clinicos.reports.read", "specialty.general.records.read", "specialty.general.vitals.write", "specialty.general.certificates.sign"] },
+    { "code": "front-desk", "name": "Front desk", "permissions": ["clinicos.patients.read", "clinicos.patients.register", "clinicos.consent.manage", "clinicos.appointments.manage", "clinicos.followups.manage", "clinicos.billing.manage", "clinicos.stock.manage", "specialty.general.records.read", "specialty.general.vitals.write"] }
   ],
   "forms": [
     {

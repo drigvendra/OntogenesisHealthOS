@@ -1,9 +1,10 @@
 <Project>
   <!-- Bundle 'clinicos': product modules compiled into the core-api package. Platform modules are always included. -->
   <PropertyGroup>
-    <HealthOSBundleModules>clinicos.core</HealthOSBundleModules>
+    <HealthOSBundleModules>clinicos.core;specialty.general</HealthOSBundleModules>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(MSBuildThisFileDirectory)../../modules/clinicos-core/src/HealthOS.ClinicOS.Core/HealthOS.ClinicOS.Core.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../../modules/specialty-general/src/HealthOS.Specialty.General/HealthOS.Specialty.General.csproj" />
   </ItemGroup>
 </Project>

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
-import { ALargeSmall, AlertTriangle, BarChart3, BellRing, Blocks, Bot, Building, Building2, CalendarDays, CalendarPlus, CalendarRange, ClipboardCheck, ClipboardList, Eye, FileArchive, FileCheck, FileCog, FileText, Gauge, Globe, GraduationCap, HeartPulse, History, KeyRound, Lightbulb, ListTodo, LogOut, Moon, PackageCheck, Receipt, ScrollText, ShieldCheck, Stamp, Stethoscope, Sun, Tags, Toothbrush, UserPlus, Users, Wallet, Workflow } from "lucide-react";
+import { ALargeSmall, AlertTriangle, BarChart3, BellRing, Blocks, Bot, Building, Building2, CalendarDays, CalendarPlus, CalendarRange, ClipboardCheck, ClipboardList, Eye, FileArchive, FileCheck, FileCog, FileText, Gauge, Globe, GraduationCap, HeartPulse, History, KeyRound, Lightbulb, ListTodo, LogOut, Moon, PackageCheck, Receipt, ScrollText, ShieldCheck, Stamp, Stethoscope, Sun, Tags, Toothbrush, UserPlus, Users, Wallet, Workflow, FileSignature } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { fetchSession, loginUrl, logout, put, type CurrentUser, type NavigationItem, type TenantSummary } from "./api";
@@ -43,6 +43,7 @@ import { BrandingPage } from "./pages/Branding";
 import { EstimatePage, EstimatesPage, PriceListPage } from "./pages/Estimates";
 import { DentalChartPage, DentalHomePage } from "./pages/Specialty";
 import { VisionHomePage, VisionRecordPage } from "./pages/Vision";
+import { GeneralHomePage, GeneralRecordPage } from "./pages/GeneralPractice";
 
 export function App() {
   // The clinic's public online booking page needs no sign-in.
@@ -98,6 +99,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
   const hasClinic = (navigation.data ?? []).some((n) => n.moduleId === "clinicos.core");
   const hasDental = (navigation.data ?? []).some((n) => n.moduleId === "specialty.dental");
   const hasVision = (navigation.data ?? []).some((n) => n.moduleId === "specialty.vision");
+  const hasGeneral = (navigation.data ?? []).some((n) => n.moduleId === "specialty.general");
 
   const t = useT();
   const { can } = usePermissions(inTenant);
@@ -135,6 +137,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
             { label: t("Price list"), href: "/clinic/price-list", icon: <Tags />, perm: "clinicos.patients.read", tone: "green" },
             ...(hasDental ? [{ label: t("Dental recalls"), href: "/clinic/dental", icon: <Toothbrush />, tone: "teal" as const }] : []),
             ...(hasVision ? [{ label: t("Eye follow-ups"), href: "/clinic/vision", icon: <Eye />, tone: "blue" as const }] : []),
+            ...(hasGeneral ? [{ label: t("Vitals & certificates"), href: "/clinic/general", icon: <FileSignature />, perm: "specialty.general.records.read", tone: "rose" as const }] : []),
             { label: t("Practitioners"), href: "/clinic/practitioners", icon: <Stethoscope />, perm: "clinicos.patients.read", tone: "teal" },
           ]
         : [],
@@ -185,7 +188,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
     section.items = section.items.filter((i) => !i.perm || can(i.perm));
   }
   for (const item of sections.flatMap((s) => s.items)) {
-    item.current = ["/", "/quality", "/clinic", "/clinic/dental", "/clinic/vision"].includes(item.href) ? location.pathname === item.href : location.pathname.startsWith(item.href);
+    item.current = ["/", "/quality", "/clinic", "/clinic/dental", "/clinic/vision", "/clinic/general"].includes(item.href) ? location.pathname === item.href : location.pathname.startsWith(item.href);
   }
 
   const paletteEntries: PaletteEntry[] = [
@@ -286,6 +289,8 @@ function SignedIn({ user }: { user: CurrentUser }) {
             <Route path="/clinic/dental" element={<DentalHomePage />} />
             <Route path="/clinic/dental/patients/:patientId" element={<DentalChartPage />} />
             <Route path="/clinic/vision" element={<VisionHomePage />} />
+            <Route path="/clinic/general" element={<GeneralHomePage />} />
+            <Route path="/clinic/general/patients/:patientId" element={<GeneralRecordPage />} />
             <Route path="/clinic/vision/patients/:patientId" element={<VisionRecordPage />} />
             <Route path="/quality" element={<QualityOverviewPage />} />
             <Route path="/quality/documents" element={<QualityDocumentsPage />} />

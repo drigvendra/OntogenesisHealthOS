@@ -1,7 +1,7 @@
 <Project>
   <!-- Bundle 'full': product modules compiled into the core-api package. Platform modules are always included. -->
   <PropertyGroup>
-    <HealthOSBundleModules>careops.quality;clinicos.core;specialty.dental;specialty.vision;medtechos.assets;ai.assistant</HealthOSBundleModules>
+    <HealthOSBundleModules>careops.quality;clinicos.core;specialty.general;specialty.dental;specialty.vision;medtechos.assets;ai.assistant</HealthOSBundleModules>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(MSBuildThisFileDirectory)../../modules/careops-quality/src/HealthOS.CareOps.Quality/HealthOS.CareOps.Quality.csproj" />
@@ -10,5 +10,6 @@
     <ProjectReference Include="$(MSBuildThisFileDirectory)../../modules/specialty-vision/src/HealthOS.Specialty.Vision/HealthOS.Specialty.Vision.csproj" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)../../modules/medtechos-assets/src/HealthOS.MedTechOS.Assets/HealthOS.MedTechOS.Assets.csproj" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)../../modules/ai-assistant/src/HealthOS.Ai.Assistant/HealthOS.Ai.Assistant.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../../modules/specialty-general/src/HealthOS.Specialty.General/HealthOS.Specialty.General.csproj" />
   </ItemGroup>
 </Project>

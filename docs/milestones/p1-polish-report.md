@@ -29,6 +29,7 @@
 | Patient feedback | A personal WhatsApp link after a visit: one to five stars and a comment, answered once within 30 days. Patients who give 4–5 stars are then offered the clinic's review page (setting `clinicos.feedback.reviewUrl`, https only). Reports show the average, the spread of stars and recent comments. |
 | Never lose work | Notes and patient registration keep what was typed in the browser tab (not on the computer after the tab is closed) and offer "restore / discard". You are warned before leaving with unsaved changes. When the sign-in ends, a "Sign in again" box brings you back to the same page. |
 | Patient register | Clinic → Patients lists every patient, page by page (10–100 per page), with search as you type, quick filters with counts (upcoming visit, open follow-ups, balance due, not seen for 6+ months, new this month) and sorting. Each row shows last and next visit, follow-ups (overdue in red), balance due, consent and allergies, with Open and Call. Viewing the list is audited. Added after the owner's first test (`b0db620`). |
+| General practice pack | For general physicians: vital signs (BP, pulse, temperature °C/°F, breathing, SpO₂, weight, height/BMI, blood sugar with timing) with adult-range flags as a display aid, permanent with corrections; signed medical certificates (sick leave, fitness, own words) with PDF, original/duplicate and voiding; certificate register; demo readings. Module `specialty.general`, switched on by the General clinic template. See `docs/product/specialty-packs.md`. |
 | Export all my data | Organization → Export all my data: one ZIP with a CSV per table (clinic, dental, eye, quality, organization), photos, signatures and logos as files, and a README. It needs a multi-factor sign-in, and every export is audited. Link secrets are left out, and spreadsheet formulas are neutralised. |
 
 ### Go-live hardening
@@ -94,3 +95,4 @@ The seeded data has no clinical notes, encounters or images, so the export and t
 5. Organization → Export all my data, then open the ZIP in Excel.
 6. Open the app on a phone.
 7. Clinic → Patients: try the filters, search, sorting and paging. Press Back after opening a patient; the list keeps its place.
+8. In a General clinic: open a patient → **Vitals & certificates**, record BP 150/96 (flagged), correct it, then issue a sick-leave certificate and download the PDF twice (original, then DUPLICATE COPY).

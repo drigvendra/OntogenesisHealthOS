@@ -28,6 +28,8 @@ import { SetupBanner } from "./Setup";
 import { ExportButton } from "./Reports";
 import { DoctorCards, ProfileEditor } from "./Practitioners";
 import { PatientRegisterTable } from "./PatientRegister";
+import { LatestVitalsCard } from "./GeneralPractice";
+import { usePermissions } from "../Shell";
 
 const API = "/api/clinicos";
 const useCaps = () => useApi<ClinicCapabilities>(`${API}/me`).data;
@@ -313,13 +315,15 @@ export function PatientPage() {
   const chart = useApi<PatientChart>(path);
   const nav = useApi<{ moduleId: string }[]>("/api/core/navigation?appName=admin-web").data ?? [];
   const c = chart.data;
+  const { can } = usePermissions(true);
+  const general = nav.some((n) => n.moduleId === "specialty.general") && can("specialty.general.records.read");
   return (
     <div className="space-y-6">
       <BackLink to="/clinic/patients" label="Patients" />
       <QueryState error={chart.error} isPending={chart.isPending} label="patient" />
       {c ? (
         <>
-          <PatientHeader chart={c} dental={nav.some((n) => n.moduleId === "specialty.dental")} vision={nav.some((n) => n.moduleId === "specialty.vision")} canEditPhoto={!!caps?.register} canAskFeedback={!!caps?.manageAppointments} />
+          <PatientHeader chart={c} dental={nav.some((n) => n.moduleId === "specialty.dental")} vision={nav.some((n) => n.moduleId === "specialty.vision")} general={general} canEditPhoto={!!caps?.register} canAskFeedback={!!caps?.manageAppointments} />
           <MergedNotice patient={c.patient} />
           <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
             <div className="space-y-6">
@@ -343,6 +347,7 @@ export function PatientPage() {
             </div>
             <div className="space-y-6">
               <AllergyCard patientId={c.patient.id} allergies={c.patient.allergies} invalidate={[path]} canEdit={!!caps?.writeNotes} />
+              {general ? <LatestVitalsCard patientId={c.patient.id} /> : null}
               <SpecialtyLinks patientId={c.patient.id} dental={nav.some((n) => n.moduleId === "specialty.dental")} vision={nav.some((n) => n.moduleId === "specialty.vision")} />
               <ConsentCard patient={c.patient} path={path} canManage={!!caps?.manageConsent && !c.patient.mergedIntoId} />
               {!c.patient.mergedIntoId ? (
@@ -362,7 +367,7 @@ export function PatientPage() {
 }
 
 /** Who the patient is and what everyone must notice first: allergies, missing consent, money owed; with the common next steps. */
-function PatientHeader({ chart: c, dental, vision, canEditPhoto, canAskFeedback }: { chart: PatientChart; dental: boolean; vision: boolean; canEditPhoto: boolean; canAskFeedback: boolean }) {
+function PatientHeader({ chart: c, dental, vision, general = false, canEditPhoto, canAskFeedback }: { chart: PatientChart; dental: boolean; vision: boolean; general?: boolean; canEditPhoto: boolean; canAskFeedback: boolean }) {
   const t = useT();
   const p = c.patient;
   const allergies = p.allergies.filter((a) => a.status === "active");
@@ -399,6 +404,7 @@ function PatientHeader({ chart: c, dental, vision, canEditPhoto, canAskFeedback 
         <div className="flex flex-wrap gap-2" data-print="hide">
           {dental ? <Link to={`/clinic/dental/patients/${p.id}`} className={quickActionPrimary}>{t("Dental chart")}</Link> : null}
           {vision ? <Link to={`/clinic/vision/patients/${p.id}`} className={quickActionPrimary}>{t("Eye record")}</Link> : null}
+          {general ? <Link to={`/clinic/general/patients/${p.id}`} className={quickActionPrimary}>{t("Vitals & certificates")}</Link> : null}
           {canAskFeedback && !p.mergedIntoId && c.encounters.length ? <FeedbackButton patientId={p.id} /> : null}
         </div>
       </div>

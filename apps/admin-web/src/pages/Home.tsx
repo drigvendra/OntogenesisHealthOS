@@ -161,6 +161,7 @@ const WORKSPACES: Workspace[] = [
   { href: "/clinic/stock", title: "Stock", text: "Gloves, medicines, frames and lenses, with low-stock alerts.", illustration: "documents", tone: "teal", perm: "clinicos.stock.manage", module: "clinicos.core" },
   { href: "/clinic/reports", title: "Reports", text: "Collections, dues, top treatments and each doctor's work.", illustration: "chart", tone: "indigo", perm: "clinicos.reports.read", module: "clinicos.core" },
   { href: "/clinic/dental", title: "Dental", text: "Tooth charts, gum charts, X-rays, lab work and recalls.", illustration: "chair", tone: "teal", module: "specialty.dental" },
+  { href: "/clinic/general", title: "Vitals & certificates", text: "Blood pressure, sugar, weight and temperature over time; sick-leave and fitness certificates.", illustration: "documents", tone: "rose", perm: "specialty.general.records.read", module: "specialty.general" },
   { href: "/clinic/vision", title: "Eye care", text: "Eye examinations, spectacle and contact lens prescriptions.", illustration: "eye", tone: "blue", module: "specialty.vision" },
   { href: "/members", title: "Team", text: "Add colleagues, give roles, see who can do what.", illustration: "team", tone: "blue", perm: "core.identity.users.read" },
   { href: "/configuration", title: "Settings", text: "Tax, booking, reminders, forms and workflows.", illustration: "settings", tone: "slate", perm: "core.configuration.settings.read" },

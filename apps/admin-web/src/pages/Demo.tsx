@@ -12,6 +12,7 @@ interface DemoSeedResult {
 }
 interface DentalDemoResult { findings: number; planItems: number; recalls: number; skipped: string[] }
 interface VisionDemoResult { exams: number; procedures: number; skipped: string[] }
+interface GeneralDemoResult { vitalSigns: number; skipped: string[] }
 
 /**
  * Offered only while the clinic has no patients and the deployment allows demo data (the server decides): fills the clinic
@@ -23,9 +24,10 @@ export function DemoDataCard() {
   const navigation = useApi<NavigationItem[]>("/api/core/navigation?appName=admin-web");
   const dental = (navigation.data ?? []).some((n) => n.moduleId === "specialty.dental");
   const vision = (navigation.data ?? []).some((n) => n.moduleId === "specialty.vision");
+  const general = (navigation.data ?? []).some((n) => n.moduleId === "specialty.general");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const [done, setDone] = useState<{ core: DemoSeedResult; dental: DentalDemoResult | null; vision: VisionDemoResult | null } | null>(null);
+  const [done, setDone] = useState<{ core: DemoSeedResult; dental: DentalDemoResult | null; vision: VisionDemoResult | null; general: GeneralDemoResult | null } | null>(null);
 
   async function fill() {
     setBusy(true);
@@ -34,7 +36,8 @@ export function DemoDataCard() {
       const core = await post<DemoSeedResult>("/api/clinicos/demo-data", { profile: dental ? "dental" : vision ? "eye" : "general" });
       const teeth = dental ? await post<DentalDemoResult>("/api/specialty/dental/demo-data", { patientIds: core.patientIds }) : null;
       const eyes = vision ? await post<VisionDemoResult>("/api/specialty/vision/demo-data", { patientIds: core.patientIds }) : null;
-      setDone({ core, dental: teeth, vision: eyes });
+      const vitals = general ? await post<GeneralDemoResult>("/api/specialty/general/demo-data", { patientIds: core.patientIds }) : null;
+      setDone({ core, dental: teeth, vision: eyes, general: vitals });
       await qc.invalidateQueries();
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError(0, t("Something went wrong. Try again.")));
@@ -44,7 +47,7 @@ export function DemoDataCard() {
   }
 
   if (done) {
-    const skipped = [...done.core.skipped, ...(done.dental?.skipped ?? []), ...(done.vision?.skipped ?? [])];
+    const skipped = [...done.core.skipped, ...(done.dental?.skipped ?? []), ...(done.vision?.skipped ?? []), ...(done.general?.skipped ?? [])];
     return (
       <Alert tone="success" title={t("Demo data added")}>
         {t("{patients} invented patients, {appointments} appointments, {encounters} visits with draft notes and {invoices} invoices.", {
@@ -52,6 +55,7 @@ export function DemoDataCard() {
         })}{" "}
         {done.dental ? t("Dental charts: {findings} findings, {items} planned treatments, {recalls} recalls.", { findings: done.dental.findings, items: done.dental.planItems, recalls: done.dental.recalls }) : null}{" "}
         {done.vision ? t("Eye records: {exams} examinations and {procedures} procedures with follow-up visits.", { exams: done.vision.exams, procedures: done.vision.procedures }) : null}{" "}
+        {done.general ? t("Vital signs: {n} readings over the last three months.", { n: done.general.vitalSigns }) : null}{" "}
         {t("Notes are left unsigned for a clinician to review and sign.")}
         {skipped.length ? <span className="mt-1 block text-xs">{t("{n} items could not be added.", { n: skipped.length })}</span> : null}
       </Alert>

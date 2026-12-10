@@ -11,6 +11,7 @@ const PERMISSIONS = [
   "core.workflows.instances.read", "clinicos.patients.read", "clinicos.patients.register", "clinicos.appointments.manage", "clinicos.billing.manage",
   "clinicos.notes.write", "clinicos.notes.sign", "clinicos.reports.read", "clinicos.stock.manage", "clinicos.followups.manage", "clinicos.practitioners.manage",
   "specialty.dental.chart.read", "specialty.dental.chart.write",
+  "specialty.general.records.read", "specialty.general.vitals.write", "specialty.general.certificates.sign",
 ];
 
 const people = [
@@ -81,6 +82,8 @@ type Json = unknown;
 /** Answers for GET requests by path (query string ignored unless a function needs it). */
 export function respond(url: URL, method: string): { status: number; body?: Json } | null {
   const path = url.pathname;
+  const general = /^\/api\/specialty\/general\/patients\/([^/]+)\/record$/.exec(path);
+  if (general && method === "GET") return { status: 200, body: generalRecord(general[1]!) };
   const q = url.searchParams;
   if (method !== "GET") return { status: 200, body: {} };
   const routes: Record<string, () => Json> = {
@@ -90,6 +93,7 @@ export function respond(url: URL, method: string): { status: number; body?: Json
     "/api/core/navigation": () => [
       { moduleId: "clinicos.core", moduleName: "ClinicOS", kind: "product", app: "admin-web", path: "/clinic", readOnly: false },
       { moduleId: "specialty.dental", moduleName: "Dental", kind: "specialty", app: "admin-web", path: "/clinic/dental", readOnly: false },
+      { moduleId: "specialty.general", moduleName: "General practice", kind: "pack", app: "admin-web", path: "/clinic/general", readOnly: false },
     ],
     "/api/core/tenancy/brand": () => ({ displayName: TENANT.name, brandColor: null, hasLogo: false, updatedAt: null, hasCover: false }),
     "/api/core/notifications": () => [],
@@ -103,6 +107,7 @@ export function respond(url: URL, method: string): { status: number; body?: Json
     "/api/clinicos/practitioners": () => practitioners,
     "/api/clinicos/practitioner-profiles": () => practitioners.map((p, i) => ({ practitionerId: p.id, qualification: ["BDS, MDS (Endodontics)", "B.Optom"][i], bio: "Synthetic profile for the visual tour.", hasPhoto: false, hasSignature: i === 0, updatedAt: null })),
     "/api/clinicos/patients": () => patients,
+    "/api/specialty/general/certificates": () => certificates.map((c, i) => ({ ...c, patientId: patients[i]!.id, patientName: `${patients[i]!.givenName} ${patients[i]!.familyName}`, mrn: patients[i]!.mrn })),
     "/api/clinicos/patient-register": () => ({ total: 412, page: 1, pageSize: 25,
       counts: { all: 412, due: 23, "follow-ups": 9, upcoming: 31, lapsed: 88, new: 64 },
       items: patients.map((p, i) => ({ ...p, phone: i % 4 === 3 ? null : `+91 90000 ${String(10001 + i * 7)}`, registeredAt: day(-200 + i * 9).toISOString(),
@@ -160,4 +165,25 @@ export function respond(url: URL, method: string): { status: number; body?: Json
   }
   const hit = routes[path];
   return hit ? { status: 200, body: hit() } : null;
+}
+
+// ---------- general practice (synthetic readings) ----------
+const vital = (i: number, daysAgo: number, sys: number, dia: number, pulse: number, temp: number, spo2: number, weight: number, sugar: number | null, flags: string[]) => ({
+  id: `v-${i}`, takenAt: at(-daysAgo, 10, 15), recordedAt: at(-daysAgo, 10, 16), recordedByName: "Nurse Kavya Placeholder", encounterId: null,
+  systolic: sys, diastolic: dia, pulse, temperature: temp, temperatureUnit: "F", respiratoryRate: 16, spo2, weightKg: weight, heightCm: 170, bmi: Math.round(weight / 2.89 * 10) / 10,
+  bloodSugarMgDl: sugar, sugarTiming: sugar === null ? null : "fasting", note: null, correctsId: null, correctionReason: null, superseded: false, flags,
+});
+const certificates = [
+  { id: "c-1", number: "MC-2026-0012", kind: "sick-leave", examinedOn: iso(day(-2)), fromDate: iso(day(-2)), toDate: iso(day(0)), days: 3, condition: "acute viral fever", purpose: null, body: null,
+    remarks: null, signedAt: at(-2, 11), signedByName: "Dr. Nisha Inventa", signatureMeaning: "Certified", status: "signed", voidReason: null, voidedAt: null },
+  { id: "c-2", number: "MC-2026-0011", kind: "fitness", examinedOn: iso(day(-6)), fromDate: iso(day(-5)), toDate: null, days: null, condition: null, purpose: "joining a new job", body: null,
+    remarks: null, signedAt: at(-6, 12), signedByName: "Dr. Nisha Inventa", signatureMeaning: "Certified", status: "signed", voidReason: null, voidedAt: null },
+];
+function generalRecord(id: string) {
+  const p = patients.find((x) => x.id === id) ?? patients[0]!;
+  return {
+    patientId: p.id, patientName: `${p.givenName} ${p.familyName}`, mrn: p.mrn, ageYears: 2026 - Number(p.dateOfBirth.slice(0, 4)), sex: p.sex,
+    vitals: [vital(3, 3, 134, 86, 76, 101.2, 97, 79.8, 112, ["temperature"]), vital(2, 45, 142, 90, 78, 98.2, 98, 81.0, 124, ["bp-high"]), vital(1, 90, 148, 94, 82, 98.4, 98, 82.5, 132, ["bp-high", "sugar-high"])],
+    certificates: [{ ...certificates[0]!, patientId: p.id }], canRecordVitals: true, canSignCertificates: true,
+  };
 }

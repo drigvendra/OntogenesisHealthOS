@@ -492,6 +492,47 @@ describe("ClinicOS", () => {
     await expectNoAxeViolations(container);
   });
 
+  it("records vital signs, marks readings outside the adult range and issues a certificate", async () => {
+    window.history.pushState({}, "", "/clinic/general/patients/p-1");
+    const posts: { url: string; body: Record<string, unknown> }[] = [];
+    const vitals = {
+      id: "v-1", takenAt: "2026-02-01T09:00:00Z", recordedAt: "2026-02-01T09:00:00Z", recordedByName: "Nurse Synthetic", encounterId: null,
+      systolic: 150, diastolic: 96, pulse: 78, temperature: 98.6, temperatureUnit: "F", respiratoryRate: 16, spo2: 98, weightKg: 80, heightCm: 170, bmi: 27.7,
+      bloodSugarMgDl: 132, sugarTiming: "fasting", note: null, correctsId: null, correctionReason: null, superseded: false, flags: ["bp-high", "sugar-high"],
+    };
+    const record = { patientId: "p-1", patientName: "Ravi Synthetic", mrn: "P-000001", ageYears: 57, sex: "male", vitals: [vitals], certificates: [], canRecordVitals: true, canSignCertificates: true };
+    const capture = (url: string) => (init?: RequestInit) => {
+      if (init?.method === "POST") posts.push({ url, body: JSON.parse(String(init.body)) as Record<string, unknown> });
+      return { status: 200, body: url.endsWith("/certificates") ? { id: "c-1" } : record };
+    };
+    mockApi({
+      ...base(caps()),
+      "/api/specialty/general/patients/p-1/record": () => ({ status: 200, body: record }),
+      "/api/specialty/general/patients/p-1/vitals": capture("/vitals"),
+      "/api/specialty/general/patients/p-1/certificates": capture("/certificates"),
+    });
+    const { container } = renderApp();
+
+    expect(await screen.findByRole("heading", { name: "Vitals & certificates · Ravi Synthetic" })).toBeInTheDocument();
+    const history = screen.getByRole("table", { name: "Vital signs history" });
+    expect(within(history).getByText("150/96").closest("span")).toHaveTextContent("outside the usual range");
+    expect(within(history).getByText("78").closest("span")).not.toHaveTextContent("outside the usual range");
+
+    fireEvent.change(screen.getByLabelText("BP upper (mmHg)"), { target: { value: "120" } });
+    fireEvent.change(screen.getByLabelText("BP lower (mmHg)"), { target: { value: "80" } });
+    fireEvent.change(screen.getByLabelText("Weight (kg)"), { target: { value: "79,5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save readings" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]!.body).toMatchObject({ systolic: 120, diastolic: 80, weightKg: 79.5, temperature: null, temperatureUnit: null, sugarTiming: null });
+
+    fireEvent.click(screen.getByRole("button", { name: "Issue a certificate" }));
+    fireEvent.change(screen.getByLabelText("Condition (optional)"), { target: { value: "viral fever" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign certificate" }));
+    await waitFor(() => expect(posts).toHaveLength(2));
+    expect(posts[1]!.body).toMatchObject({ kind: "sick-leave", condition: "viral fever", purpose: null, body: null, signatureMeaning: "Certified" });
+    await expectNoAxeViolations(container);
+  });
+
   it("lists every patient with status, filters with counts and pages through the register", async () => {
     window.history.pushState({}, "", "/clinic/patients");
     const calls: string[] = [];

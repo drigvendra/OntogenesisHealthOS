@@ -38,7 +38,7 @@ public sealed class OnboardingTests(PostgresFixture db) : IAsyncLifetime
 
     private static readonly Dictionary<string, Expected> Profiles = new()
     {
-        ["general-clinic"] = new("general-clinic", "IN", ["clinicos.core"], ["general-intake"], ["appointment"], ["doctor", "front-desk"], false, "en"),
+        ["general-clinic"] = new("general-clinic", "IN", ["clinicos.core", "specialty.general"], ["general-intake"], ["appointment"], ["doctor", "front-desk"], false, "en"),
         ["dental-clinic"] = new("dental-clinic", "IN", ["clinicos.core", "specialty.dental"], ["dental-finding"], ["treatment-plan"], ["dentist", "dental-assistant", "front-desk"], false, "en"),
         ["eye-clinic"] = new("eye-clinic", "EU-FR", ["clinicos.core", "specialty.vision"], ["eye-exam"], ["procedure-follow-up"], ["ophthalmologist", "optometrist", "front-desk"], false, "fr"),
         ["pharma-qa"] = new("pharma-qa", "EU-DE", ["careops.quality"], ["deviation-report"], ["deviation-capa", "sop-approval"], ["qa-manager", "document-author"], true, "de"),

@@ -137,7 +137,7 @@ export function PatientRegisterTable() {
                     {p.treatmentConsent ? <Badge tone="success">{t("Consent")}</Badge> : <Badge tone="warning">{t("No consent")}</Badge>}
                   </span>
                 ) },
-                { header: "", cell: (p) => (
+                { header: t("Actions"), cell: (p) => (
                   <span className="flex flex-wrap justify-end gap-x-3 gap-y-1 whitespace-nowrap text-sm font-medium">
                     <Link to={`/clinic/patients/${p.id}`} className="text-link hover:underline">{t("Open")}</Link>
                     {p.overdueFollowUps > 0 ? <Link to="/clinic/follow-ups" className="inline-flex items-center gap-1 text-link hover:underline"><ListChecks className="h-3.5 w-3.5" aria-hidden="true" />{t("Follow-ups")}</Link> : null}

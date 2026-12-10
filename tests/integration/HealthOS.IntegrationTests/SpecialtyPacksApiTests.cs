@@ -117,7 +117,9 @@ public sealed class SpecialtyPacksApiTests(PostgresFixture db) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, (await As(general).GetAsync($"/api/specialty/vision/patients/{gp}/record", Ct)).StatusCode);
         Assert.Equal(["clinicos.core", "specialty.dental"], await NavModulesAsync(dental));
         Assert.Equal(["clinicos.core", "specialty.vision"], await NavModulesAsync(eye));
-        Assert.Equal(["clinicos.core"], await NavModulesAsync(general));
+        Assert.Equal(["clinicos.core", "specialty.general"], await NavModulesAsync(general));
+        Assert.Equal(HttpStatusCode.OK, (await As(general).GetAsync($"/api/specialty/general/patients/{gp}/record", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await As(dental).GetAsync($"/api/specialty/general/patients/{dp}/record", Ct)).StatusCode);
         // A patient of another clinic is invisible to the pack.
         Assert.Equal(HttpStatusCode.NotFound, (await As(dental).GetAsync($"/api/specialty/dental/patients/{gp}/chart", Ct)).StatusCode);
 

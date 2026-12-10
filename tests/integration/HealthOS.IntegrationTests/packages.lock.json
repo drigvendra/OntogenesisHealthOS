@@ -761,6 +761,7 @@
           "HealthOS.Modules.Sdk": "[1.0.0, )",
           "HealthOS.Platform.Data": "[1.0.0, )",
           "HealthOS.Specialty.Dental": "[1.0.0, )",
+          "HealthOS.Specialty.General": "[1.0.0, )",
           "HealthOS.Specialty.Vision": "[1.0.0, )",
           "Microsoft.AspNetCore.Authentication.OpenIdConnect": "[10.0.15, )",
           "Npgsql": "[10.0.3, )",
@@ -816,6 +817,22 @@
         }
       },
       "healthos.specialty.dental.contracts": {
+        "type": "Project"
+      },
+      "healthos.specialty.general": {
+        "type": "Project",
+        "dependencies": {
+          "HealthOS.ClinicOS.Core.Contracts": "[1.0.0, )",
+          "HealthOS.Core.Documents.Contracts": "[1.0.0, )",
+          "HealthOS.Core.Identity.Contracts": "[1.0.0, )",
+          "HealthOS.Core.Tenancy.Contracts": "[1.0.0, )",
+          "HealthOS.Modules.Sdk": "[1.0.0, )",
+          "HealthOS.Platform.Data": "[1.0.0, )",
+          "HealthOS.Platform.Documents": "[1.0.0, )",
+          "HealthOS.Specialty.General.Contracts": "[1.0.0, )"
+        }
+      },
+      "healthos.specialty.general.contracts": {
         "type": "Project"
       },
       "healthos.specialty.vision": {

@@ -160,6 +160,7 @@ jobs:
           # No assemblies of other products may ship in this package.
           declare -A asm=( [careops.quality]=HealthOS.CareOps.Quality [clinicos.core]=HealthOS.ClinicOS.Core
                            [specialty.dental]=HealthOS.Specialty.Dental [specialty.vision]=HealthOS.Specialty.Vision
+                           [specialty.general]=HealthOS.Specialty.General
                            [medtechos.assets]=HealthOS.MedTechOS.Assets [ai.assistant]=HealthOS.Ai.Assistant )
           for id in "${!asm[@]}"; do
             if [ -f "out/${asm[$id]}.dll" ] && ! grep -qx "$id" <<< "$expected"; then
