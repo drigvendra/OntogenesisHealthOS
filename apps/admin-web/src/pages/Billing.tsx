@@ -8,6 +8,7 @@ import { ApiError, api, download, post, put, type ClinicCapabilities, type Invoi
 import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
 import { InvoiceTable, money, PdfButton, toMinor } from "./Clinic";
 import { usePreferences, type PriceItem } from "./Estimates";
+import { DayCloseCard, InstalmentCard } from "./Operations";
 
 const API = "/api/clinicos";
 const METHODS = ["cash", "card", "upi", "bank-transfer", "other"];
@@ -35,8 +36,9 @@ export function BillingPage() {
         actions={<span className="flex flex-wrap gap-2">
           <Link className="inline-flex items-center gap-1 text-sm font-medium text-link hover:underline" to="/clinic/price-list"><Tags className="size-4" /> Price list</Link>
           <Link className="inline-flex items-center gap-1 text-sm font-medium text-link hover:underline" to="/clinic/estimates"><ClipboardList className="size-4" /> Estimates</Link>
+          <Link className="inline-flex items-center gap-1 text-sm font-medium text-link hover:underline" to="/clinic/expenses"><Receipt className="size-4" /> Expenses</Link>
         </span>} />
-      <DayClose />
+      <DayCloseCard />
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <Card title="Invoices" icon={<Receipt />} tone="green" actions={<div className="flex items-end gap-2"><SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All</option><option value="draft">Draft</option><option value="issued">Issued</option><option value="void">Void</option>
@@ -50,46 +52,6 @@ export function BillingPage() {
         {caps?.reports ? <AccountsExport /> : null}
       </div>
     </div>
-  );
-}
-
-interface CashDay { day: string; timeZone: string; currency: string; methods: { method: string; receivedMinor: number; refundedMinor: number; count: number }[]; receivedMinor: number; refundedMinor: number; netMinor: number; receipts: number; creditNotes: number }
-
-function DayClose() {
-  const [day, setDay] = useState("");
-  const cash = useApi<CashDay>(`${API}/reports/cash${day ? `?day=${day}` : ""}`);
-  const c = cash.data;
-  return (
-    <Card title={`Day close${c ? ` · ${new Date(`${c.day}T00:00:00`).toLocaleDateString()}` : ""}`} icon={<CalendarDays />} tone="violet"
-      description={c ? `Money received and refunded on this day (${c.timeZone}).` : undefined}
-      actions={<TextField label="Day" type="date" value={day} onChange={(e) => setDay(e.target.value)} />}>
-      <QueryState error={cash.error} isPending={cash.isPending} label="day close" />
-      {c ? (
-        <>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <StatCard icon={<Banknote />} tone="green" label="Received" value={money(c.receivedMinor, c.currency)} hint={`${c.receipts} receipts`} />
-            <StatCard icon={<Undo2 />} label="Refunded" value={money(c.refundedMinor, c.currency)} hint={`${c.creditNotes} credit notes`} />
-            <StatCard icon={<Wallet />} tone="green" label="Net" value={money(c.netMinor, c.currency)} />
-          </div>
-          {c.methods.length > 0 ? (
-            <table className="mt-4 w-full text-sm">
-              <caption className="sr-only">By payment method</caption>
-              <thead><tr className="border-b border-border text-left text-text-muted"><th className="py-1 font-medium">Method</th><th className="py-1 text-right font-medium">Received</th><th className="py-1 text-right font-medium">Refunded</th><th className="py-1 text-right font-medium">Net</th></tr></thead>
-              <tbody>
-                {c.methods.map((m) => (
-                  <tr key={m.method} className="border-b border-border">
-                    <td className="py-1">{methodLabel(m.method)} <span className="text-text-muted">({m.count})</span></td>
-                    <td className="py-1 text-right tabular-nums">{money(m.receivedMinor, c.currency)}</td>
-                    <td className="py-1 text-right tabular-nums">{money(m.refundedMinor, c.currency)}</td>
-                    <td className="py-1 text-right font-medium tabular-nums">{money(m.receivedMinor - m.refundedMinor, c.currency)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : <p className="mt-3 text-sm text-text-muted">No payments or refunds on this day.</p>}
-        </>
-      ) : null}
-    </Card>
   );
 }
 
@@ -198,6 +160,7 @@ export function InvoicePage() {
                   {i.balanceMinor > 0 ? <RecordPayment invoice={i} path={path} /> : <div className="mt-3"><Alert tone="success" title="Settled" /></div>}
                 </Card>
               ) : null}
+              {i.status === "issued" ? <InstalmentCard invoice={i} /> : null}
               {i.status === "issued" ? <CreditNoteForm invoice={i} path={path} /> : null}
               {i.status === "draft" ? (
                 <Card title="Issue" icon={<BadgeCheck />} tone="green">

@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
 import {
   ALargeSmall, AlertTriangle, Lightbulb, Globe, CalendarPlus, UserPlus, BarChart3, Blocks, Bot, Building2, FileCog, FileText, Gauge, GraduationCap, Workflow, KeyRound, LogOut, Moon, ScrollText, ShieldCheck, Sun, Users,
-  Building, History, ClipboardCheck, FileCheck, HeartPulse, CalendarDays, CalendarRange, Stethoscope, ListTodo, Wallet, Toothbrush, Eye, Stamp, ClipboardList, Tags, BellRing,
+  Building, History, ClipboardCheck, FileCheck, HeartPulse, CalendarDays, CalendarRange, Stethoscope, ListTodo, Wallet, Toothbrush, Eye, Stamp, ClipboardList, Tags, BellRing, Receipt, PackageCheck,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
@@ -31,6 +31,7 @@ import {
   AppointmentsPage, ClinicHomePage, EncounterPage, FollowUpsPage, PatientPage, PatientsPage, PractitionersPage, ReceiptPage,
 } from "./pages/Clinic";
 import { BillingPage, InvoicePage } from "./pages/Billing";
+import { ExpensesPage, RecallsPage, StockPage } from "./pages/Operations";
 import { MessagesPage } from "./pages/Messages";
 import { ReportsPage } from "./pages/Reports";
 import { PublicBookingPage } from "./pages/PublicBooking";
@@ -119,10 +120,13 @@ function SignedIn({ user }: { user: CurrentUser }) {
             { label: t("Calendar"), href: "/clinic/calendar", icon: <CalendarRange />, perm: "clinicos.patients.read", tone: "violet" },
             { label: t("Online bookings"), href: "/clinic/booking", icon: <Globe />, perm: "clinicos.appointments.manage", tone: "violet" },
             { label: t("Appointments"), href: "/clinic/appointments", icon: <CalendarDays />, perm: "clinicos.patients.read", tone: "violet" },
+            { label: t("Recalls"), href: "/clinic/recalls", icon: <BellRing />, perm: "clinicos.patients.read", tone: "amber" },
             { label: t("Follow-ups"), href: "/clinic/follow-ups", icon: <ListTodo />, perm: "clinicos.patients.read", tone: "amber" },
             { label: t("Reminders"), href: "/clinic/messages", icon: <BellRing />, perm: "clinicos.appointments.manage", tone: "amber" },
             { label: t("Billing"), href: "/clinic/billing", icon: <Wallet />, perm: "clinicos.billing.manage", tone: "green" },
             { label: t("Estimates"), href: "/clinic/estimates", icon: <ClipboardList />, perm: "clinicos.billing.manage", tone: "green" },
+            { label: t("Expenses & day close"), href: "/clinic/expenses", icon: <Receipt />, perm: "clinicos.billing.manage", tone: "rose" },
+            { label: t("Stock"), href: "/clinic/stock", icon: <PackageCheck />, perm: "clinicos.stock.manage", tone: "teal" },
             { label: t("Reports"), href: "/clinic/reports", icon: <BarChart3 />, perm: "clinicos.reports.read", tone: "indigo" },
             { label: t("Price list"), href: "/clinic/price-list", icon: <Tags />, perm: "clinicos.patients.read", tone: "green" },
             ...(hasDental ? [{ label: t("Dental recalls"), href: "/clinic/dental", icon: <Toothbrush />, tone: "teal" as const }] : []),
@@ -248,6 +252,9 @@ function SignedIn({ user }: { user: CurrentUser }) {
             <Route path="/clinic/calendar" element={<CalendarPage />} />
             <Route path="/clinic/encounters/:encounterId" element={<EncounterPage />} />
             <Route path="/clinic/follow-ups" element={<FollowUpsPage />} />
+            <Route path="/clinic/recalls" element={<RecallsPage />} />
+            <Route path="/clinic/expenses" element={<ExpensesPage />} />
+            <Route path="/clinic/stock" element={<StockPage />} />
             <Route path="/clinic/billing" element={<BillingPage />} />
             <Route path="/clinic/billing/:invoiceId" element={<InvoicePage />} />
             <Route path="/clinic/billing/:invoiceId/receipts/:paymentId" element={<ReceiptPage />} />

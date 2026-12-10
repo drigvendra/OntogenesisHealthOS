@@ -39,6 +39,10 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         services.AddScoped<ClinicAnalyticsService>();
         services.AddScoped<PatientPhotoService>();
         services.AddScoped<PractitionerProfileService>();
+        services.AddScoped<RecallService>();
+        services.AddScoped<InstalmentService>();
+        services.AddScoped<StockService>();
+        services.AddScoped<ExpenseService>();
         services.AddScoped<ShareService>();
         services.AddScoped<BookingService>();
         services.AddScoped<SignatureService>();
@@ -295,6 +299,43 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         g.MapGet("/follow-ups", async (string? status, bool? mine, ClinicalService c, CancellationToken ct) =>
                 TypedResults.Ok(await c.ListFollowUpsAsync(status, mine == true, null, ct)))
             .RequirePermission(PatientService.ReadPermission);
+
+        // Stock: items, movements (received, used, counted) and history.
+        g.MapGet("/stock/items", async (bool? all, StockService s, CancellationToken ct) => TypedResults.Ok(await s.ListAsync(all == true, ct)))
+            .RequirePermission(StockService.Permission);
+        g.MapPost("/stock/items", async (StockItemRequest req, StockService s, CancellationToken ct) => ToResult(await s.SaveAsync(null, req, ct)))
+            .RequirePermission(StockService.Permission);
+        g.MapPut("/stock/items/{id:guid}", async (Guid id, StockItemRequest req, StockService s, CancellationToken ct) => ToResult(await s.SaveAsync(id, req, ct)))
+            .RequirePermission(StockService.Permission);
+        g.MapPost("/stock/items/{id:guid}/movements", async (Guid id, StockMovementRequest req, StockService s, CancellationToken ct) => ToResult(await s.MoveAsync(id, req, ct)))
+            .RequirePermission(StockService.Permission);
+        g.MapGet("/stock/items/{id:guid}/movements", async (Guid id, StockService s, CancellationToken ct) => ToResult(await s.HistoryAsync(id, ct)))
+            .RequirePermission(StockService.Permission);
+
+        // Expenses and the daily cash closing (front desk and owner).
+        g.MapGet("/expenses", async (DateOnly? from, DateOnly? to, ExpenseService s, CancellationToken ct) => ToResult(await s.ListAsync(from, to, ct)))
+            .RequirePermission(BillingService.Permission);
+        g.MapPost("/expenses", async (ExpenseRequest req, ExpenseService s, CancellationToken ct) => ToResult(await s.AddAsync(req, ct)))
+            .RequirePermission(BillingService.Permission);
+        g.MapPost("/expenses/{id:guid}/void", async (Guid id, VoidExpenseRequest req, ExpenseService s, CancellationToken ct) => ToResult(await s.VoidAsync(id, req, ct)))
+            .RequirePermission(BillingService.Permission);
+        g.MapGet("/day-close", async (DateOnly? day, ExpenseService s, CancellationToken ct) => TypedResults.Ok(await s.SheetAsync(day, ct)))
+            .RequirePermission(BillingService.Permission);
+        g.MapPost("/day-close", async (CloseDayRequest req, ExpenseService s, CancellationToken ct) => ToResult(await s.CloseAsync(req, ct)))
+            .RequirePermission(BillingService.Permission);
+
+        // Staged payments on an issued invoice.
+        g.MapGet("/invoices/{id:guid}/instalments", async (Guid id, InstalmentService s, CancellationToken ct) => ToResult(await s.GetAsync(id, ct)))
+            .RequirePermission(BillingService.Permission);
+        g.MapPut("/invoices/{id:guid}/instalments", async (Guid id, SetInstalmentsRequest req, InstalmentService s, CancellationToken ct) => ToResult(await s.SetAsync(id, req, ct)))
+            .RequirePermission(BillingService.Permission);
+        g.MapDelete("/invoices/{id:guid}/instalments", async (Guid id, InstalmentService s, CancellationToken ct) => ToResult(await s.ClearAsync(id, ct)))
+            .RequirePermission(BillingService.Permission);
+        g.MapGet("/instalments/due", async (int? days, InstalmentService s, CancellationToken ct) => TypedResults.Ok(await s.DueAsync(days ?? 7, ct)))
+            .RequirePermission(BillingService.Permission);
+
+        g.MapGet("/recalls/lapsed", async (int? months, RecallService r, CancellationToken ct) => ToResult(await r.LapsedAsync(months ?? 6, ct)))
+            .RequirePermission(SchedulingService.AppointmentsPermission);
 
         g.MapPost("/follow-ups", async (CreateFollowUpRequest req, ClinicalService c, CancellationToken ct) =>
                 ToResult(await c.CreateFollowUpAsync(req, ct), f => $"/api/clinicos/follow-ups/{f.Id}"))

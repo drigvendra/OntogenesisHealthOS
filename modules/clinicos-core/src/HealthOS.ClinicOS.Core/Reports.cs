@@ -123,7 +123,7 @@ public sealed class ClinicReports(ClinicDbContext db, ISettingsReader settings, 
     }
 
     /// <summary>A local day in the clinic's time zone (from its brand profile) as a UTC range.</summary>
-    private async Task<(DateTimeOffset From, DateTimeOffset To, string TimeZone, DateOnly Day)> DayBoundsAsync(DateOnly? day, CancellationToken ct)
+    internal async Task<(DateTimeOffset From, DateTimeOffset To, string TimeZone, DateOnly Day)> DayBoundsAsync(DateOnly? day, CancellationToken ct)
     {
         var tz = (await brand.GetAsync(ct).ConfigureAwait(false)).Profile.TimeZone;
         var zone = TimeZoneInfo.TryFindSystemTimeZoneById(tz, out var z) ? z : TimeZoneInfo.Utc;

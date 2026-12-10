@@ -14,7 +14,7 @@
     { "id": "core.documents", "version": "^0.1.0" }
   ],
   "license": { "productCode": "CLINICOS", "feature": "core" },
-  "capabilities": ["patient-registry", "appointments", "encounters", "clinical-notes", "follow-ups", "billing", "clinic-reporting", "printed-documents", "prescriptions", "allergies", "price-list", "treatment-estimates", "patient-reminders", "patient-import", "patient-merge", "demo-data"],
+  "capabilities": ["patient-registry", "appointments", "encounters", "clinical-notes", "follow-ups", "billing", "clinic-reporting", "printed-documents", "prescriptions", "allergies", "price-list", "treatment-estimates", "patient-reminders", "patient-import", "patient-merge", "demo-data", "doctor-profiles", "instalments", "recalls", "stock", "expenses", "day-closing"],
   "permissions": [
     { "code": "clinicos.patients.read", "description": "Find patients and open their records (every opening is logged)" },
     { "code": "clinicos.patients.register", "description": "Register patients and correct their details" },
@@ -31,6 +31,7 @@
     { "code": "clinicos.billing.discount", "description": "Give discounts on invoice lines (a reason is always recorded)" },
     { "code": "clinicos.messages.manage", "description": "Edit patient reminder templates and run reminders now" },
     { "code": "clinicos.reports.read", "description": "View clinic activity and billing reports" },
+    { "code": "clinicos.stock.manage", "description": "Keep stock of consumables, medicines, frames and lenses (receive, use, count)" },
     { "code": "clinicos.demo.seed", "description": "Fill an empty clinic with invented demo patients and appointments (only where the deployment allows demo data)" }
   ],
   "settings": [

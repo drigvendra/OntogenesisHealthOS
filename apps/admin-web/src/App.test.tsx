@@ -878,20 +878,34 @@ describe("Billing", () => {
     open.mockRestore();
   });
 
-  it("shows the day close by payment method", async () => {
+  it("shows the day close and closes the day with the cash counted", async () => {
     window.history.pushState({}, "", "/clinic/billing");
+    let closed: unknown = null;
+    const sheet = {
+      day: "2026-01-01", currency: "INR", expensesMinor: 320000, cashExpensesMinor: 20000, expectedCashMinor: 80000, closing: null,
+      collections: { timeZone: "Asia/Kolkata", receivedMinor: 168000, refundedMinor: 20000, netMinor: 148000, receipts: 2, creditNotes: 1,
+        methods: [{ method: "cash", receivedMinor: 100000, refundedMinor: 0, count: 1 }, { method: "upi", receivedMinor: 68000, refundedMinor: 20000, count: 1 }] },
+      expenses: [],
+    };
     mockApi({
       ...base,
       "/api/clinicos/invoices": () => ({ status: 200, body: [] }),
-      "/api/clinicos/reports/cash": () => ({ status: 200, body: { day: "2026-01-01", timeZone: "Asia/Kolkata", currency: "INR", receivedMinor: 168000, refundedMinor: 20000, netMinor: 148000,
-        receipts: 2, creditNotes: 1, methods: [{ method: "cash", receivedMinor: 100000, refundedMinor: 0, count: 1 }, { method: "upi", receivedMinor: 0, refundedMinor: 20000, count: 0 }] } }),
+      "/api/clinicos/day-close": (init) => {
+        if (init?.method === "POST") { closed = JSON.parse(String(init.body)); return { status: 200, body: sheet }; }
+        return { status: 200, body: sheet };
+      },
     });
     const { container } = renderApp();
 
     expect(await screen.findByText(inr(148000))).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "UPI (0)" })).toBeInTheDocument();
+    expect(screen.getByText(inr(80000))).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Download CSV" })).toBeInTheDocument();
     await expectNoAxeViolations(container);
+    fireEvent.change(screen.getByLabelText("Cash counted"), { target: { value: "790" } });
+    expect(await screen.findByText(`Difference: −${inr(1000).replace("-", "")}`.replace("−", "-"))).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Note on the difference (required)"), { target: { value: "Change given short" } });
+    fireEvent.click(screen.getByRole("button", { name: "Close the day" }));
+    await waitFor(() => expect(closed).toEqual({ day: "2026-01-01", countedCashMinor: 79000, note: "Change given short" }));
   });
 });
 

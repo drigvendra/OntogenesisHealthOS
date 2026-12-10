@@ -12,7 +12,7 @@ interface UpiRequest { link: string; qrPngBase64: string; amountMinor: number; c
  * Opens WhatsApp with a short message to the patient, sent from the clinic's own WhatsApp. The server checks consent to be
  * contacted, builds a message without clinical details and records the share; documents (PDFs) are attached in WhatsApp.
  */
-export function WhatsAppButton({ patientId, kind, id, label }: { patientId: string; kind: "appointment" | "invoice" | "estimate" | "prescription"; id: string; label?: string }) {
+export function WhatsAppButton({ patientId, kind, id, label }: { patientId: string; kind: "appointment" | "invoice" | "estimate" | "prescription" | "followup" | "recall"; id: string; label?: string }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

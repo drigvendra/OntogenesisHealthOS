@@ -709,6 +709,82 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
             e.Property(x => x.PatientId).HasColumnName("patient_id");
             e.Property(x => x.AppointmentId).HasColumnName("appointment_id");
         });
+        modelBuilder.Entity<StockItem>(e =>
+        {
+            e.ToTable("stock_item");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.Name).HasColumnName("name");
+            e.Property(x => x.Category).HasColumnName("category");
+            e.Property(x => x.Unit).HasColumnName("unit");
+            e.Property(x => x.Sku).HasColumnName("sku");
+            e.Property(x => x.Quantity).HasColumnName("quantity");
+            e.Property(x => x.ReorderLevel).HasColumnName("reorder_level");
+            e.Property(x => x.CostMinor).HasColumnName("cost_minor");
+            e.Property(x => x.Active).HasColumnName("active");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+        });
+        modelBuilder.Entity<StockMovement>(e =>
+        {
+            e.ToTable("stock_movement");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.ItemId).HasColumnName("item_id");
+            e.Property(x => x.Kind).HasColumnName("kind");
+            e.Property(x => x.Quantity).HasColumnName("quantity");
+            e.Property(x => x.QuantityAfter).HasColumnName("quantity_after");
+            e.Property(x => x.Note).HasColumnName("note");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.CreatedBy).HasColumnName("created_by");
+        });
+        modelBuilder.Entity<Expense>(e =>
+        {
+            e.ToTable("expense");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.SpentOn).HasColumnName("spent_on");
+            e.Property(x => x.Category).HasColumnName("category");
+            e.Property(x => x.Description).HasColumnName("description");
+            e.Property(x => x.AmountMinor).HasColumnName("amount_minor");
+            e.Property(x => x.Currency).HasColumnName("currency");
+            e.Property(x => x.Method).HasColumnName("method");
+            e.Property(x => x.PaidTo).HasColumnName("paid_to");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.CreatedBy).HasColumnName("created_by");
+            e.Property(x => x.VoidedAt).HasColumnName("voided_at");
+            e.Property(x => x.VoidedBy).HasColumnName("voided_by");
+            e.Property(x => x.VoidReason).HasColumnName("void_reason");
+        });
+        modelBuilder.Entity<DayClosing>(e =>
+        {
+            e.ToTable("day_closing");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.Day).HasColumnName("day");
+            e.Property(x => x.Currency).HasColumnName("currency");
+            e.Property(x => x.CollectedMinor).HasColumnName("collected_minor");
+            e.Property(x => x.CashCollectedMinor).HasColumnName("cash_collected_minor");
+            e.Property(x => x.CashExpensesMinor).HasColumnName("cash_expenses_minor");
+            e.Property(x => x.ExpectedCashMinor).HasColumnName("expected_cash_minor");
+            e.Property(x => x.CountedCashMinor).HasColumnName("counted_cash_minor");
+            e.Property(x => x.Note).HasColumnName("note");
+            e.Property(x => x.ClosedAt).HasColumnName("closed_at");
+            e.Property(x => x.ClosedBy).HasColumnName("closed_by");
+        });
+        modelBuilder.Entity<InvoiceInstalment>(e =>
+        {
+            e.ToTable("invoice_instalment");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.InvoiceId).HasColumnName("invoice_id");
+            e.Property(x => x.Position).HasColumnName("position");
+            e.Property(x => x.DueOn).HasColumnName("due_on");
+            e.Property(x => x.AmountMinor).HasColumnName("amount_minor");
+            e.Property(x => x.Label).HasColumnName("label");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.CreatedBy).HasColumnName("created_by");
+        });
         modelBuilder.Entity<PractitionerProfile>(e =>
         {
             e.ToTable("practitioner_profile");

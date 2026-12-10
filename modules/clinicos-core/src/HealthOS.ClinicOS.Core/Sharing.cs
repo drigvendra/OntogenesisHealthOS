@@ -49,11 +49,13 @@ public sealed class ShareService(
             "appointment" => SchedulingService.AppointmentsPermission,
             "invoice" or "estimate" => BillingService.Permission,
             "prescription" => PatientService.ReadPermission,
+            "followup" => ClinicalService.FollowUpPermission,
+            "recall" => SchedulingService.AppointmentsPermission,
             _ => null,
         };
         if (permission is null)
         {
-            return ClinicResult<ShareLink>.Invalid("Share an appointment, invoice, estimate or prescription.");
+            return ClinicResult<ShareLink>.Invalid("Share an appointment, invoice, estimate, prescription, follow-up or recall.");
         }
 
         if (!(await permissions.EvaluateAsync(user, permission, ct).ConfigureAwait(false)).Granted)
@@ -144,6 +146,33 @@ public sealed class ShareService(
                 }
 
                 text = $"{hello} your treatment estimate {est.Number} from {clinic} comes to {Money.Format(est.TotalMinor, est.Currency)} and is valid until {est.ValidUntil.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}.{call}";
+                break;
+
+            case "followup":
+                // The task's own wording may be clinical; the message only says a follow-up visit is due.
+                var due = await db.FollowUps.AsNoTracking().Where(f => f.Id == req.Id && records.Contains(f.PatientId)).Select(f => new { f.DueOn, f.Status }).SingleOrDefaultAsync(ct).ConfigureAwait(false);
+                if (due is null)
+                {
+                    return ClinicResult<ShareLink>.NotFound("Follow-up");
+                }
+
+                if (due.Status != "open")
+                {
+                    return ClinicResult<ShareLink>.Fail(ClinicProblems.Conflict, "This follow-up is already completed.");
+                }
+
+                text = $"{hello} this is a reminder from {clinic}: your follow-up visit is due on {due.DueOn.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}. Reply here or call us to choose a time.{call}";
+                break;
+
+            case "recall":
+                // Patients not seen for a while: the id is the patient's own; the message names only the clinic and when they last came.
+                var last = await db.Encounters.AsNoTracking().Where(e => records.Contains(e.PatientId)).MaxAsync(e => (DateTimeOffset?)e.StartedAt, ct).ConfigureAwait(false);
+                if (req.Id != patientId || last is null)
+                {
+                    return ClinicResult<ShareLink>.NotFound("Visit");
+                }
+
+                text = $"{hello} it has been a while since your last visit to {clinic} ({TimeZoneInfo.ConvertTime(last.Value, zone).ToString("MMMM yyyy", CultureInfo.InvariantCulture)}). A regular check-up keeps small problems small. Reply here or call us to book a time.{call}";
                 break;
 
             default:
