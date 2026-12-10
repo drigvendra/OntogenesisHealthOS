@@ -1,3 +1,4 @@
+import { useT } from "../i18n";
 import { Alert, Card, Illustration, StatCard, toneSolid, toneTile, type IllustrationName, type Tone } from "@healthos/ui-kit";
 import { BellRing, CalendarPlus, Receipt, Stethoscope, UserCheck } from "lucide-react";
 import { ArrowRight, Blocks, Building, Building2, FileCog, KeyRound, ScrollText, Users, MapPin } from "lucide-react";
@@ -166,6 +167,7 @@ const WORKSPACES: Workspace[] = [
 ];
 
 export function Launchpad({ can, modules }: { can: (perm: string) => boolean; modules: Set<string> }) {
+  const t = useT();
   const tiles = WORKSPACES.filter((w) => (!w.perm || can(w.perm)) && (!w.module || modules.has(w.module)));
   if (tiles.length === 0) return null;
   return (
@@ -178,8 +180,8 @@ export function Launchpad({ can, modules }: { can: (perm: string) => boolean; mo
             <span className={`absolute inset-y-0 left-0 w-1 ${toneSolid[w.tone]}`} aria-hidden="true" />
             <span className={`flex h-20 w-24 shrink-0 items-center justify-center rounded-xl ${toneTile[w.tone]}`} aria-hidden="true"><Illustration name={w.illustration} className="h-20 w-24" /></span>
             <span className="min-w-0">
-              <span className="flex items-center gap-1 font-semibold group-hover:text-link">{w.title}<ArrowRight className="h-4 w-4 opacity-0 transition group-hover:opacity-100" aria-hidden="true" /></span>
-              <span className="mt-0.5 block text-sm text-text-muted">{w.text}</span>
+              <span className="flex items-center gap-1 font-semibold group-hover:text-link">{t(w.title)}<ArrowRight className="h-4 w-4 opacity-0 transition group-hover:opacity-100" aria-hidden="true" /></span>
+              <span className="mt-0.5 block text-sm text-text-muted">{t(w.text)}</span>
             </span>
           </Link>
         ))}
@@ -198,6 +200,7 @@ const DAY = [
 
 /** How a clinic day flows through HealthOS, as a simple picture strip. */
 export function DayFlow() {
+  const t = useT();
   return (
     <section aria-label="How a day runs in HealthOS" className="rounded-2xl border border-border bg-surface-raised p-5 shadow-[var(--shadow-card)]">
       <h2 className="mb-4 text-lg font-semibold tracking-tight">How a day runs in HealthOS</h2>
@@ -205,9 +208,9 @@ export function DayFlow() {
         {DAY.map((d, i) => (
           <li key={d.title} className="relative flex flex-col items-center rounded-xl bg-surface-sunken/60 p-4 text-center">
             <span className={`flex h-12 w-12 items-center justify-center rounded-full text-white shadow ${toneSolid[d.tone]} [&>svg]:h-6 [&>svg]:w-6`} aria-hidden="true">{d.icon}</span>
-            <span className="mt-2 text-xs font-semibold text-text-muted">Step {i + 1}</span>
-            <span className="font-semibold">{d.title}</span>
-            <span className="mt-0.5 text-xs text-text-muted">{d.text}</span>
+            <span className="mt-2 text-xs font-semibold text-text-muted">{t("Step {n}", { n: i + 1 })}</span>
+            <span className="font-semibold">{t(d.title)}</span>
+            <span className="mt-0.5 text-xs text-text-muted">{t(d.text)}</span>
             {i < DAY.length - 1 ? <ArrowRight className="absolute -right-2.5 top-1/2 hidden h-5 w-5 -translate-y-1/2 text-text-muted sm:block" aria-hidden="true" /> : null}
           </li>
         ))}
