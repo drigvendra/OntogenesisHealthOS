@@ -132,9 +132,12 @@ public sealed class VolumeApiTests(PostgresFixture db) : IAsyncLifetime
         };
         lines.AddRange(results.Select(r => $"| {r.Name} | {Show(r.Ms)} | {r.Budget:N0} ms |"));
         TestContext.Current.TestOutputHelper?.WriteLine(string.Join('\n', lines));
-        if (Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY") is { Length: > 0 } summary)
+        foreach (var variable in new[] { "GITHUB_STEP_SUMMARY", "HEALTHOS_SPEED_REPORT" })
         {
-            File.AppendAllLines(summary, lines.Append(string.Empty));
+            if (Environment.GetEnvironmentVariable(variable) is { Length: > 0 } file)
+            {
+                File.AppendAllLines(file, lines.Append(string.Empty));
+            }
         }
     }
 

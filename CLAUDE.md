@@ -3,7 +3,7 @@
 The authoritative specification is `Ontogenesis_HealthOS_Modular_Claude_Code_Master.md`. If this file and the spec disagree, the spec wins until an ADR changes it.
 
 ## Current state
-- M0–M7 approved (owner demos of M5–M7 pending). **P1 pilot readiness: application slices P1.1–P1.7 and P1.9–P1.13 done; stopped for the owner's testing** — see `docs/milestones/p1-report.md`. P1.8 hosting deferred (AWS, after the app is tested). Next after testing: plan HospitalOS (spec M10) as the owner asked; M8 deferred.
+- M0–M7 approved (owner demos of M5–M7 pending). **P1 pilot readiness: P1.1–P1.7 and P1.9–P1.13 done, then the owner-requested polish round (`docs/milestones/p1-polish-report.md`: owner dashboard, recalls, instalments, stock, expenses/day close, feedback, kept drafts, data export, rate limits, phone layout, speed test); stopped for the owner's testing.** P1.8 hosting deferred (AWS, after the app is tested). Next after testing: plan HospitalOS (spec M10) as the owner asked; M8 deferred.
 - ADR-0001 Accepted with amendments; ADRs 0002–0007 Proposed, followed by default.
 - Work on branch `dev`; fast-forward `main` only when CI is green. CI (GitHub Actions) is the test environment of record.
 - AI: only the deterministic fake provider exists; connecting a real model is an owner/legal decision (ADR-0005, `docs/ai/`).
@@ -39,6 +39,7 @@ The authoritative specification is `Ontogenesis_HealthOS_Modular_Claude_Code_Mas
 - Add a NuGet package: `dotnet add <proj> package <name>` (central versions in `Directory.Packages.props`; keep Microsoft.* on 10.x)
 - ai-service: `uv run --directory services/ai-service --no-sync python -m pytest`
 - Web: `pnpm -r typecheck`, `pnpm -r test`, `pnpm --filter @healthos/admin-web dev`
+- Visual tour (no backend, mocked API, synthetic data): `pnpm --filter @healthos/e2e visual` → `tests/e2e/visual-output/*.png`
 - Local stack: `./scripts/dev-up.ps1` / `./scripts/dev-down.ps1` (needs WSL2 + Docker; Postgres on host port 5433)
 - Database: `dotnet <HealthOS.CoreApi.dll> db bootstrap` (admin conn) then `db migrate` (migrator conn) — both idempotent
 - DB integration tests need `HEALTHOS_TEST_PG_ADMIN` (admin connection string); otherwise they are skipped

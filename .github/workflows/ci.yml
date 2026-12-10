@@ -45,7 +45,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          dotnet test --solution HealthOS.slnx --no-build -c Release 2>&1 | tee dotnet-test.txt
+          HEALTHOS_SPEED_REPORT="$PWD/speed-report.md" dotnet test --solution HealthOS.slnx --no-build -c Release 2>&1 | tee dotnet-test.txt
       - name: Publish .NET test totals
         if: always()
         shell: bash
@@ -53,6 +53,8 @@ jobs:
           clean=$(sed -r 's/\x1B\[[0-9;?]*[A-Za-z]//g; s/\r//g' dotnet-test.txt)
           echo "$clean" | grep -E '(total|succeeded|failed|skipped):' | sed -E 's/^\s+//; s/^/::notice title=.NET tests::/' || true
           echo "$clean" | grep -E '\.dll \(net10\.0' | sed -E 's#^.*/##; s/^/::notice title=.NET assembly::/' || true
+          # Speed test timings (VolumeApiTests), one notice per screen.
+          if [ -f speed-report.md ]; then grep -E '^\| [^-]' speed-report.md | grep -v '^| Screen' | sed -E 's/^\| //; s/ \|$//; s/ \| / · /g; s/^/::notice title=Speed (busy clinic)::/'; fi
           echo "$clean" | grep -E 'not executed' | head -5 | sed -E 's/^\s+//; s/^/::warning title=.NET skipped::/' || true
           # One annotation per failed test: name plus the first lines of its error.
           echo "$clean" | awk '
