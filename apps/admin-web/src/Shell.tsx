@@ -2,6 +2,8 @@ import { LogoMark } from "@healthos/ui-kit";
 import { Search, User } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { fetchSession } from "./api";
 import { useApi } from "./common";
 import { useT } from "./i18n";
 
@@ -13,6 +15,14 @@ export function usePermissions(inTenant: boolean) {
   const q = useApi<string[]>(inTenant ? "/api/core/identity/me/permissions" : null);
   const set = useMemo(() => new Set(q.data ?? []), [q.data]);
   return { loaded: q.isSuccess || !inTenant, can: (code: string) => set.has(code) };
+}
+
+/** The short code of the organization the member is working in (used in its public page addresses), or null. */
+export function useActiveTenantCode(): string | null {
+  const session = useQuery({ queryKey: ["session"], queryFn: fetchSession, retry: false });
+  const tenants = useApi<{ id: string; code: string }[]>(session.data?.kind === "authenticated" && session.data.user.activeTenantId ? "/api/core/identity/me/tenants" : null);
+  const active = session.data?.kind === "authenticated" ? session.data.user.activeTenantId : null;
+  return tenants.data?.find((x) => x.id === active)?.code ?? null;
 }
 
 /** The organization's own identity at the top of the sidebar: its logo (or initials) and name, with the product underneath. */

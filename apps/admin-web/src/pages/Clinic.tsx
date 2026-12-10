@@ -1,4 +1,4 @@
-import { WhatsAppButton } from "./Share";
+import { FeedbackButton, WhatsAppButton } from "./Share";
 import { SignButton, SignedMark, useSignatures } from "./Signature";
 import {
   Alert, Badge, Button, Card, DataTable, EmptyState, HelpPanel, PageHeader, SelectField, Sparkline, StatCard, TextAreaField, TextField,
@@ -334,7 +334,7 @@ export function PatientPage() {
       <QueryState error={chart.error} isPending={chart.isPending} label="patient" />
       {c ? (
         <>
-          <PatientHeader chart={c} dental={nav.some((n) => n.moduleId === "specialty.dental")} vision={nav.some((n) => n.moduleId === "specialty.vision")} canEditPhoto={!!caps?.register} />
+          <PatientHeader chart={c} dental={nav.some((n) => n.moduleId === "specialty.dental")} vision={nav.some((n) => n.moduleId === "specialty.vision")} canEditPhoto={!!caps?.register} canAskFeedback={!!caps?.manageAppointments} />
           <MergedNotice patient={c.patient} />
           <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
             <div className="space-y-6">
@@ -377,7 +377,7 @@ export function PatientPage() {
 }
 
 /** Who the patient is and what everyone must notice first: allergies, missing consent, money owed; with the common next steps. */
-function PatientHeader({ chart: c, dental, vision, canEditPhoto }: { chart: PatientChart; dental: boolean; vision: boolean; canEditPhoto: boolean }) {
+function PatientHeader({ chart: c, dental, vision, canEditPhoto, canAskFeedback }: { chart: PatientChart; dental: boolean; vision: boolean; canEditPhoto: boolean; canAskFeedback: boolean }) {
   const t = useT();
   const p = c.patient;
   const allergies = p.allergies.filter((a) => a.status === "active");
@@ -414,6 +414,7 @@ function PatientHeader({ chart: c, dental, vision, canEditPhoto }: { chart: Pati
         <div className="flex flex-wrap gap-2" data-print="hide">
           {dental ? <Link to={`/clinic/dental/patients/${p.id}`} className={quickActionPrimary}>{t("Dental chart")}</Link> : null}
           {vision ? <Link to={`/clinic/vision/patients/${p.id}`} className={quickActionPrimary}>{t("Eye record")}</Link> : null}
+          {canAskFeedback && !p.mergedIntoId && c.encounters.length ? <FeedbackButton patientId={p.id} /> : null}
         </div>
       </div>
     </section>

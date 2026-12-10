@@ -35,6 +35,7 @@ import { ExpensesPage, RecallsPage, StockPage } from "./pages/Operations";
 import { MessagesPage } from "./pages/Messages";
 import { ReportsPage } from "./pages/Reports";
 import { PublicBookingPage } from "./pages/PublicBooking";
+import { PublicFeedbackPage } from "./pages/PublicFeedback";
 import { BookingRequestsPage } from "./pages/Bookings";
 import { PatientImportPage } from "./pages/Import";
 import { CalendarPage } from "./pages/Calendar";
@@ -47,6 +48,8 @@ export function App() {
   // The clinic's public online booking page needs no sign-in.
   const booking = /^\/book\/([a-z0-9-]{2,32})\/?$/.exec(window.location.pathname);
   if (booking) return <PublicBookingPage code={booking[1]!} />;
+  const feedback = /^\/feedback\/([a-z0-9-]{2,32})\/([A-Za-z0-9_-]{20,40})\/?$/.exec(window.location.pathname);
+  if (feedback) return <PublicFeedbackPage code={feedback[1]!} token={feedback[2]!} />;
   return <SignedInApp />;
 }
 

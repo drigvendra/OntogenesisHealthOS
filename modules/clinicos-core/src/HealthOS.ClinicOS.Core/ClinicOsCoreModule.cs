@@ -43,6 +43,7 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         services.AddScoped<InstalmentService>();
         services.AddScoped<StockService>();
         services.AddScoped<ExpenseService>();
+        services.AddScoped<FeedbackService>();
         services.AddScoped<ShareService>();
         services.AddScoped<BookingService>();
         services.AddScoped<SignatureService>();
@@ -160,6 +161,15 @@ public sealed class ClinicOsCoreModule : HealthOsModule
         publicBooking.MapGet("/practitioners/{id:guid}/photo", (Guid id, BookingService b, PractitionerProfileService profiles, CancellationToken ct) => b.PublicImageAsync("photo", id, profiles, ct))
             .ResolvesTenantFromRoute("clinic")
             .AllowPublic("Photos of the clinic's active doctors on its online booking page, only while online booking is on.");
+        var publicFeedback = endpoints.MapGroup("/api/public/clinics/{clinic}/feedback").WithTags("clinicos.public");
+        publicFeedback.MapGet("/{token}", async (string token, FeedbackService f, CancellationToken ct) => ToResult(await f.PageAsync(token, ct)))
+            .ResolvesTenantFromRoute("clinic")
+            .AllowPublic("A patient opens their personal feedback link (random token): the clinic's name and doctor only, nothing about the patient.");
+        publicFeedback.MapPost("/{token}", async (string token, PublicFeedbackSubmission req, FeedbackService f, CancellationToken ct) => ToResult(await f.SubmitAsync(token, req, ct)))
+            .ResolvesTenantFromRoute("clinic")
+            .AllowPublic("A patient answers their personal feedback link once, within 30 days: one to five stars and an optional comment.");
+        g.MapGet("/feedback", async (DateOnly? from, DateOnly? to, FeedbackService f, CancellationToken ct) => ToResult(await f.SummaryAsync(from, to, ct)))
+            .RequirePermission(ClinicReports.Permission);
         publicBooking.MapPost("/requests", async (PublicBookingSubmission req, BookingService b, CancellationToken ct) => ToResult(await b.RequestAsync(req, ct)))
             .ResolvesTenantFromRoute("clinic")
             .AllowPublic("Visitors ask the clinic for a free slot (when online booking is on); limited per mobile number and per hour, honeypot-protected, nothing is booked until staff confirm.");

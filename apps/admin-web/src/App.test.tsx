@@ -75,6 +75,31 @@ describe("App", () => {
     await expectNoAxeViolations(container);
   });
 
+  it("lets a patient rate a visit on the public feedback link and offers the review page to happy patients", async () => {
+    const token = "AbCdEfGhIjKlMnOpQrStUvWx";
+    const base = `/api/public/clinics/sunrise/feedback/${token}`;
+    let sent: unknown = null;
+    mockApi({
+      [base]: (init) => {
+        if (init?.method === "POST") { sent = JSON.parse(String(init.body)); return { status: 200, body: { reviewUrl: "https://example.org/review" } }; }
+        return { status: 200, body: { clinicName: "Sunrise Clinic", hasLogo: false, brandColor: null, practitionerName: "Dr. Synthetic", answered: false, expired: false } };
+      },
+    });
+    window.history.pushState({}, "", `/feedback/sunrise/${token}`);
+    const { container } = renderApp();
+
+    expect(await screen.findByRole("heading", { name: "How was your visit?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send feedback" })).toBeDisabled();
+    await expectNoAxeViolations(container);
+    fireEvent.click(screen.getByLabelText("5 – Excellent"));
+    fireEvent.change(screen.getByLabelText(/Anything you would like to tell us/), { target: { value: "Kind staff" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
+
+    expect(await screen.findByRole("heading", { name: "Thank you!" })).toBeInTheDocument();
+    expect(sent).toEqual({ rating: 5, comment: "Kind staff" });
+    expect(screen.getByRole("link", { name: /Write a public review/ }).getAttribute("href")).toBe("https://example.org/review");
+  });
+
   it("sends the anti-forgery header on API calls", async () => {
     const fetch = mockApi({ "/api/core/identity/me": () => ({ status: 401 }) });
     renderApp();

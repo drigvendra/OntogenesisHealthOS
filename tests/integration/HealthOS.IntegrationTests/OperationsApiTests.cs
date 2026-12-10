@@ -134,9 +134,38 @@ public sealed class OperationsApiTests(PostgresFixture db) : IAsyncLifetime
         Assert.Contains("follow-up visit is due", reminder.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("root canal", reminder.Text, StringComparison.Ordinal);
 
-        // Another clinic sees neither the patient nor the follow-up.
+        // Feedback: a personal link, answered once; four or five stars are offered the clinic's review page.
+        var draft = JsonDocument.Parse(await (await h.PostAsJsonAsync("/api/core/configuration/drafts", new
+        {
+            summary = "Synthetic: review page", entries = new[] { new { key = FeedbackService.ReviewUrlSetting, scope = "Organization", scopeKey = "*", value = (object)"https://reviews.example/synthetic-clinic" } },
+        }, Ct)).Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, await Status(h.PostAsync($"/api/core/configuration/drafts/{draft}/approve", null, Ct)));
+        Assert.Equal(HttpStatusCode.OK, await Status(h.PostAsync($"/api/core/configuration/drafts/{draft}/publish", null, Ct)));
+        Assert.Equal(HttpStatusCode.BadRequest, await Status(h.PostAsJsonAsync($"/api/clinicos/patients/{patient.Id}/share/whatsapp", new { kind = "feedback", id = patient.Id }, Ct)));
+        var ask = await Ok<ShareLink>(await h.PostAsJsonAsync($"/api/clinicos/patients/{patient.Id}/share/whatsapp",
+            new { kind = "feedback", id = patient.Id, linkBase = $"https://clinic.example/feedback/{t.Code}" }, Ct));
+        var token = ask.Text[(ask.Text.LastIndexOf('/') + 1)..];
+        Assert.Contains("How was your visit?", ask.Text, StringComparison.Ordinal);
+        var anon = Anonymous();
+        var page = $"/api/public/clinics/{t.Code}/feedback/{token}";
+        var shown = await Ok<PublicFeedbackPage>(await anon.GetAsync(page, Ct));
+        Assert.Equal("Synthetic Operations Dental", shown.ClinicName);
+        Assert.False(shown.Answered);
+        Assert.Equal(HttpStatusCode.NotFound, await Status(anon.GetAsync($"/api/public/clinics/{t.Code}/feedback/{new string('x', 24)}", Ct)));
+        Assert.Equal(HttpStatusCode.BadRequest, await Status(anon.PostAsJsonAsync(page, new PublicFeedbackSubmission(6, null), Ct)));
+        var thanks = await Ok<PublicFeedbackThanks>(await anon.PostAsJsonAsync(page, new PublicFeedbackSubmission(5, "Very gentle, no waiting."), Ct));
+        Assert.Equal("https://reviews.example/synthetic-clinic", thanks.ReviewUrl);
+        Assert.Equal(HttpStatusCode.Conflict, await Status(anon.PostAsJsonAsync(page, new PublicFeedbackSubmission(1, null), Ct)));
+        var summary = await Ok<FeedbackSummary>(await h.GetAsync("/api/clinicos/feedback", Ct));
+        Assert.Equal(5m, summary.Average);
+        Assert.Equal("Very gentle, no waiting.", Assert.Single(summary.Recent).Comment);
+
+        // Another clinic sees neither the patient, the follow-up nor the feedback; the token does not work under its code.
         var (t2, admin2) = await ClinicAsync();
         Assert.Empty(await Ok<List<LapsedPatient>>(await _api.As(admin2, t2.Id).GetAsync("/api/clinicos/recalls/lapsed?months=1", Ct)));
+        Assert.Equal(0, (await Ok<FeedbackSummary>(await _api.As(admin2, t2.Id).GetAsync("/api/clinicos/feedback", Ct))).Answered);
+        Assert.Equal(HttpStatusCode.NotFound, await Status(anon.GetAsync($"/api/public/clinics/{t2.Code}/feedback/{token}", Ct)));
+        await AssertHiddenAsync(t2.Id, $"SELECT count(*) FROM clinicos.feedback_request WHERE patient_id = '{patient.Id}'");
     }
 
     [Fact]

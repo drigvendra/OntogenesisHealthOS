@@ -709,6 +709,20 @@ public sealed class ClinicDbContext(DbContextOptions<ClinicDbContext> options) :
             e.Property(x => x.PatientId).HasColumnName("patient_id");
             e.Property(x => x.AppointmentId).HasColumnName("appointment_id");
         });
+        modelBuilder.Entity<FeedbackRequest>(e =>
+        {
+            e.ToTable("feedback_request");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.Token).HasColumnName("token");
+            e.Property(x => x.PatientId).HasColumnName("patient_id");
+            e.Property(x => x.PractitionerId).HasColumnName("practitioner_id");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.CreatedBy).HasColumnName("created_by");
+            e.Property(x => x.Rating).HasColumnName("rating");
+            e.Property(x => x.Comment).HasColumnName("comment");
+            e.Property(x => x.RespondedAt).HasColumnName("responded_at");
+        });
         modelBuilder.Entity<StockItem>(e =>
         {
             e.ToTable("stock_item");

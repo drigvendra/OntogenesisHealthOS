@@ -1,5 +1,5 @@
 import { Button, Card, DataTable, PageHeader, SelectField, StatCard, TextField } from "@healthos/ui-kit";
-import { BarChart3, CalendarCheck, Download, IndianRupee, Printer, TrendingUp, UserPlus, Users, Wallet } from "lucide-react";
+import { BarChart3, CalendarCheck, Download, IndianRupee, Printer, Star, TrendingUp, UserPlus, Users, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import { download } from "../api";
 import { QueryState, useApi } from "../common";
@@ -93,6 +93,68 @@ function RankBars({ rows, empty }: { rows: { label: string; value: number; displ
         </li>
       ))}
     </ul>
+  );
+}
+
+export interface FeedbackSummary {
+  requested: number;
+  answered: number;
+  average: number | null;
+  stars: Record<string, number>;
+  recent: { id: string; patientId: string; patientName: string; practitionerName: string | null; rating: number; comment: string | null; respondedAt: string }[];
+}
+
+export function Stars({ value, size = "h-4 w-4" }: { value: number; size?: string }) {
+  return (
+    <span className="inline-flex" aria-hidden="true">
+      {[1, 2, 3, 4, 5].map((n) => <Star key={n} className={`${size} ${n <= Math.round(value) ? "fill-amber-400 text-amber-500" : "text-border-strong"}`} />)}
+    </span>
+  );
+}
+
+/** What patients said about their visits in the period: the average, how the stars are spread, and the latest comments. */
+function FeedbackCard({ from, to }: { from: string; to: string }) {
+  const t = useT();
+  const q = useApi<FeedbackSummary>(`/api/clinicos/feedback?from=${from}&to=${to}`);
+  const f = q.data;
+  if (!f) return null;
+  const most = Math.max(1, ...[1, 2, 3, 4, 5].map((n) => f.stars[n] ?? 0));
+  return (
+    <Card title={t("Patient feedback")} icon={<Star />} tone="amber">
+      {f.answered === 0 ? (
+        <p className="text-sm text-text-muted">{f.requested ? t("{n} feedback requests sent; no answers yet.", { n: f.requested }) : t("No feedback yet. Use \"Ask for feedback\" on a patient's page after a visit.")}</p>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,16rem)_1fr]">
+          <div>
+            <p className="text-4xl font-semibold tabular-nums">{f.average?.toFixed(1)}</p>
+            <Stars value={f.average ?? 0} size="h-5 w-5" />
+            <p className="mt-1 text-sm text-text-muted">{t("{a} answers from {r} requests", { a: f.answered, r: f.requested })}</p>
+            <ul className="mt-4 space-y-1.5" aria-label={t("Ratings")}>
+              {[5, 4, 3, 2, 1].map((n) => (
+                <li key={n} className="grid grid-cols-[2.5rem_1fr_2rem] items-center gap-2 text-sm">
+                  <span className="tabular-nums">{n} ★</span>
+                  <span className="h-2 rounded-full bg-surface-sunken"><span className="block h-full rounded-full bg-amber-400" style={{ width: `${((f.stars[n] ?? 0) / most) * 100}%` }} /></span>
+                  <span className="text-right tabular-nums text-text-muted">{f.stars[n] ?? 0}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <ul className="divide-y divide-border" aria-label={t("Latest feedback")}>
+            {f.recent.map((r) => (
+              <li key={r.id} className="py-3 first:pt-0">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  <Stars value={r.rating} /><span className="sr-only">{t("{n} of 5 stars", { n: r.rating })}</span>
+                  <span className="font-medium">{r.patientName}</span>
+                  {r.practitionerName ? <span className="text-text-muted">{r.practitionerName}</span> : null}
+                  <span className="ml-auto text-xs text-text-muted">{new Date(r.respondedAt).toLocaleDateString(currentLocale(), { day: "numeric", month: "short" })}</span>
+                </div>
+                {r.comment ? <p className="mt-1 text-sm text-text-muted">“{r.comment}”</p> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -200,6 +262,8 @@ export function ReportsPage() {
                 ]} />
             </Card>
           </div>
+
+          <FeedbackCard from={from} to={to} />
 
           <Card title={t("Day by day")} icon={<CalendarCheck />} tone="violet"
             actions={<CsvButton onClick={() => saveCsv(`daily-${period}.csv`, toCsv(["Date", "Invoiced", "Collected", "New patients", "Appointments", "Visits"],

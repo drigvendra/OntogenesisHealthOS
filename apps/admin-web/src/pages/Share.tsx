@@ -3,6 +3,7 @@ import { Copy, IndianRupee, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { ApiError, post } from "../api";
 import { useApi } from "../common";
+import { useActiveTenantCode } from "../Shell";
 import { useT } from "../i18n";
 
 interface ShareLink { channel: string; url: string; text: string; phoneMasked: string }
@@ -12,7 +13,7 @@ interface UpiRequest { link: string; qrPngBase64: string; amountMinor: number; c
  * Opens WhatsApp with a short message to the patient, sent from the clinic's own WhatsApp. The server checks consent to be
  * contacted, builds a message without clinical details and records the share; documents (PDFs) are attached in WhatsApp.
  */
-export function WhatsAppButton({ patientId, kind, id, label }: { patientId: string; kind: "appointment" | "invoice" | "estimate" | "prescription" | "followup" | "recall"; id: string; label?: string }) {
+export function WhatsAppButton({ patientId, kind, id, label, linkBase }: { patientId: string; kind: "appointment" | "invoice" | "estimate" | "prescription" | "followup" | "recall" | "feedback"; id: string; label?: string; linkBase?: string }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,7 +26,7 @@ export function WhatsAppButton({ patientId, kind, id, label }: { patientId: stri
           setError(null);
           // Open the tab first (inside the click) so pop-up blockers allow it, then point it at WhatsApp.
           const tab = window.open("about:blank", "_blank");
-          void post<ShareLink>(`/api/clinicos/patients/${patientId}/share/whatsapp`, { kind, id })
+          void post<ShareLink>(`/api/clinicos/patients/${patientId}/share/whatsapp`, linkBase ? { kind, id, linkBase } : { kind, id })
             .then((link) => { if (tab) { tab.opener = null; tab.location.href = link.url; } else { window.location.assign(link.url); } })
             .catch((err: unknown) => { tab?.close(); setError(err instanceof ApiError ? err.message : t("Something went wrong. Try again.")); })
             .finally(() => setBusy(false));
@@ -68,4 +69,12 @@ export function UpiCard({ invoiceId }: { invoiceId: string }) {
       </div>
     </Card>
   );
+}
+
+/** Sends the patient a personal link to rate their visit (after a visit; patients who agreed to be contacted). */
+export function FeedbackButton({ patientId }: { patientId: string }) {
+  const t = useT();
+  const code = useActiveTenantCode();
+  if (!code) return null;
+  return <WhatsAppButton patientId={patientId} kind="feedback" id={patientId} label={t("Ask for feedback")} linkBase={`${window.location.origin}/feedback/${code}`} />;
 }

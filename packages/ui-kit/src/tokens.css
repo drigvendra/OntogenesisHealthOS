@@ -210,3 +210,18 @@
     display: none !important;
   }
 }
+
+/* Small, purposeful motion: a "pop" for success ticks and a shimmer for loading skeletons. Both are off for people who ask
+   the OS for reduced motion (use them with the motion-safe: variant). */
+@theme {
+  --animate-pop: pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+  @keyframes pop {
+    0% { transform: scale(0.4); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+}

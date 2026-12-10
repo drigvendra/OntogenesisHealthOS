@@ -10,7 +10,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HealthOS.ClinicOS.Core;
 
-public sealed record ShareRequest(string? Kind, Guid Id);
+/// <summary>What to share; <paramref name="LinkBase"/> is the clinic's public feedback address (for feedback requests).</summary>
+public sealed record ShareRequest(string? Kind, Guid Id, string? LinkBase = null);
 
 /// <summary>A WhatsApp "click to chat" link with the message filled in; the member's own WhatsApp sends it.</summary>
 public sealed record ShareLink(string Channel, string Url, string Text, string PhoneMasked);
@@ -26,7 +27,7 @@ public sealed record UpiRequest(string Link, string QrPngBase64, long AmountMino
 /// </summary>
 public sealed class ShareService(
     ClinicDbContext db, PatientService patients, BillingService billing, EstimateService estimates, IBrandProfileProvider brand, ISettingsReader settings,
-    IPermissionEvaluator permissions)
+    IPermissionEvaluator permissions, FeedbackService feedback)
 {
     public const string UpiIdSetting = "clinicos.billing.upiId";
     public const string UpiNameSetting = "clinicos.billing.upiPayeeName";
@@ -51,11 +52,12 @@ public sealed class ShareService(
             "prescription" => PatientService.ReadPermission,
             "followup" => ClinicalService.FollowUpPermission,
             "recall" => SchedulingService.AppointmentsPermission,
+            "feedback" => SchedulingService.AppointmentsPermission,
             _ => null,
         };
         if (permission is null)
         {
-            return ClinicResult<ShareLink>.Invalid("Share an appointment, invoice, estimate, prescription, follow-up or recall.");
+            return ClinicResult<ShareLink>.Invalid("Share an appointment, invoice, estimate, prescription, follow-up, recall or feedback request.");
         }
 
         if (!(await permissions.EvaluateAsync(user, permission, ct).ConfigureAwait(false)).Granted)
@@ -173,6 +175,21 @@ public sealed class ShareService(
                 }
 
                 text = $"{hello} it has been a while since your last visit to {clinic} ({TimeZoneInfo.ConvertTime(last.Value, zone).ToString("MMMM yyyy", CultureInfo.InvariantCulture)}). A regular check-up keeps small problems small. Reply here or call us to book a time.{call}";
+                break;
+
+            case "feedback":
+                if (req.LinkBase is not { Length: > 10 and <= 200 } linkBase || !Uri.TryCreate(linkBase, UriKind.Absolute, out var lb) || lb.Scheme is not ("https" or "http"))
+                {
+                    return ClinicResult<ShareLink>.Invalid("The feedback page address is missing.");
+                }
+
+                if (!await db.Encounters.AsNoTracking().AnyAsync(e => records.Contains(e.PatientId), ct).ConfigureAwait(false))
+                {
+                    return ClinicResult<ShareLink>.Fail(ClinicProblems.Conflict, "Ask for feedback after the patient's visit.");
+                }
+
+                var (token, doctor) = await feedback.CreateAsync(patientId, records, ct).ConfigureAwait(false);
+                text = $"{hello} thank you for visiting {clinic}{(doctor is null ? "" : $" and seeing {doctor}")}. How was your visit? It takes 30 seconds: {linkBase.TrimEnd('/')}/{token}";
                 break;
 
             default:

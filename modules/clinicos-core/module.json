@@ -14,7 +14,7 @@
     { "id": "core.documents", "version": "^0.1.0" }
   ],
   "license": { "productCode": "CLINICOS", "feature": "core" },
-  "capabilities": ["patient-registry", "appointments", "encounters", "clinical-notes", "follow-ups", "billing", "clinic-reporting", "printed-documents", "prescriptions", "allergies", "price-list", "treatment-estimates", "patient-reminders", "patient-import", "patient-merge", "demo-data", "doctor-profiles", "instalments", "recalls", "stock", "expenses", "day-closing"],
+  "capabilities": ["patient-registry", "appointments", "encounters", "clinical-notes", "follow-ups", "billing", "clinic-reporting", "printed-documents", "prescriptions", "allergies", "price-list", "treatment-estimates", "patient-reminders", "patient-import", "patient-merge", "demo-data", "doctor-profiles", "instalments", "recalls", "stock", "expenses", "day-closing", "patient-feedback"],
   "permissions": [
     { "code": "clinicos.patients.read", "description": "Find patients and open their records (every opening is logged)" },
     { "code": "clinicos.patients.register", "description": "Register patients and correct their details" },
@@ -38,6 +38,7 @@
     { "key": "clinicos.billing.currency", "type": "Enum", "description": "Currency used for invoices and receipts.", "default": "INR", "options": ["INR", "EUR"], "allowedScopes": ["Global", "Country", "Organization"] },
     { "key": "clinicos.billing.upiId", "type": "String", "description": "The clinic's UPI ID (e.g. clinicname@okaxis) for UPI payment requests on invoices and WhatsApp messages. Leave empty to not offer UPI.", "default": "", "allowedScopes": ["Global", "Organization", "Site"] },
     { "key": "clinicos.billing.upiPayeeName", "type": "String", "description": "Name shown to the payer in their UPI app (defaults to the clinic's name on documents).", "default": "", "allowedScopes": ["Global", "Organization", "Site"] },
+    { "key": "clinicos.feedback.reviewUrl", "type": "String", "description": "The clinic's Google review page (https://…). Patients who rate a visit 4 or 5 stars are invited to post a review there. Leave empty to not ask.", "default": "", "allowedScopes": ["Global", "Organization", "Site"] },
     { "key": "clinicos.booking.enabled", "type": "Boolean", "description": "Offer the clinic's public online booking page (people request free slots; staff confirm each request).", "default": false, "allowedScopes": ["Global", "Organization"] },
     { "key": "clinicos.booking.daysAhead", "type": "Integer", "description": "How many days ahead the online booking page offers free slots.", "default": 14, "min": 1, "max": 60, "unit": "days", "allowedScopes": ["Global", "Organization"] },
     { "key": "clinicos.billing.taxMode", "type": "Enum", "description": "none: plain invoices without tax; gst: tax invoices with GST per line (rates and SAC codes from the price list; confirm them with your accountant).", "default": "none", "options": ["none", "gst"], "allowedScopes": ["Global", "Country", "Organization"] },

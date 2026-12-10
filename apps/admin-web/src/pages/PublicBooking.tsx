@@ -38,22 +38,22 @@ export function PublicBookingPage({ code }: { code: string }) {
   const chosenDay = days.find((d) => d.day === day) ?? days[0];
   useBrandColor(p?.brandColor);
 
-  if (page.isPending) return <Shell><p role="status" className="text-center text-text-muted">{t("Loading…")}</p></Shell>;
+  if (page.isPending) return <PublicShell><p role="status" className="text-center text-text-muted">{t("Loading…")}</p></PublicShell>;
   if (page.error || !p) {
     return (
-      <Shell>
+      <PublicShell>
         <div className="flex flex-col items-center text-center">
           <Illustration name="calendar" className="h-32 w-44" />
           <h1 className="mt-2 text-xl font-semibold">{t("Online booking is not available")}</h1>
           <p className="mt-1 text-text-muted">{t("Please call the clinic to book an appointment.")}</p>
         </div>
-      </Shell>
+      </PublicShell>
     );
   }
 
   if (receipt) {
     return (
-      <Shell>
+      <PublicShell>
         <div className="flex flex-col items-center text-center">
           <Illustration name="done" className="h-28 w-40" />
           <h1 className="mt-2 text-2xl font-semibold">{t("Request sent")}</h1>
@@ -65,12 +65,12 @@ export function PublicBookingPage({ code }: { code: string }) {
           </div>
           <p className="mt-4 text-xs text-text-muted">{t("Your appointment is booked only when the clinic confirms it.")}</p>
         </div>
-      </Shell>
+      </PublicShell>
     );
   }
 
   return (
-    <Shell>
+    <PublicShell>
       <header className="mb-6 overflow-hidden rounded-2xl border border-border bg-surface-raised shadow-[var(--shadow-card)]">
         <div className="relative h-36 bg-gradient-to-br from-brand-800 via-brand-600 to-accent-500 sm:h-44">
           {p.hasCover ? <img src={`${base}/cover`} alt="" className="absolute inset-0 h-full w-full object-cover" /> : (
@@ -182,7 +182,7 @@ export function PublicBookingPage({ code }: { code: string }) {
           <p className="text-center text-xs text-text-muted">{t("Your appointment is booked only when the clinic confirms it.")}</p>
         </form>
       )}
-    </Shell>
+    </PublicShell>
   );
 }
 
@@ -191,7 +191,7 @@ function Step({ n }: { n: number }) {
 }
 
 /** The clinic's own colour on its booking page. */
-function useBrandColor(color: string | null | undefined) {
+export function useBrandColor(color: string | null | undefined) {
   useEffect(() => {
     const root = document.documentElement.style;
     if (!color || !/^#[0-9a-fA-F]{6}$/.test(color)) return;
@@ -202,7 +202,7 @@ function useBrandColor(color: string | null | undefined) {
   }, [color]);
 }
 
-function Shell({ children }: { children: ReactNode }) {
+export function PublicShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-surface font-sans text-text">
       <div className="h-1.5 bg-gradient-to-r from-brand-600 to-accent-500" />

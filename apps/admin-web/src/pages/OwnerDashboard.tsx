@@ -1,10 +1,10 @@
 import { CountUp, IconTile } from "@healthos/ui-kit";
-import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarX2, Crown, IndianRupee, Minus, Stethoscope, TrendingUp, UserPlus, Users, Wallet } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarX2, Crown, IndianRupee, Minus, Star, Stethoscope, TrendingUp, UserPlus, Users, Wallet } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useApi } from "../common";
 import { useT } from "../i18n";
-import { iso, type Analytics, type DayFigures } from "./Reports";
+import { iso, type Analytics, type DayFigures, type FeedbackSummary } from "./Reports";
 
 const sum = (days: DayFigures[], f: (d: DayFigures) => number) => days.reduce((a, d) => a + f(d), 0);
 
@@ -59,6 +59,7 @@ export function OwnerDashboard() {
   const lastEnd = new Date(today.getFullYear(), today.getMonth(), 0);
   const cur = useApi<Analytics>(`/api/clinicos/reports/analytics?from=${iso(monthStart)}&to=${iso(today)}`);
   const prev = useApi<Analytics>(`/api/clinicos/reports/analytics?from=${iso(lastStart)}&to=${iso(lastEnd)}`);
+  const feedback = useApi<FeedbackSummary>(`/api/clinicos/feedback?from=${iso(monthStart)}&to=${iso(today)}`).data;
   const a = cur.data;
   const b = prev.data;
   if (cur.error) return null;
@@ -107,6 +108,7 @@ export function OwnerDashboard() {
               <Fact icon={<TrendingUp />} tone="rose" label={t("Outstanding dues")} value={money(a.outstandingMinor)} hint={t("All unpaid invoices")} href="/clinic/billing" />
               <Fact icon={<CalendarX2 />} tone="amber" label={t("No-show rate this month")} value={`${a.noShowPercent}%`} hint={t("{n} no-shows", { n: a.noShows })} />
               <Fact icon={<Crown />} tone="indigo" label={t("Top treatment")} value={topTreatment?.treatment ?? "—"} hint={topTreatment ? money(topTreatment.amountMinor) : t("No invoices yet this month")} />
+              {feedback?.answered ? <Fact icon={<Star />} tone="amber" label={t("Patient rating this month")} value={`${feedback.average?.toFixed(1)} / 5`} hint={t("{n} answers", { n: feedback.answered })} href="/clinic/reports" /> : null}
               <Fact icon={<Stethoscope />} tone="blue" label={t("Busiest doctor")} value={busiest?.name ?? "—"} hint={busiest ? t("{n} visits", { n: busiest.visits }) : t("No visits yet this month")} />
             </div>
           </div>
