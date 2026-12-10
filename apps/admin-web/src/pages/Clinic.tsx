@@ -1,4 +1,6 @@
 import { FeedbackButton, WhatsAppButton } from "./Share";
+import { useDraft } from "../drafts";
+import { DraftRestored } from "../Resilience";
 import { SignButton, SignedMark, useSignatures } from "./Signature";
 import {
   Alert, Badge, Button, Card, DataTable, EmptyState, HelpPanel, PageHeader, SelectField, Sparkline, StatCard, TextAreaField, TextField,
@@ -277,16 +279,18 @@ export function PatientsPage() {
 function RegisterPatient() {
   const t = useT();
   const navigate = useNavigate();
-  const [f, setF] = useState({ givenName: "", familyName: "", dateOfBirth: "", sex: "unknown", phone: "", email: "" });
+  const draft = useDraft("register-patient", { givenName: "", familyName: "", dateOfBirth: "", sex: "unknown", phone: "", email: "" });
+  const f = draft.value;
   const [reason, setReason] = useState("");
   const [candidates, setCandidates] = useState<DuplicateCandidate[] | null>(null);
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => { setF({ ...f, [k]: e.target.value }); setCandidates(null); };
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => { draft.set({ ...f, [k]: e.target.value }); setCandidates(null); };
   const s = useSubmit([], t("Patient registered"));
   return (
     <Card title={t("Register a patient")} icon={<UserPlus />} tone="blue">
       <form className="space-y-3" onSubmit={(e) => void s.run(e, async () => {
         try {
           const created = await post<Patient>(`${API}/patients`, { ...f, phone: f.phone || null, email: f.email || null, duplicateOverrideReason: candidates ? reason : null });
+          draft.saved();
           navigate(`/clinic/patients/${created.id}`);
         } catch (err) {
           const body = err instanceof ApiError ? (err.body as { code?: string; candidates?: DuplicateCandidate[] } | undefined) : undefined;
@@ -294,6 +298,7 @@ function RegisterPatient() {
           throw err;
         }
       })}>
+        {draft.restored ? <DraftRestored onDiscard={draft.discard} /> : null}
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField label={t("Given name")} value={f.givenName} onChange={set("givenName")} required maxLength={100} />
           <TextField label={t("Family name")} value={f.familyName} onChange={set("familyName")} required maxLength={100} />
@@ -718,19 +723,24 @@ function SoapView({ n }: { n: { subjective: string; objective: string; assessmen
 }
 
 function NoteEditor({ note, path, invalidate }: { note: Encounter["notes"][number] | null; path: string; invalidate: string[] }) {
-  const [f, setF] = useState({ subjective: note?.subjective ?? "", objective: note?.objective ?? "", assessment: note?.assessment ?? "", plan: note?.plan ?? "" });
+  const draft = useDraft(`note:${path}`, { subjective: note?.subjective ?? "", objective: note?.objective ?? "", assessment: note?.assessment ?? "", plan: note?.plan ?? "" });
+  const f = draft.value;
   const s = useSubmit(invalidate, "Note saved");
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => draft.set({ ...f, [k]: e.target.value });
   return (
     <Card title={note ? `Note · version ${note.version} (draft)` : "Clinical note"} icon={<PenLine />} tone="teal" actions={<Badge tone="warning">Draft · not signed</Badge>}
       description={note?.amendmentReason ? `Amendment: ${note.amendmentReason}` : "Written by the clinician. It becomes part of the record only when the practitioner signs it."}>
-      <form className="space-y-3" onSubmit={(e) => void s.run(e, () => put(`${path}/note`, f))}>
+      <form className="space-y-3" onSubmit={(e) => void s.run(e, async () => { await put(`${path}/note`, f); draft.saved(); })}>
+        {draft.restored ? <DraftRestored onDiscard={draft.discard} /> : null}
         <TextAreaField label="Subjective" value={f.subjective} onChange={set("subjective")} rows={3} />
         <TextAreaField label="Objective" value={f.objective} onChange={set("objective")} rows={3} />
         <TextAreaField label="Assessment" value={f.assessment} onChange={set("assessment")} rows={3} />
         <TextAreaField label="Plan" value={f.plan} onChange={set("plan")} rows={3} />
         <SubmitError error={s.error} />
-        <Button type="submit" disabled={s.busy}>Save draft</Button>
+        <div className="flex items-center gap-3">
+          <Button type="submit" disabled={s.busy}>Save draft</Button>
+          {draft.dirty ? <span className="text-xs text-text-muted">Unsaved changes · kept in this tab</span> : null}
+        </div>
       </form>
     </Card>
   );

@@ -13,7 +13,7 @@ export function QueryState({ error, isPending, label }: { error: unknown; isPend
     return (
       <div role="status" className="space-y-2.5 py-1" aria-busy="true">
         <span className="sr-only">Loading {label}…</span>
-        {[92, 78, 85].map((w) => <div key={w} className="h-3.5 animate-pulse rounded bg-surface-sunken" style={{ width: `${w}%` }} aria-hidden="true" />)}
+        {[92, 78, 85].map((w) => <div key={w} className="skeleton h-3.5 rounded" style={{ width: `${w}%` }} aria-hidden="true" />)}
       </div>
     );
   }

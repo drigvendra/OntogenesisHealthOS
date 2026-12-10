@@ -38,7 +38,7 @@ export function PublicFeedbackPage({ code, token }: { code: string; token: strin
     }
   };
 
-  if (page.isPending) return <PublicShell><div className="h-64 animate-pulse rounded-2xl bg-surface-sunken" /></PublicShell>;
+  if (page.isPending) return <PublicShell><div className="skeleton h-64 rounded-2xl" /></PublicShell>;
   if (!p) return <PublicShell><Alert tone="warning" title={t("This link is not valid")}>{t("Please check the link the clinic sent you.")}</Alert></PublicShell>;
 
   const labels = [t("Poor"), t("Fair"), t("Good"), t("Very good"), t("Excellent")];

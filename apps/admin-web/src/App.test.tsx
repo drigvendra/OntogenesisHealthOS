@@ -60,6 +60,7 @@ async function expectNoAxeViolations(container: HTMLElement) {
 }
 
 afterEach(() => {
+  window.sessionStorage.clear();
   setLanguage("en");
   vi.unstubAllGlobals();
   window.history.pushState({}, "", "/");
@@ -497,6 +498,39 @@ describe("ClinicOS", () => {
       status, authorUserId: "u-doc", authorName: "Dr Synthetic", updatedAt: "2026-01-01T09:10:00Z", signedAt: status === "signed" ? "2026-01-01T09:15:00Z" : null,
       signedBy: status === "signed" ? "u-doc" : null, signedByName: status === "signed" ? "Dr Synthetic" : null, signatureMeaning: status === "signed" ? "Reviewed" : null,
       contentSha256: null, signatureSha256: status === "signed" ? "c".repeat(64) : null, superseded: false }],
+  });
+
+  it("keeps an unsaved note in the tab after a reload and lets the clinician discard it", async () => {
+    window.history.pushState({}, "", "/clinic/encounters/e-1");
+    const api = () => mockApi({ ...base(caps({ writeNotes: true, signNotes: true }), "u-doc"), "/api/clinicos/encounters/e-1": () => ({ status: 200, body: encounter("draft") }) });
+    api();
+    const first = renderApp();
+    fireEvent.change(await screen.findByLabelText("Subjective"), { target: { value: "Sore throat for three days" } });
+    expect(screen.getByText("Unsaved changes · kept in this tab")).toBeInTheDocument();
+    first.unmount();
+
+    api();
+    renderApp();
+    expect(await screen.findByText("We kept what you typed before. Review it and save.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Subjective")).toHaveValue("Sore throat for three days");
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.getByLabelText("Subjective")).toHaveValue("Sore throat");
+  });
+
+  it("asks to sign in again when the session ends mid-work, returning to the same page", async () => {
+    window.history.pushState({}, "", "/clinic/encounters/e-1");
+    mockApi({ ...base(caps({ writeNotes: true })), "/api/clinicos/encounters/e-1": () => ({ status: 401 }) });
+    renderApp();
+    expect(await screen.findByRole("heading", { name: "Your sign-in has ended" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in again" }).getAttribute("href")).toBe(`/bff/login?returnUrl=${encodeURIComponent("/clinic/encounters/e-1")}`);
+  });
+
+  it("shows a friendly page for an unknown address", async () => {
+    window.history.pushState({}, "", "/clinic/no-such-page");
+    mockApi(base(caps()));
+    const { container } = renderApp();
+    expect(await screen.findByRole("heading", { name: "We couldn't find that page" })).toBeInTheDocument();
+    await expectNoAxeViolations(container);
   });
 
   it("lets only the encounter's practitioner sign the note", async () => {

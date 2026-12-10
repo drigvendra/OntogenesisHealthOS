@@ -36,6 +36,7 @@ import { MessagesPage } from "./pages/Messages";
 import { ReportsPage } from "./pages/Reports";
 import { PublicBookingPage } from "./pages/PublicBooking";
 import { PublicFeedbackPage } from "./pages/PublicFeedback";
+import { NotFoundPage, PageErrorBoundary, SessionExpiredDialog } from "./Resilience";
 import { BookingRequestsPage } from "./pages/Bookings";
 import { PatientImportPage } from "./pages/Import";
 import { CalendarPage } from "./pages/Calendar";
@@ -229,6 +230,8 @@ function SignedIn({ user }: { user: CurrentUser }) {
         </>
       }
     >
+      <SessionExpiredDialog />
+      <PageErrorBoundary resetKey={location.pathname}>
       <Routes>
         <Route path="/" element={
           // Clinic staff who do not administer the organization start on the clinic's Today page.
@@ -291,8 +294,9 @@ function SignedIn({ user }: { user: CurrentUser }) {
             <Route path="/platform/audit" element={<AuditPage scope="platform" />} />
           </>
         ) : null}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      </PageErrorBoundary>
     </AppShell>
   );
 }

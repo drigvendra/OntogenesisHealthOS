@@ -368,7 +368,7 @@ function useImageUrl(url: string | null) {
 
 function Thumb({ url, alt }: { url: string; alt: string }) {
   const src = useImageUrl(url);
-  return src ? <img src={src} alt={alt} className="h-24 w-full rounded object-cover" /> : <div className="h-24 w-full animate-pulse rounded bg-surface-sunken" aria-hidden="true" />;
+  return src ? <img src={src} alt={alt} className="h-24 w-full rounded object-cover" /> : <div className="skeleton h-24 w-full rounded" aria-hidden="true" />;
 }
 
 function DentalImages({ chart, tooth, invalidate }: { chart: DentalChart; tooth: number | null; invalidate: string[] }) {

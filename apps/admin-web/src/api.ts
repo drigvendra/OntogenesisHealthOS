@@ -1,4 +1,5 @@
 // Typed client for core-api. Every call carries the anti-forgery header the BFF requires.
+import { clearAllDrafts } from "./drafts";
 
 export interface CurrentUser {
   userId: string | null;
@@ -159,6 +160,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Raised on window when the server says the sign-in has ended in the middle of work (see SessionExpiredDialog). */
+export const SESSION_EXPIRED_EVENT = "healthos:session-expired";
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("X-CSRF", "1");
@@ -166,6 +170,10 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, { ...init, headers, credentials: "same-origin" });
   if (res.ok) {
     return (res.status === 204 ? undefined : await res.json()) as T;
+  }
+  // The session probe itself answers 401 for signed-out visitors; public pages have no session at all.
+  if (res.status === 401 && path !== "/api/core/identity/me" && !path.startsWith("/api/public/") && !path.startsWith("/bff/")) {
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
   }
 
   let title = defaultMessage(res.status);
@@ -234,6 +242,7 @@ export function loginUrl(returnUrl = "/", reauth = false): string {
 }
 
 export async function logout(): Promise<void> {
+  clearAllDrafts();
   await api<void>("/bff/logout", { method: "POST" }).catch(() => undefined);
   window.location.assign("/");
 }
