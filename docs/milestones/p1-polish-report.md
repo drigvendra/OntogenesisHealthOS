@@ -45,7 +45,29 @@
 - Visual tour: `npx playwright test -c playwright.visual.config.ts` passed **6 / 6** locally (light and dark × phone, tablet and laptop; no sideways overflow, no page errors).
 
 ## CI evidence
-See "CI results" at the end of this file.
+- **All CI jobs green on `8b9130a`** (.NET 225 / 225 passed, 0 skipped; web; ai-service; security; five bundles; end-to-end browser sign-in). `main` was fast-forwarded to `8b9130a`. Green again on `b99bdad` (a CI-only change that publishes the timings).
+- The speed test **found a real problem on its first run**: a screen took over 100 s, most likely the unpaid-invoices list or the dues totals (they add up payments and credit notes per invoice, and payments had no index by invoice). Migration `0018_volume_indexes.sql` fixed it.
+- Along the way, CI also showed a flaky older test (online booking took the slot on the one-hour edge). It is fixed.
+
+### Speed with a busy clinic's data (CI run on `b99bdad`)
+20,000 patients, 100,000 appointments, 60,000 invoices and payments in one clinic. Each figure is the median of 3 requests after a warm-up, on a shared GitHub runner.
+
+| Screen | Time | Budget |
+|---|---:|---:|
+| Find a patient by name | 151 ms | 800 ms |
+| Find a patient by phone | 148 ms | 800 ms |
+| Open a patient's record | 195 ms | 800 ms |
+| Today's appointments | 74 ms | 800 ms |
+| Calendar week | 109 ms | 1,000 ms |
+| Clinic overview (30 days) | 358 ms | 1,500 ms |
+| Reports: this month | 528 ms | 2,000 ms |
+| Reports: a full year | 887 ms | 5,000 ms |
+| Unpaid invoices | 81 ms | 2,000 ms |
+| Day close sheet | 125 ms | 1,000 ms |
+| Patients not seen for 6 months | 107 ms | 3,000 ms |
+| Export all data (13 MB ZIP) | 2.6 s | 120 s |
+
+The seeded data has no clinical notes, encounters or images, so the export and the lapsed-patients figure will be larger for a real clinic.
 
 ## Needs an owner decision (not built)
 - **AI provider:** only the deterministic fake exists (ADR-0005).
