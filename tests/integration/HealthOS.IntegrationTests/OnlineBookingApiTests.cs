@@ -109,8 +109,10 @@ public sealed class OnlineBookingApiTests(PostgresFixture db) : IAsyncLifetime
         await EnableAsync(h);
         var p = await Ok<PublicBookingPage>(await anon.GetAsync(page, Ct));
         Assert.Equal("Synthetic Booking Dental", p.ClinicName);
-        var slot = p.Days.First(d => d.PractitionerId == c.PractitionerId).Slots[0];
-        Assert.True(slot > DateTimeOffset.UtcNow.AddMinutes(59));
+        var offered = p.Days.Where(d => d.PractitionerId == c.PractitionerId).SelectMany(d => d.Slots).ToList();
+        Assert.All(offered, s => Assert.True(s > DateTimeOffset.UtcNow.AddMinutes(59)));
+        // Not the earliest slot: it sits on the one-hour edge and can expire while the test runs.
+        var slot = offered.First(s => s > DateTimeOffset.UtcNow.AddMinutes(75));
 
         Task<HttpResponseMessage> Ask(object body) => anon.PostAsJsonAsync($"{page}/requests", body, Ct);
         object Body(string phone, bool consent = true, string? website = null, DateTimeOffset? at = null) =>
