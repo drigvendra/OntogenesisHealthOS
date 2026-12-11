@@ -194,7 +194,8 @@ public sealed class SubscriptionsApiTests(PostgresFixture db) : IAsyncLifetime
         // Removing the general pack and choosing yearly billing take effect at the renewal: nothing to pay now, licences unchanged.
         var later = await Ok<ChangeQuoteDto>(await Put(new { plan = "clinic-starter", period = "yearly", addOns = new[] { "DENTAL:pack" } }));
         Assert.Null(later.DueNow);
-        Assert.Equal((["GENERAL:pack"], "yearly"), (later.RemovedAtRenewal, later.PeriodAtRenewal));
+        Assert.Equal(["GENERAL:pack"], later.RemovedAtRenewal);
+        Assert.Equal("yearly", later.PeriodAtRenewal);
         view = await Ok<BillingViewDto>(await h.GetAsync("/api/core/subscriptions", Ct));
         Assert.True(view.Subscription!.AddOns.Single(a => a.Feature == "GENERAL:pack").RemovedAtRenewal);
         Assert.Equal(BillingPeriods.Yearly, view.Subscription.NextRenewal.Period);
