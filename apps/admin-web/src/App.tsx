@@ -335,7 +335,7 @@ function TenantSwitcher({ user, tenants }: { user: CurrentUser; tenants: TenantS
       <ShieldCheck className="h-4 w-4 text-link" aria-hidden="true" />
       <span className="sr-only 2xl:not-sr-only text-text-muted">Tenant</span>
       <select
-        className="max-w-[8.5rem] rounded-lg border border-border bg-surface-raised px-3 py-1.5 text-sm shadow-sm sm:max-w-none"
+        className="max-w-[8.5rem] truncate rounded-lg border border-border bg-surface-raised px-3 py-1.5 text-sm shadow-sm md:max-w-[11rem] xl:max-w-[16rem]"
         value={user.activeTenantId ?? ""}
         onChange={(e) => void select(e.target.value)}
       >

@@ -1061,4 +1061,7 @@ export const hi: Record<string, string> = {
   "{title} over time, {n} readings from {from} to {to}; latest: {latest}.": "समय के साथ {title}, {from} से {to} तक {n} रीडिंग; नवीनतम: {latest}।",
   "Prescription templates": "पर्चे के टेम्पलेट",
   "Dashed lines: {values}": "डैश वाली रेखाएँ: {values}",
+  "Last:": "पिछली:",
+  "Follow-ups & dues": "फ़ॉलो-अप और बकाया",
+  "to pay": "बकाया",
 };

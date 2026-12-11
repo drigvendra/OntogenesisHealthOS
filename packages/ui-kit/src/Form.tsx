@@ -155,7 +155,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, empty }: {
         <thead role="rowgroup" className="bg-surface-sunken max-sm:sr-only">
           <tr role="row">
             {columns.map((c) => (
-              <th key={c.header} role="columnheader" scope="col" className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-text-muted">
+              <th key={c.header} role="columnheader" scope="col" className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
                 {c.header}
               </th>
             ))}
@@ -165,7 +165,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, empty }: {
           {rows.map((r) => (
             <tr key={rowKey(r)} role="row" className="transition-colors hover:bg-surface-sunken/60 max-sm:block max-sm:px-4 max-sm:py-3">
               {columns.map((c) => (
-                <td key={c.header} role="cell" data-label={c.header || undefined} className={`px-4 py-3 align-top max-sm:flex max-sm:items-start max-sm:gap-3 max-sm:px-0 max-sm:py-1 max-sm:empty:hidden ${c.header ? label : ""}`}>
+                <td key={c.header} role="cell" data-label={c.header || undefined} className={`px-3 py-2.5 align-top max-sm:flex max-sm:items-start max-sm:gap-3 max-sm:px-0 max-sm:py-1 max-sm:empty:hidden ${c.header ? label : ""}`}>
                   {c.cell(r)}
                 </td>
               ))}

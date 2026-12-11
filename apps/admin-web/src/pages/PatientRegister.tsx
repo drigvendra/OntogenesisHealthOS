@@ -110,35 +110,36 @@ export function PatientRegisterTable() {
               empty={q ? t("No patients match this search.") : filter !== "all" ? t("No patients in this list right now.") : t("No patients registered yet. Register the first one above, or import your old list.")}
               columns={[
                 { header: t("Patient"), cell: (p) => (
-                  <Link to={`/clinic/patients/${p.id}`} className="group flex items-center gap-3">
+                  <div className="flex items-center gap-3">
                     <Avatar row={p} />
                     <span className="min-w-0">
-                      <span className="block font-medium text-link group-hover:underline sm:whitespace-nowrap">{p.givenName} {p.familyName}</span>
-                      <span className="block text-xs text-text-muted"><span className="tabular-nums">{p.mrn}</span> · {t("{age} yrs", { age: ageOf(p.dateOfBirth) })} · {t(p.sex)}</span>
+                      <Link to={`/clinic/patients/${p.id}`} className="block font-medium text-link hover:underline">{p.givenName} {p.familyName}</Link>
+                      <span className="block whitespace-nowrap text-xs text-text-muted"><span className="tabular-nums">{p.mrn}</span> · {t("{age} yrs", { age: ageOf(p.dateOfBirth) })} · {t(p.sex)}</span>
+                      {p.phone ? <a href={`tel:${p.phone.replace(/\s+/g, "")}`} className="inline-flex items-center gap-1 whitespace-nowrap text-xs tabular-nums text-text-muted hover:text-link"><Phone className="h-3 w-3" aria-hidden="true" />{p.phone}</a> : null}
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {p.activeAllergies > 0 ? <Badge tone="danger"><AlertTriangle className="mr-1 inline h-3 w-3" aria-hidden="true" />{t("Allergies")}</Badge> : null}
+                        {p.treatmentConsent ? <Badge tone="success">{t("Consent")}</Badge> : <Badge tone="warning">{t("No consent")}</Badge>}
+                      </span>
                     </span>
-                  </Link>
+                  </div>
                 ) },
-                { header: t("Phone"), cell: (p) => p.phone
-                  ? <a href={`tel:${p.phone.replace(/\s+/g, "")}`} className="inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums hover:text-link"><Phone className="h-3.5 w-3.5 text-text-muted" aria-hidden="true" />{p.phone}</a>
-                  : <span className="text-text-muted">—</span> },
-                { header: t("Last visit"), cell: (p) => p.lastVisitAt ? <span className="whitespace-nowrap">{shortDate(p.lastVisitAt)}</span> : <span className="text-text-muted">{t("Not yet")}</span> },
-                { header: t("Next visit"), cell: (p) => p.nextAppointmentAt
-                  ? <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><CalendarClock className="h-3.5 w-3.5 text-link" aria-hidden="true" />{shortDateTime(p.nextAppointmentAt)}</span>
-                  : <span className="text-text-muted">—</span> },
-                { header: t("Follow-ups"), cell: (p) => p.openFollowUps === 0 ? <span className="text-text-muted">—</span>
-                  : p.overdueFollowUps > 0 ? <span className="whitespace-nowrap"><Badge tone="danger">{t("{n} overdue", { n: p.overdueFollowUps })}{p.openFollowUps > p.overdueFollowUps ? ` · ${p.openFollowUps - p.overdueFollowUps} ${t("open")}` : ""}</Badge></span>
-                  : <Badge tone="info">{t("{n} open", { n: p.openFollowUps })}</Badge> },
-                { header: t("Balance due"), cell: (p) => p.balanceMinor > 0
-                  ? <span className="whitespace-nowrap font-semibold tabular-nums text-warning-text">{money(p.balanceMinor, currency)}</span>
-                  : <span className="text-text-muted">—</span> },
-                { header: t("Status"), cell: (p) => (
-                  <span className="flex flex-wrap gap-1">
-                    {p.activeAllergies > 0 ? <Badge tone="danger"><AlertTriangle className="mr-1 inline h-3 w-3" aria-hidden="true" />{t("Allergies")}</Badge> : null}
-                    {p.treatmentConsent ? <Badge tone="success">{t("Consent")}</Badge> : <Badge tone="warning">{t("No consent")}</Badge>}
+                { header: t("Visits"), cell: (p) => (
+                  <span className="block space-y-0.5 text-sm">
+                    <span className="block"><span className="text-xs text-text-muted">{t("Last:")} </span>{p.lastVisitAt ? <span className="whitespace-nowrap">{shortDate(p.lastVisitAt)}</span> : <span className="text-text-muted">{t("Not yet")}</span>}</span>
+                    <span className="block"><span className="text-xs text-text-muted">{t("Next:")} </span>{p.nextAppointmentAt
+                      ? <span className="inline-flex items-center gap-1 whitespace-nowrap"><CalendarClock className="h-3.5 w-3.5 text-link" aria-hidden="true" />{shortDateTime(p.nextAppointmentAt)}</span>
+                      : <span className="text-text-muted">—</span>}</span>
+                  </span>
+                ) },
+                { header: t("Follow-ups & dues"), cell: (p) => p.openFollowUps === 0 && p.balanceMinor <= 0 ? <span className="text-text-muted">—</span> : (
+                  <span className="flex flex-col items-start gap-1">
+                    {p.overdueFollowUps > 0 ? <Badge tone="danger">{t("{n} overdue", { n: p.overdueFollowUps })}{p.openFollowUps > p.overdueFollowUps ? ` · ${p.openFollowUps - p.overdueFollowUps} ${t("open")}` : ""}</Badge>
+                      : p.openFollowUps > 0 ? <Badge tone="info">{t("{n} open", { n: p.openFollowUps })}</Badge> : null}
+                    {p.balanceMinor > 0 ? <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-warning-text">{money(p.balanceMinor, currency)} <span className="text-xs font-normal">{t("to pay")}</span></span> : null}
                   </span>
                 ) },
                 { header: t("Actions"), cell: (p) => (
-                  <span className="flex flex-wrap justify-end gap-x-3 gap-y-1 whitespace-nowrap text-sm font-medium">
+                  <span className="flex flex-col items-end gap-1 whitespace-nowrap text-sm font-medium">
                     <Link to={`/clinic/patients/${p.id}`} className="text-link hover:underline">{t("Open")}</Link>
                     {p.overdueFollowUps > 0 ? <Link to="/clinic/follow-ups" className="inline-flex items-center gap-1 text-link hover:underline"><ListChecks className="h-3.5 w-3.5" aria-hidden="true" />{t("Follow-ups")}</Link> : null}
                   </span>

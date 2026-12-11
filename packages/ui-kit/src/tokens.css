@@ -79,7 +79,7 @@
 @layer base {
   /* Density: compact (default) fits more on a clinic screen; comfortable is larger for those who prefer it. */
   html {
-    font-size: 15px;
+    font-size: 14px;
   }
 
   html[data-density="comfortable"] {
