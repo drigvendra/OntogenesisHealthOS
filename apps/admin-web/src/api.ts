@@ -8,6 +8,8 @@ export interface CurrentUser {
   email: string | null;
   authenticationMethods: string[];
   multiFactorAuthenticated: boolean;
+  /** False only on a local development host that lets a password sign-in do everything. */
+  secondFactorRequired?: boolean;
   activeTenantId: string | null;
   isPlatformOperator: boolean;
 }

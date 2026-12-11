@@ -236,7 +236,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
               <p className="text-xs">
                 {user.multiFactorAuthenticated
                   ? <Badge tone="success">MFA</Badge>
-                  : <Badge tone="warning">No MFA</Badge>}
+                  : user.secondFactorRequired === false ? <Badge tone="neutral">No MFA (testing)</Badge> : <Badge tone="warning">No MFA</Badge>}
                 {user.isPlatformOperator ? <span className="ml-1"><Badge tone="info">Operator</Badge></span> : null}
               </p>
             </div>

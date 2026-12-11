@@ -34,7 +34,23 @@ codespace when you finish (it also stops after 30 minutes idle) and delete old o
 5. Choose the tenant in the **Tenant** selector at the top. Explore **Modules**, **Configuration**,
    **Members & roles**, **Licenses** and **Audit log** (try **Verify chain**).
 
-`synthetic.user` signs in without MFA: useful to see that administrative actions are refused without it.
+## One-time codes are off while testing
+`dev-start` runs the API with `Authentication:SecondFactorRequired=false`: a username and password are enough for
+every action, including signing prescriptions and certificates (the API refuses this setting outside the
+Development environment). To test with one-time codes, put `HOS_DEV_REQUIRE_MFA=true` in `.env` and run
+`dev-start` again. `synthetic.admin` is still asked for a code while it has an authenticator; make it password
+only with `bash scripts/add-dev-user.sh synthetic.admin Synthetic Admin`.
+
+## Seeing a clinic as its own staff
+Create sign-ins for the clinic's people (password: the same as `synthetic.admin`):
+```bash
+bash scripts/add-dev-user.sh sharma.owner  Asha  Sharma
+bash scripts/add-dev-user.sh sharma.doctor Ravi  Verma
+bash scripts/add-dev-user.sh sharma.desk   Pooja Nair
+```
+Each signs in once (private window). Then, as the platform operator, appoint `sharma.owner@example.invalid` as
+the tenant's administrator; signed in as `sharma.owner`, add the others under **Members & roles** as *Doctor* and
+*Front desk*. Each person then sees only that clinic, with the menus their role allows.
 
 ## Stopping
 `bash scripts/dev-stop.sh` (add `--all` to stop the database and login server too), then stop the

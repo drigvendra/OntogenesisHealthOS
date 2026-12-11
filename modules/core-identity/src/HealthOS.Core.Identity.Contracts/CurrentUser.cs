@@ -3,6 +3,7 @@ namespace HealthOS.Core.Identity.Contracts;
 /// <summary>The authenticated principal as seen by HealthOS.</summary>
 /// <param name="UserId">Internal HealthOS user id; null only if provisioning has not happened for this session.</param>
 /// <param name="ActiveTenantId">Tenant selected for this session (validated membership), if any.</param>
+/// <param name="SecondFactorRequired">False only on a local development host that waives the second factor.</param>
 public sealed record CurrentUser(
     Guid? UserId,
     string SubjectId,
@@ -11,7 +12,8 @@ public sealed record CurrentUser(
     IReadOnlyList<string> AuthenticationMethods,
     bool MultiFactorAuthenticated,
     Guid? ActiveTenantId,
-    bool IsPlatformOperator);
+    bool IsPlatformOperator,
+    bool SecondFactorRequired = true);
 
 /// <summary>Identity asserted by the external identity provider at sign-in.</summary>
 public sealed record ExternalIdentity(string Issuer, string Subject, string? DisplayName, string? Email);

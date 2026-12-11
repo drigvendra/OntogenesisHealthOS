@@ -43,6 +43,17 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     ContentRootPath = AppContext.BaseDirectory,
 });
 
+// ---- Second factor: required everywhere; only a Development host may waive it (password-only sign-in for testing) ----
+if (!builder.Configuration.GetValue("Authentication:SecondFactorRequired", true))
+{
+    if (!builder.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException("Authentication:SecondFactorRequired=false is allowed only in the Development environment.");
+    }
+
+    HealthOsClaims.WaiveSecondFactorForDevelopment();
+}
+
 // ---- Logging: structured JSON, classified data (PHI/PII/secrets) erased -------------------------
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole(o => o.IncludeScopes = true);

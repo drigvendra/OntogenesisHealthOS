@@ -21,6 +21,8 @@ $apiEnv = @{
     Database__ConnectionString = "Host=localhost;Port=5433;Database=healthos;Username=hos_app;Password=$($cfg['HOS_APP_PASSWORD'])"
     Authentication__Oidc__ClientSecret = $cfg['HOS_BFF_CLIENT_SECRET']
     Authentication__Oidc__PublicOrigin = 'http://localhost:5173'
+    # Testing: username + password is enough for every action (set HOS_DEV_REQUIRE_MFA=true in .env to test with one-time codes).
+    Authentication__SecondFactorRequired = $(if ($cfg['HOS_DEV_REQUIRE_MFA']) { $cfg['HOS_DEV_REQUIRE_MFA'] } else { 'false' })
     Ai__ServiceUrl = 'http://localhost:5090'
     Ai__ContextSigningKey = $cfg['HEALTHOS_AI_CONTEXT_SIGNING_KEY']
 }

@@ -45,7 +45,7 @@ export function HomePage({ user, tenants }: { user: CurrentUser; tenants: Tenant
         </svg>
       </section>
 
-      {!user.multiFactorAuthenticated ? (
+      {!user.multiFactorAuthenticated && user.secondFactorRequired !== false ? (
         <Alert tone="warning" title="Multi-factor authentication not used">
           This session was signed in without a second factor. Administrative actions will require MFA.
         </Alert>

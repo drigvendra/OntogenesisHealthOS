@@ -160,6 +160,15 @@ public sealed class StartupValidationTests
         var ex = Assert.ThrowsAny<Exception>(() => host.CreateClient());
         Assert.Contains(ex.Flatten(), e => e is OptionsValidationException);
     }
+    [Fact]
+    public void Startup_refuses_to_waive_the_second_factor_outside_development()
+    {
+        // The test host runs as "Testing": waiving the second factor must be refused (only Development may waive it).
+        using var host = new TestHost().With("Authentication:SecondFactorRequired", "false");
+        var ex = Assert.ThrowsAny<Exception>(() => host.CreateClient());
+        Assert.Contains(ex.Flatten(), e => e is InvalidOperationException && e.Message.Contains("SecondFactorRequired", StringComparison.Ordinal));
+        Assert.True(HealthOsClaims.SecondFactorRequired);
+    }
 }
 
 internal static class ExceptionExtensions

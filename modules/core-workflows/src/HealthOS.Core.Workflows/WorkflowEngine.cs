@@ -206,7 +206,7 @@ public sealed class WorkflowEngine(
         string? signature = null;
         if (t.RequiresESignature)
         {
-            if (!HealthOsClaims.HasMultiFactor(user) || !RecentlyAuthenticated(user))
+            if (HealthOsClaims.SecondFactorRequired && (!HealthOsClaims.HasMultiFactor(user) || !RecentlyAuthenticated(user)))
             {
                 return new WorkflowResult(null, WorkflowProblems.ReauthenticationRequired,
                     "Signing requires you to sign in again with multi-factor authentication (within the last 5 minutes).");

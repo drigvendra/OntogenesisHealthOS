@@ -354,6 +354,7 @@ public sealed partial class CoreIdentityModule : HealthOsModule
             AuthenticationMethods: amr,
             MultiFactorAuthenticated: HealthOsClaims.HasMultiFactor(user),
             ActiveTenantId: ctx.TenantId,
-            IsPlatformOperator: isOperator);
+            IsPlatformOperator: isOperator,
+            SecondFactorRequired: HealthOsClaims.SecondFactorRequired);
     }
 }

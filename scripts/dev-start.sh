@@ -11,6 +11,8 @@ set -a; . ./.env; set +a
 export ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5080
 export Database__ConnectionString="Host=localhost;Port=5433;Database=healthos;Username=hos_app;Password=$HOS_APP_PASSWORD"
 export Authentication__Oidc__ClientSecret="$HOS_BFF_CLIENT_SECRET"
+# Testing: username + password is enough for every action (set HOS_DEV_REQUIRE_MFA=true to test with one-time codes).
+export Authentication__SecondFactorRequired="${HOS_DEV_REQUIRE_MFA:-false}"
 export Authentication__Oidc__PublicOrigin="http://localhost:5173"
 export Ai__ServiceUrl="http://localhost:5090" Ai__ContextSigningKey="$HEALTHOS_AI_CONTEXT_SIGNING_KEY"
 
@@ -51,11 +53,11 @@ cat <<EOF
 HealthOS is running (synthetic data only).
 
   Open:      http://localhost:5173
-  Sign in:   synthetic.admin   (password + one-time code: MFA)
-             synthetic.user    (password only)
+  Sign in:   synthetic.admin   or   synthetic.user
   Password:  $HOS_DEV_USER_PASSWORD
-  One-time codes for synthetic.admin: add this setup key in any authenticator app
-  (Google/Microsoft Authenticator → "enter a setup key", time-based):  $TOTP_KEY
+  One-time codes are not required (testing). synthetic.admin is still asked for one while it has an
+  authenticator: make it password only with  bash scripts/add-dev-user.sh synthetic.admin Synthetic Admin
+  (or use the setup key $TOTP_KEY in an authenticator app). More staff sign-ins: bash scripts/add-dev-user.sh
 
   Become a platform operator (after signing in once as synthetic.admin):
              bash scripts/grant-operator.sh synthetic.admin@example.invalid

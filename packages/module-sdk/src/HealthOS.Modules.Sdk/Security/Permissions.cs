@@ -61,6 +61,22 @@ public static class HealthOsClaims
         return user.FindAll("amr").Any(c => MultiFactorMethods.Contains(c.Value));
     }
 
+    /// <summary>
+    /// False only when the host has waived the second factor for local development (see <see cref="WaiveSecondFactorForDevelopment"/>):
+    /// then a password sign-in passes every multi-factor and e-signature gate. Always true otherwise.
+    /// </summary>
+    public static bool SecondFactorRequired { get; private set; } = true;
+
+    /// <summary>
+    /// Waives the second factor for this process. The host calls this only in the Development environment, when
+    /// <c>Authentication:SecondFactorRequired</c> is false; it refuses to start with that setting anywhere else.
+    /// <see cref="HasMultiFactor"/> still reports what the sign-in actually used.
+    /// </summary>
+    public static void WaiveSecondFactorForDevelopment() => SecondFactorRequired = false;
+
+    /// <summary>True when the user may do what needs a second factor: they used one, or it is waived for local development.</summary>
+    public static bool MeetsSecondFactor(ClaimsPrincipal user) => !SecondFactorRequired || HasMultiFactor(user);
+
     /// <summary>How recent a sign-in must be for an electronic signature.</summary>
     public static readonly TimeSpan SignatureFreshness = TimeSpan.FromMinutes(5);
 
@@ -71,6 +87,11 @@ public static class HealthOsClaims
     public static bool CanSignElectronically(ClaimsPrincipal user, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(user);
+        if (!SecondFactorRequired)
+        {
+            return true;
+        }
+
         return HasMultiFactor(user) &&
                long.TryParse(user.FindFirst("auth_time")?.Value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var epoch) &&
                now - DateTimeOffset.FromUnixTimeSeconds(epoch) <= SignatureFreshness &&

@@ -34,7 +34,7 @@ internal sealed class PermissionEvaluator(IRequestContext context, PermissionCat
             return PermissionDecision.Deny("no provisioned user");
         }
 
-        var mfa = HealthOsClaims.HasMultiFactor(user);
+        var mfa = HealthOsClaims.MeetsSecondFactor(user);
 
         if (declaration.Scope == PermissionScope.Platform)
         {
