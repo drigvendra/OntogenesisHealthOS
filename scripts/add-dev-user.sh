@@ -17,8 +17,15 @@ docker compose --env-file .env -f deploy/local/compose.yaml exec -T \
 set -e
 kc=/opt/keycloak/bin/kcadm.sh
 $kc config credentials --server http://localhost:8080 --realm master --user admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null
-if $kc get users -r healthos-dev -q exact=true -q "username=$U" --fields id | grep -q "\"id\""; then
-  echo "$U already exists; nothing changed."; exit 0
+existing=$($kc get users -r healthos-dev -q exact=true -q "username=$U" --fields id | sed -n "s/.*\"id\" *: *\"\([^\"]*\)\".*/\1/p" | head -1)
+if [ -n "$existing" ]; then
+  if [ "$MFA" = "--mfa" ]; then
+    $kc update "users/$existing" -r healthos-dev -s "requiredActions=[\"CONFIGURE_TOTP\"]"
+    echo "$U already exists: they will set up an authenticator app at their next sign-in."
+  else
+    echo "$U already exists; nothing changed."
+  fi
+  exit 0
 fi
 actions="[]"; [ "$MFA" = "--mfa" ] && actions="[\"CONFIGURE_TOTP\"]"
 $kc create users -r healthos-dev -s "username=$U" -s "email=$U@example.invalid" -s emailVerified=true -s enabled=true \
