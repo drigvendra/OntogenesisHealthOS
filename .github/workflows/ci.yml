@@ -191,6 +191,9 @@ jobs:
       - run: uv python install 3.14
 
       - name: Start everything (scripts/dev-start.sh)
+        # CI tests the real rule: the second factor is required (local testing waives it).
+        env:
+          HOS_DEV_REQUIRE_MFA: "true"
         run: bash scripts/dev-start.sh
 
       - name: AI service is running and rejects unsigned requests
