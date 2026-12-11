@@ -17,7 +17,7 @@ set -a; . ./.env; set +a
 
 # Keycloak's admin CLI inside its container; text is processed here, not in the (minimal) container image.
 kc() { docker compose --env-file .env -f deploy/local/compose.yaml exec -T keycloak /opt/keycloak/bin/kcadm.sh "$@"; }
-kc config credentials --server http://localhost:8080 --realm master --user admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null
+kc config credentials --server http://localhost:8080 --realm master --user admin --password "$HOS_KEYCLOAK_ADMIN_PASSWORD" >/dev/null
 
 # The value of "id" in each JSON object of the input, one per line (only objects matching an optional pattern).
 ids() { tr -d '\n ' | sed 's/},{/}\n{/g' | grep -e "${1:-.}" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'; }
