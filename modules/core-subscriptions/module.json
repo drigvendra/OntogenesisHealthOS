@@ -1,0 +1,25 @@
+{
+  "$schema": "../../packages/module-sdk/schema/module-manifest.v1.schema.json",
+  "id": "core.subscriptions",
+  "kind": "platform",
+  "version": "0.1.0",
+  "displayName": "Subscriptions and billing",
+  "requiresCore": "^0.1.0",
+  "dependencies": [
+    { "id": "core.audit", "version": "^0.1.0" },
+    { "id": "core.licensing", "version": "^0.1.0" },
+    { "id": "core.modules", "version": "^0.1.0" },
+    { "id": "core.tenancy", "version": "^0.1.1" },
+    { "id": "core.identity", "version": "^0.2.0" }
+  ],
+  "capabilities": ["subscription-plans", "price-quotes", "subscription-invoices", "simulated-payments"],
+  "permissions": [
+    { "code": "core.subscriptions.read", "description": "View the organization's plan, prices and invoices" },
+    { "code": "core.subscriptions.manage", "description": "Choose the plan, add or remove modules, cancel, and pay invoices", "requiresMfa": true },
+    { "code": "core.subscriptions.overview.read", "description": "View every organization's subscription and unpaid invoices", "scope": "platform" }
+  ],
+  "contracts": { "provides": { "api": [{ "name": "core-subscriptions-api", "version": "0.1.0" }], "events": [] } },
+  "database": { "schema": "core_subscriptions" },
+  "dataRetention": { "defaultPolicy": "commercial-record", "destructiveUninstall": false },
+  "healthChecks": []
+}

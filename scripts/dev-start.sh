@@ -13,6 +13,8 @@ export Database__ConnectionString="Host=localhost;Port=5433;Database=healthos;Us
 export Authentication__Oidc__ClientSecret="$HOS_BFF_CLIENT_SECRET"
 # Testing: username + password is enough for every action (set HOS_DEV_REQUIRE_MFA=true to test with one-time codes).
 export Authentication__SecondFactorRequired="${HOS_DEV_REQUIRE_MFA:-false}"
+# Subscriptions: "Pay" marks an invoice paid without moving money (no payment gateway is connected).
+export Subscriptions__SimulatedPayments=true
 export Authentication__Oidc__PublicOrigin="http://localhost:5173"
 export Ai__ServiceUrl="http://localhost:5090" Ai__ContextSigningKey="$HEALTHOS_AI_CONTEXT_SIGNING_KEY"
 

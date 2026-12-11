@@ -47,6 +47,7 @@ public sealed partial class CoreTenancyModule : HealthOsModule
     {
         services.AddModuleDatabase<TenancyDbContext>(Manifest.Id, TenancyDbContext.SchemaName);
         services.AddScoped<ITenantDirectory, TenantDirectory>();
+        services.AddScoped<ISiteCounter, SiteCounter>();
         services.AddScoped<BrandProfileService>();
         services.AddScoped<OrganizationDataExport>();
         services.AddModuleDataExport<TenancyDbContext>(Manifest.Id, "organization");

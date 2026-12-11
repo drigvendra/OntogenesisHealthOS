@@ -143,6 +143,13 @@ public sealed class TenancyDbContext(DbContextOptions<TenancyDbContext> options)
     }
 }
 
+/// <summary>Counts the active tenant's sites (row-level security limits the query to it); at least 1, the organization itself.</summary>
+internal sealed class SiteCounter(TenancyDbContext db) : ISiteCounter
+{
+    public async Task<int> CountSitesAsync(CancellationToken cancellationToken) =>
+        Math.Max(1, await db.Sites.AsNoTracking().CountAsync(cancellationToken).ConfigureAwait(false));
+}
+
 internal sealed class TenantDirectory(TenancyDbContext db) : ITenantDirectory
 {
     public async Task<TenantSummary?> FindAsync(Guid tenantId, CancellationToken cancellationToken)

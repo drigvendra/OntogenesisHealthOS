@@ -1,0 +1,46 @@
+{
+  "note": "Draft prices for building and testing (owner to set the real ones). Amounts are in paise (1/100 rupee).",
+  "currency": "INR",
+  "taxName": "GST",
+  "taxPercent": 18,
+  "yearlyMonthsCharged": 10,
+  "graceDays": 7,
+  "plans": [
+    {
+      "code": "clinic-starter",
+      "name": "Clinic Starter",
+      "description": "Patients, appointments, visits, prescriptions, billing and reports for a single doctor's clinic.",
+      "monthlyPerLocationMinor": 99900,
+      "includedUsersPerLocation": 3,
+      "extraUserMonthlyMinor": 19900,
+      "features": ["CLINICOS:core"]
+    },
+    {
+      "code": "clinic-professional",
+      "name": "Clinic Professional",
+      "description": "Everything in Starter for a team, with the AI assistant included.",
+      "monthlyPerLocationMinor": 249900,
+      "includedUsersPerLocation": 10,
+      "extraUserMonthlyMinor": 14900,
+      "features": ["CLINICOS:core", "AI:assistant"]
+    },
+    {
+      "code": "quality",
+      "name": "CareOps Quality",
+      "description": "Controlled documents and SOPs, deviations, CAPA and training, for hospitals, labs and manufacturers.",
+      "monthlyPerLocationMinor": 499900,
+      "includedUsersPerLocation": 15,
+      "extraUserMonthlyMinor": 24900,
+      "features": ["CAREOPS:quality"]
+    }
+  ],
+  "addOns": [
+    { "feature": "GENERAL:pack", "name": "General practice pack", "description": "Vital signs and trends, diagnosis list, medical certificates.", "monthlyPerLocationMinor": 49900 },
+    { "feature": "DENTAL:pack", "name": "Dental pack", "description": "Tooth chart, treatment stages, dental recalls.", "monthlyPerLocationMinor": 79900 },
+    { "feature": "VISION:pack", "name": "Eye clinic pack", "description": "Both-eye examinations, spectacle prescriptions, procedures.", "monthlyPerLocationMinor": 79900 },
+    { "feature": "AI:assistant", "name": "AI assistant", "description": "Answers from your own documents with sources; drafts for human review.", "monthlyPerLocationMinor": 149900 },
+    { "feature": "CAREOPS:quality", "name": "CareOps Quality", "description": "SOPs and controlled documents, CAPA, training.", "monthlyPerLocationMinor": 299900 },
+    { "feature": "CLINICOS:core", "name": "ClinicOS", "description": "Patients, appointments, visits, prescriptions and billing.", "monthlyPerLocationMinor": 199900 },
+    { "feature": "MEDTECHOS:assets", "name": "MedTechOS", "description": "Equipment register, maintenance and calibration.", "monthlyPerLocationMinor": 199900 }
+  ]
+}

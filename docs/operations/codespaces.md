@@ -52,6 +52,14 @@ Each signs in once (private window). Then, as the platform operator, appoint `sh
 the tenant's administrator; signed in as `sharma.owner`, add the others under **Members & roles** as *Doctor* and
 *Front desk*. Each person then sees only that clinic, with the menus their role allows.
 
+## Plan & billing (simulated payments)
+Signed in as the clinic's administrator, open **Organization → Plan & billing**. Pick a plan, tick modules and
+watch the price. Then **Start subscription**, and on the invoice press **Pay (simulated)**: no money moves. The
+modules switch on and **Licenses** shows them valid to the period end. Add or remove modules to see the
+prorated invoice and what changes at renewal. Doctors and front-desk staff can see the plan but not change it.
+The platform operator sees every organization under **Platform → Subscriptions**. Prices are drafts
+(`docs/product/pricing-and-packaging.md`).
+
 ## Stopping
 `bash scripts/dev-stop.sh` (add `--all` to stop the database and login server too), then stop the
 codespace from VS Code (`F1` → **Codespaces: Stop Current Codespace**).

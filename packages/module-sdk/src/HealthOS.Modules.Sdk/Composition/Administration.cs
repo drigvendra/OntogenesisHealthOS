@@ -11,6 +11,12 @@ public interface ILicenseAdministration
 {
     /// <summary>Grants a feature unless the tenant already has an entitlement for it.</summary>
     Task GrantIfMissingAsync(Guid tenantId, string feature, DateTimeOffset? validTo, string source, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Extends a feature to <paramref name="validTo"/> for a paid subscription period (source "subscription"), creating it if
+    /// missing. Never shortens: a later end date or an open-ended (perpetual) entitlement is kept as it is.
+    /// </summary>
+    Task ExtendAsync(Guid tenantId, string feature, DateTimeOffset validTo, int graceDays, CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
 public sealed record EnableResult(bool Succeeded, IReadOnlyList<string> Enabled, IReadOnlyList<string> Problems);

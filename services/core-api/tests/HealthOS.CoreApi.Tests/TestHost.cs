@@ -29,6 +29,7 @@ public sealed class TestHost : WebApplicationFactory<Program>
         ["ClinicOS:Reminders:RunWorker"] = "false",
         ["Notifications:Email:RunDispatcher"] = "false",
         ["Workflows:SlaMonitor:Enabled"] = "false",
+        ["Subscriptions:RenewalWorker:Enabled"] = "false",
         ["Identity:SyncAdminRolesAtStartup"] = "false",
     };
 

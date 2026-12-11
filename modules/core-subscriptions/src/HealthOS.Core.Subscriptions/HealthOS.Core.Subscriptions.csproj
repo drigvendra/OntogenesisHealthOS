@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>core.subscriptions module: plans, add-ons, price quotes, invoices and (simulated) payments that keep licences current.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HealthOS.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\module.json" LogicalName="module.json" />
+    <EmbeddedResource Include="Migrations\*.sql" />
+    <EmbeddedResource Include="catalog.json" LogicalName="catalog.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\packages\module-sdk\src\HealthOS.Modules.Sdk\HealthOS.Modules.Sdk.csproj" />
+    <ProjectReference Include="..\..\..\..\packages\platform-data\src\HealthOS.Platform.Data\HealthOS.Platform.Data.csproj" />
+    <ProjectReference Include="..\HealthOS.Core.Subscriptions.Contracts\HealthOS.Core.Subscriptions.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\core-identity\src\HealthOS.Core.Identity.Contracts\HealthOS.Core.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\core-tenancy\src\HealthOS.Core.Tenancy.Contracts\HealthOS.Core.Tenancy.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

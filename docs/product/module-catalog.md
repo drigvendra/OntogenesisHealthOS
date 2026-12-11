@@ -9,6 +9,7 @@ Every module ships a `module.json` manifest (schema in `docs/architecture/module
 | `core.tenancy` | platform | core.identity | M2 | Tenant → organization → site → department hierarchy; region/cell assignment |
 | `core.audit` | platform | core.tenancy | M2 | Append-only audit events, hash-chained per tenant |
 | `core.licensing` | platform | core.tenancy | M2 | Product catalog, plans, subscriptions, entitlements, usage meters |
+| `core.subscriptions` | platform | core.licensing, core.modules, core.tenancy, core.identity | P1 | Plans, add-on modules priced per location, prorated changes, invoices, renewals; payments simulated (ADR-0009, `pricing-and-packaging.md`) |
 | `core.modules` | platform | core.licensing | M3 | Manifest registry, dependency resolution, enable/disable lifecycle |
 | `core.configuration` | platform | core.modules | M3 | Configuration Studio: settings, forms, workflow definitions, templates, snapshots |
 | `core.documents` | platform | core.tenancy | M4 | Object storage, versioning, malware scan hook, retention holds |

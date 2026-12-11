@@ -25,6 +25,12 @@ public interface ITenantDirectory
     Task<TenantSummary?> FindByCodeAsync(string code, CancellationToken cancellationToken) => Task.FromResult<TenantSummary?>(null);
 }
 
+/// <summary>The active tenant's sites (locations), e.g. for per-location pricing.</summary>
+public interface ISiteCounter
+{
+    Task<int> CountSitesAsync(CancellationToken cancellationToken);
+}
+
 /// <summary>The organization's identity on printed documents. Defaults (from the tenant name, India) apply until saved.</summary>
 public sealed record BrandProfile(
     string DisplayName, string? LegalName, string? AddressLine1, string? AddressLine2, string? City, string? State, string? PostalCode,

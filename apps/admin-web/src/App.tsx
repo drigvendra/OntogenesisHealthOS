@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AppShell, Avatar, Badge, Button, Logo, type NavSection } from "@healthos/ui-kit";
-import { ALargeSmall, AlertTriangle, BarChart3, BellRing, Blocks, Bot, Building, Building2, CalendarDays, CalendarPlus, CalendarRange, ClipboardCheck, ClipboardList, Eye, FileArchive, FileCheck, FileCog, FileText, Gauge, Globe, GraduationCap, HeartPulse, History, KeyRound, Lightbulb, ListTodo, LogOut, Moon, PackageCheck, Receipt, ScrollText, ShieldCheck, Stamp, Stethoscope, Sun, Tags, Toothbrush, UserPlus, Users, Wallet, Workflow, FileSignature, Pill } from "lucide-react";
+import { ALargeSmall, AlertTriangle, BarChart3, BellRing, Blocks, Bot, Building, Building2, CalendarDays, CalendarPlus, CalendarRange, ClipboardCheck, ClipboardList, CreditCard, Eye, FileArchive, FileCheck, FileCog, FileText, Gauge, Globe, GraduationCap, HeartPulse, History, KeyRound, Lightbulb, ListTodo, LogOut, Moon, PackageCheck, Receipt, ScrollText, ShieldCheck, Stamp, Stethoscope, Sun, Tags, Toothbrush, UserPlus, Users, Wallet, Workflow, FileSignature, Pill } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { fetchSession, loginUrl, logout, put, type CurrentUser, type NavigationItem, type TenantSummary } from "./api";
@@ -45,6 +45,7 @@ import { DentalChartPage, DentalHomePage } from "./pages/Specialty";
 import { VisionHomePage, VisionRecordPage } from "./pages/Vision";
 import { GeneralHomePage, GeneralRecordPage } from "./pages/GeneralPractice";
 import { PrescriptionTemplatesPage } from "./pages/Prescriptions";
+import { PlanBillingPage, PlatformSubscriptionsPage } from "./pages/Subscription";
 
 export function App() {
   // The clinic's public online booking page needs no sign-in.
@@ -115,6 +116,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
             { label: t("Members & roles"), href: "/members", icon: <Users />, perm: "core.identity.users.read", tone: "blue" },
             { label: t("Branding & documents"), href: "/organization/branding", icon: <Stamp />, perm: "core.tenancy.structure.read", tone: "rose" },
             { label: t("Export all my data"), href: "/organization/export", icon: <FileArchive />, perm: "core.tenancy.data.export", tone: "indigo" },
+            { label: t("Plan & billing"), href: "/organization/billing", icon: <CreditCard />, perm: "core.subscriptions.read", tone: "indigo" },
           ]
         : [],
     },
@@ -181,6 +183,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
       items: user.isPlatformOperator
         ? [
             { label: t("Tenants"), href: "/platform/tenants", icon: <Building />, tone: "rose" },
+            { label: t("Subscriptions"), href: "/platform/subscriptions", icon: <CreditCard />, tone: "indigo" },
             { label: t("Platform audit"), href: "/platform/audit", icon: <History />, tone: "slate" },
           ]
         : [],
@@ -261,6 +264,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
             <Route path="/members" element={<MembersPage />} />
             <Route path="/organization/branding" element={<BrandingPage />} />
             <Route path="/organization/export" element={<DataExportPage />} />
+            <Route path="/organization/billing" element={<PlanBillingPage />} />
             <Route path="/documents" element={<DocumentsPage />} />
             <Route path="/documents/:documentId" element={<DocumentPage />} />
             <Route path="/workflows" element={<WorkflowsPage />} />
@@ -312,6 +316,7 @@ function SignedIn({ user }: { user: CurrentUser }) {
             <Route path="/platform/tenants" element={<PlatformTenantsPage />} />
             <Route path="/platform/tenants/:tenantId" element={<PlatformTenantPage />} />
             <Route path="/platform/audit" element={<AuditPage scope="platform" />} />
+            <Route path="/platform/subscriptions" element={<PlatformSubscriptionsPage />} />
           </>
         ) : null}
         <Route path="*" element={<NotFoundPage />} />

@@ -217,6 +217,11 @@ internal sealed class MemberDirectory(IdentityDbContext db, HealthOS.Modules.Sdk
                       select new MemberContact(u.Id, u.DisplayName, u.Email)).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<int> CountActiveMembersAsync(CancellationToken cancellationToken) =>
+        ctx.TenantId is not { } tenantId
+            ? 0
+            : await db.Memberships.AsNoTracking().CountAsync(m => m.TenantId == tenantId && m.Status == MembershipStatus.Active, cancellationToken).ConfigureAwait(false);
+
     public async Task<MemberContact?> FindActiveMemberAsync(Guid userId, CancellationToken cancellationToken) =>
         ctx.TenantId is not { } tenantId
             ? null

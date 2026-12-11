@@ -109,6 +109,34 @@ internal sealed class LicenseAdministration(LicensingDbContext db, IRequestConte
         await db.SaveChangesWithAuditAsync(new AuditRecord("core.licensing.entitlement.set", "tenant", tenantId.ToString(),
             Details: new Dictionary<string, object?> { ["feature"] = feature, ["validTo"] = validTo, ["source"] = source }), cancellationToken).ConfigureAwait(false);
     }
+
+    public async Task ExtendAsync(Guid tenantId, string feature, DateTimeOffset validTo, int graceDays, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        var e = await db.Entitlements.SingleOrDefaultAsync(x => x.TenantId == tenantId && x.Feature == feature, cancellationToken).ConfigureAwait(false);
+        if (e is not null && (e.ValidTo is null || e.ValidTo >= validTo))
+        {
+            return;
+        }
+
+        if (e is null)
+        {
+            e = new Entitlement { TenantId = tenantId, Feature = feature, ValidFrom = now };
+            db.Entitlements.Add(e);
+        }
+        else if (e.ValidFrom > now)
+        {
+            e.ValidFrom = now;
+        }
+
+        e.ValidTo = validTo;
+        e.GraceDays = Math.Clamp(graceDays, 0, 365);
+        e.Source = "subscription";
+        e.UpdatedAt = now;
+        e.UpdatedBy = ctx.UserId;
+        await db.SaveChangesWithAuditAsync(new AuditRecord("core.licensing.entitlement.set", "tenant", tenantId.ToString(),
+            Details: new Dictionary<string, object?> { ["feature"] = feature, ["validTo"] = validTo, ["graceDays"] = e.GraceDays, ["source"] = "subscription" }), cancellationToken).ConfigureAwait(false);
+    }
 }
 
 public sealed record GrantEntitlementRequest(string Feature, DateTimeOffset? ValidFrom, DateTimeOffset? ValidTo, int? GraceDays, string? Source);

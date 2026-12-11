@@ -6,7 +6,7 @@ const at = (offsetDays: number, h: number, m = 0) => { const d = day(offsetDays)
 
 const TENANT = { id: "t-1", code: "sunrise", name: "Sunrise Dental & Eye Care", regionCell: "IN-1", status: "active" };
 const PERMISSIONS = [
-  "core.tenancy.structure.read", "core.tenancy.structure.manage", "core.tenancy.data.export", "core.identity.users.read", "core.identity.users.manage", "core.identity.roles.manage",
+  "core.tenancy.structure.read", "core.tenancy.structure.manage", "core.subscriptions.read", "core.tenancy.data.export", "core.identity.users.read", "core.identity.users.manage", "core.identity.roles.manage",
   "core.modules.status.read", "core.configuration.settings.read", "core.licensing.entitlements.read", "core.audit.events.read", "core.documents.files.read",
   "core.workflows.instances.read", "clinicos.patients.read", "clinicos.patients.register", "clinicos.appointments.manage", "clinicos.billing.manage",
   "clinicos.notes.write", "clinicos.notes.sign", "clinicos.reports.read", "clinicos.stock.manage", "clinicos.followups.manage", "clinicos.practitioners.manage",
@@ -86,6 +86,7 @@ export function respond(url: URL, method: string): { status: number; body?: Json
   const general = /^\/api\/specialty\/general\/patients\/([^/]+)\/record$/.exec(path);
   if (general && method === "GET") return { status: 200, body: generalRecord(general[1]!) };
   const q = url.searchParams;
+  if (path === "/api/core/subscriptions/quote" && method === "POST") return { status: 200, body: subscriptionQuote() };
   if (method !== "GET") return { status: 200, body: {} };
   const routes: Record<string, () => Json> = {
     "/api/core/identity/me": () => ({ userId: "u-1", subjectId: "synthetic-1", displayName: "Dr. Nisha Inventa", email: null, authenticationMethods: ["pwd", "otp"], multiFactorAuthenticated: true, activeTenantId: "t-1", isPlatformOperator: false }),
@@ -98,6 +99,7 @@ export function respond(url: URL, method: string): { status: number; body?: Json
     ],
     "/api/core/tenancy/brand": () => ({ displayName: TENANT.name, brandColor: null, hasLogo: false, updatedAt: null, hasCover: false }),
     "/api/core/notifications": () => [],
+    "/api/core/subscriptions": () => billingView(),
     "/api/core/notifications/unread-count": () => ({ count: 2 }),
     "/api/clinicos/me": () => ({ readPatients: true, register: true, manageConsent: true, managePractitioners: true, manageAppointments: true, writeNotes: true, signNotes: true,
       manageFollowUps: true, manageBilling: true, reports: true, prescribe: true, discount: true, manageMessages: true }),
@@ -203,5 +205,48 @@ function generalRecord(id: string) {
       { id: "cd-2", name: "Type 2 diabetes", since: null, note: null, status: "active", recordedAt: at(-90, 10, 21), recordedByName: "Dr. Nisha Inventa", changedAt: null, changedByName: null, changeReason: null },
       { id: "cd-3", name: "Acute bronchitis", since: null, note: null, status: "resolved", recordedAt: at(-200, 11), recordedByName: "Dr. Nisha Inventa", changedAt: at(-180, 11), changedByName: "Dr. Nisha Inventa", changeReason: null },
     ],
+  };
+}
+
+// Plan & billing: draft catalog prices (paise), an active subscription with one paid and one open invoice.
+const CATALOG = {
+  currency: "INR", taxName: "GST", taxPercent: 18, yearlyMonthsCharged: 10, graceDays: 7, note: "Draft prices",
+  plans: [
+    { code: "clinic-starter", name: "Clinic Starter", description: "Patients, appointments, notes and billing for one clinic.", monthlyPerLocationMinor: 99_900, includedUsersPerLocation: 3, extraUserMonthlyMinor: 19_900, features: ["CLINICOS:core"] },
+    { code: "clinic-professional", name: "Clinic Professional", description: "Everything in Starter plus the AI assistant (drafts for a human to approve).", monthlyPerLocationMinor: 249_900, includedUsersPerLocation: 10, extraUserMonthlyMinor: 14_900, features: ["CLINICOS:core", "AI:assistant"] },
+    { code: "quality", name: "Quality & Compliance", description: "Documents, SOPs, audits and corrective actions.", monthlyPerLocationMinor: 499_900, includedUsersPerLocation: 15, extraUserMonthlyMinor: 24_900, features: ["CAREOPS:quality"] },
+  ],
+  addOns: [
+    { feature: "GENERAL:pack", name: "General practice pack", description: "Vitals, growth, certificates.", monthlyPerLocationMinor: 49_900, requires: ["CLINICOS:core"] },
+    { feature: "DENTAL:pack", name: "Dental pack", description: "Tooth chart and treatment plans.", monthlyPerLocationMinor: 79_900, requires: ["CLINICOS:core"] },
+    { feature: "VISION:pack", name: "Vision pack", description: "Refraction and spectacle prescriptions.", monthlyPerLocationMinor: 79_900, requires: ["CLINICOS:core"] },
+    { feature: "AI:assistant", name: "AI assistant", description: "Drafts notes, letters and summaries for review.", monthlyPerLocationMinor: 149_900, requires: [] },
+    { feature: "CAREOPS:quality", name: "Quality & Compliance", description: "Documents, SOPs and audits.", monthlyPerLocationMinor: 299_900, requires: [] },
+  ],
+};
+const quote = (period: string, lines: [string, string, string, number, number][]) => {
+  const subtotal = lines.reduce((a, l) => a + l[3] * l[4], 0);
+  const tax = Math.round(subtotal * 0.18);
+  return { currency: "INR", period, lines: lines.map(([kind, code, description, quantity, unit]) => ({ kind, code, description, quantity, unitMinor: unit, amountMinor: quantity * unit })), subtotalMinor: subtotal, taxName: "GST", taxPercent: 18, taxMinor: tax, totalMinor: subtotal + tax };
+};
+const renewal = () => quote("monthly", [["plan", "clinic-professional", "Clinic Professional", 1, 249_900], ["add-on", "DENTAL:pack", "Dental pack", 1, 79_900]]);
+function subscriptionQuote() {
+  return { dueNow: null, nextRenewal: renewal(), added: [], removedAtRenewal: ["GENERAL:pack"], planAtRenewal: null, periodAtRenewal: null };
+}
+function billingView() {
+  return {
+    catalog: CATALOG,
+    subscription: {
+      id: "s-1", planCode: "clinic-professional", planName: "Clinic Professional", period: "monthly", status: "payment-due", currentPeriodStart: at(-12, 0), currentPeriodEnd: at(18, 0),
+      cancelAtPeriodEnd: false, planAtRenewal: null, periodAtRenewal: null,
+      addOns: [{ feature: "DENTAL:pack", name: "Dental pack", addedAt: at(-3, 10), removedAtRenewal: false }, { feature: "GENERAL:pack", name: "General practice pack", addedAt: at(-12, 10), removedAtRenewal: true }],
+      nextRenewal: renewal(),
+    },
+    usage: { locations: 1, users: 6 },
+    invoices: [
+      { id: "si-2", number: "SUB-2026-0002", kind: "change", periodStart: at(-3, 10), periodEnd: at(18, 0), issuedAt: at(-3, 10), dueAt: at(4, 10), quote: quote("monthly", [["add-on", "DENTAL:pack", "Dental pack (rest of period)", 1, 55_930]]), status: "open", paidAt: null, paymentMethod: null, paymentReference: null },
+      { id: "si-1", number: "SUB-2026-0001", kind: "new", periodStart: at(-12, 0), periodEnd: at(18, 0), issuedAt: at(-12, 9), dueAt: at(-5, 9), quote: quote("monthly", [["plan", "clinic-professional", "Clinic Professional", 1, 249_900], ["add-on", "GENERAL:pack", "General practice pack", 1, 49_900]]), status: "paid", paidAt: at(-12, 9, 5), paymentMethod: "simulated", paymentReference: "SIM-4F2A9C" },
+    ],
+    simulatedPayments: true, canManage: true,
   };
 }

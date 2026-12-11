@@ -54,6 +54,12 @@ if (!builder.Configuration.GetValue("Authentication:SecondFactorRequired", true)
     HealthOsClaims.WaiveSecondFactorForDevelopment();
 }
 
+// Simulated subscription payments (no money moves) are for building and testing only.
+if (builder.Configuration.GetValue("Subscriptions:SimulatedPayments", false) && builder.Environment.IsProduction())
+{
+    throw new InvalidOperationException("Subscriptions:SimulatedPayments=true is not allowed in the Production environment.");
+}
+
 // ---- Logging: structured JSON, classified data (PHI/PII/secrets) erased -------------------------
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole(o => o.IncludeScopes = true);

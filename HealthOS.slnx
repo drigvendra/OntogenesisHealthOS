@@ -52,6 +52,11 @@
   <Folder Name="/modules/core-modules/src/">
     <Project Path="modules/core-modules/src/HealthOS.Core.Modules/HealthOS.Core.Modules.csproj" />
   </Folder>
+  <Folder Name="/modules/core-subscriptions/" />
+  <Folder Name="/modules/core-subscriptions/src/">
+    <Project Path="modules/core-subscriptions/src/HealthOS.Core.Subscriptions.Contracts/HealthOS.Core.Subscriptions.Contracts.csproj" />
+    <Project Path="modules/core-subscriptions/src/HealthOS.Core.Subscriptions/HealthOS.Core.Subscriptions.csproj" />
+  </Folder>
   <Folder Name="/modules/core-tenancy/" />
   <Folder Name="/modules/core-tenancy/src/">
     <Project Path="modules/core-tenancy/src/HealthOS.Core.Tenancy.Contracts/HealthOS.Core.Tenancy.Contracts.csproj" />

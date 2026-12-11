@@ -52,4 +52,7 @@ public interface IMemberDirectory
 
     /// <summary>The member, if they are an active member of the active tenant.</summary>
     Task<MemberContact?> FindActiveMemberAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Active members of the active tenant (e.g. for per-user pricing).</summary>
+    Task<int> CountActiveMembersAsync(CancellationToken cancellationToken) => Task.FromResult(0);
 }
