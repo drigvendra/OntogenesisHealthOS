@@ -230,3 +230,13 @@ internal sealed class MemberDirectory(IdentityDbContext db, HealthOS.Modules.Sdk
                      where m.TenantId == tenantId && m.UserId == userId && m.Status == MembershipStatus.Active
                      select new MemberContact(u.Id, u.DisplayName, u.Email)).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 }
+
+/// <summary>A site with roles limited to it cannot be deleted (the roles would silently lose their scope).</summary>
+internal sealed class SiteRoleUsage(IdentityDbContext db) : HealthOS.Modules.Sdk.Composition.ISiteUsage
+{
+    public async Task<string?> DescribeUseAsync(Guid siteId, CancellationToken cancellationToken)
+    {
+        var n = await db.RoleAssignments.AsNoTracking().CountAsync(a => a.SiteId == siteId, cancellationToken);
+        return n == 0 ? null : n == 1 ? "1 role is limited to this site; change it under Members & roles first." : $"{n} roles are limited to this site; change them under Members & roles first.";
+    }
+}

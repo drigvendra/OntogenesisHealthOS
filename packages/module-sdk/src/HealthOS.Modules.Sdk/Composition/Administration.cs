@@ -41,3 +41,12 @@ public interface IConfigurationAdministration
     /// <summary>Publishes a form or workflow definition ("form" | "workflow"). Returns problems instead when invalid.</summary>
     Task<IReadOnlyList<string>> PublishDefinitionAsync(Guid tenantId, string kind, JsonElement document, string source, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// Lets a module stop a site (location) from being deleted while it still uses it. Every registered implementation is
+/// asked; any non-null answer is a plain-language reason shown to the administrator.
+/// </summary>
+public interface ISiteUsage
+{
+    Task<string?> DescribeUseAsync(Guid siteId, CancellationToken cancellationToken);
+}

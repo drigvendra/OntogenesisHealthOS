@@ -287,4 +287,69 @@ public sealed class AccessApiTests(PostgresFixture db) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, (await _api.As(outsider, other.Id).PutAsJsonAsync($"/api/core/identity/members/{staff}/status", new MemberStatusRequest("suspended"), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _api.As(outsider, other.Id).DeleteAsync($"/api/core/identity/members/{manager}/roles/{readerRole.Id}", Ct)).StatusCode);
     }
+
+    [Fact]
+    public async Task The_structure_can_be_renamed_moved_and_pruned_without_leaving_anything_dangling()
+    {
+        PostgresFixture.SkipIfUnavailable();
+        var op = await NewOperatorAsync();
+        var t = await CreateTenantAsync(op, "st");
+        var other = await CreateTenantAsync(op, "so");
+        var adminId = await NewTenantAdminAsync(op, t.Id);
+        var outsider = _api.As(await NewTenantAdminAsync(op, other.Id), other.Id);
+        var admin = _api.As(adminId, t.Id);
+        const string Base = "/api/core/tenancy";
+
+        var north = await (await admin.PostAsJsonAsync($"{Base}/organizations", new CreateOrganizationRequest("North group"), Ct)).Read<OrganizationDto>();
+        var south = await (await admin.PostAsJsonAsync($"{Base}/organizations", new CreateOrganizationRequest("South group"), Ct)).Read<OrganizationDto>();
+        var main = await (await admin.PostAsJsonAsync($"{Base}/sites", new CreateSiteRequest(north.Id, "MAIN", "Main clinic", "Asia/Kolkata"), Ct)).Read<SiteDto>();
+        var annex = await (await admin.PostAsJsonAsync($"{Base}/sites", new CreateSiteRequest(north.Id, "ANNEX", "Annex", "Asia/Kolkata"), Ct)).Read<SiteDto>();
+        var opd = await (await admin.PostAsJsonAsync($"{Base}/sites/{main.Id}/departments", new CreateDepartmentRequest("OPD"), Ct)).Read<DepartmentDto>();
+        var lab = await (await admin.PostAsJsonAsync($"{Base}/sites/{main.Id}/departments", new CreateDepartmentRequest("Lab"), Ct)).Read<DepartmentDto>();
+        await admin.PostAsJsonAsync($"{Base}/sites/{annex.Id}/departments", new CreateDepartmentRequest("Lab"), Ct);
+
+        // Rename, change time zone, move a site to the other organization.
+        Assert.Equal("North clinics", (await (await admin.PutAsJsonAsync($"{Base}/organizations/{north.Id}", new UpdateOrganizationRequest(" North clinics "), Ct)).Read<OrganizationDto>()).Name);
+        var moved = await (await admin.PutAsJsonAsync($"{Base}/sites/{annex.Id}", new UpdateSiteRequest(south.Id, "Annex east", "Europe/Berlin"), Ct)).Read<SiteDto>();
+        Assert.Equal((south.Id, "Annex east", "Europe/Berlin", "ANNEX"), (moved.OrganizationId, moved.Name, moved.TimeZone, moved.Code));
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"{Base}/sites/{annex.Id}", new UpdateSiteRequest(south.Id, "X", "Mars/Base"), Ct)).StatusCode);
+
+        // Move a department; a name clash at the target site is refused.
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync($"{Base}/departments/{lab.Id}", new UpdateDepartmentRequest(annex.Id, "Lab"), Ct)).StatusCode);
+        Assert.Equal(annex.Id, (await (await admin.PutAsJsonAsync($"{Base}/departments/{opd.Id}", new UpdateDepartmentRequest(annex.Id, "OPD"), Ct)).Read<DepartmentDto>()).SiteId);
+
+        var structure = await (await admin.GetAsync($"{Base}/structure", Ct)).Read<StructureDto>();
+        Assert.Equal(2, structure.Organizations.Count);
+        Assert.Equal(2, structure.Departments.Count(d => d.SiteId == annex.Id));
+
+        // Deletes refuse anything still in use.
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"{Base}/organizations/{north.Id}", Ct)).StatusCode); // has a site
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"{Base}/sites/{main.Id}", Ct)).StatusCode); // has a department
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"{Base}/departments/{lab.Id}", Ct)).StatusCode);
+
+        // A role limited to the site keeps it from being deleted.
+        var scoped = await (await admin.PostAsJsonAsync("/api/core/identity/roles", new CreateRoleRequest("site-" + Guid.NewGuid().ToString("N")[..6], "Site reader", ["core.tenancy.structure.read"]), Ct)).Read<RoleDto>();
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"/api/core/identity/members/{adminId}/roles", new AssignRoleRequest(scoped.Id, main.Id), Ct)).StatusCode);
+        var inUse = await admin.DeleteAsync($"{Base}/sites/{main.Id}", Ct);
+        Assert.Equal(HttpStatusCode.Conflict, inUse.StatusCode);
+        Assert.Contains("limited to this site", await inUse.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/core/identity/members/{adminId}/roles/{scoped.Id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"{Base}/sites/{main.Id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"{Base}/organizations/{north.Id}", Ct)).StatusCode);
+
+        // The last site and the last organization stay.
+        foreach (var d in (await (await admin.GetAsync($"{Base}/structure", Ct)).Read<StructureDto>()).Departments)
+        {
+            await admin.DeleteAsync($"{Base}/departments/{d.Id}", Ct);
+        }
+
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"{Base}/sites/{annex.Id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"{Base}/organizations/{south.Id}", Ct)).StatusCode);
+
+        // Another tenant's administrator can neither see nor change any of it.
+        Assert.Empty((await (await outsider.GetAsync($"{Base}/structure", Ct)).Read<StructureDto>()).Sites);
+        Assert.Equal(HttpStatusCode.NotFound, (await outsider.PutAsJsonAsync($"{Base}/organizations/{south.Id}", new UpdateOrganizationRequest("Taken"), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await outsider.DeleteAsync($"{Base}/sites/{annex.Id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await outsider.PutAsJsonAsync($"{Base}/departments/{opd.Id}", new UpdateDepartmentRequest(annex.Id, "OPD"), Ct)).StatusCode);
+    }
 }

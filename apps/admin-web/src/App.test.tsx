@@ -139,7 +139,8 @@ describe("App", () => {
     mockApi({
       "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1", multiFactorAuthenticated: true }) }),
       "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
-      "/api/core/tenancy/sites": () => ({ status: 200, body: [] }),
+      "/api/core/identity/me/permissions": () => ({ status: 200, body: ["core.tenancy.structure.read", "core.tenancy.structure.manage"] }),
+      "/api/core/tenancy/structure": () => ({ status: 200, body: { organizations: [], sites: [], departments: [] } }),
       "/api/core/tenancy/organizations": (init) =>
         init?.method === "POST"
           ? { status: 400, body: { title: "Validation failed", errors: { name: ["Name is required (max 200 characters)."] } } }
@@ -147,9 +148,10 @@ describe("App", () => {
     });
     const { container } = renderApp();
 
+    fireEvent.click((await screen.findAllByRole("button", { name: "Add organization" }))[0]!);
     const field = await screen.findByLabelText("New organization name");
     fireEvent.change(field, { target: { value: "x" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add organization" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
 
     await waitFor(() => expect(screen.getByText("Name is required (max 200 characters).")).toBeInTheDocument());
     expect(field).toHaveAttribute("aria-invalid", "true");
@@ -161,13 +163,15 @@ describe("App", () => {
     mockApi({
       "/api/core/identity/me": () => ({ status: 200, body: user({ activeTenantId: "t-1" }) }),
       "/api/core/identity/me/tenants": () => ({ status: 200, body: [tenant] }),
-      "/api/core/tenancy/sites": () => ({ status: 200, body: [] }),
+      "/api/core/identity/me/permissions": () => ({ status: 200, body: ["core.tenancy.structure.read", "core.tenancy.structure.manage"] }),
+      "/api/core/tenancy/structure": () => ({ status: 200, body: { organizations: [], sites: [], departments: [] } }),
       "/api/core/tenancy/organizations": (init) => (init?.method === "POST" ? { status: 403 } : { status: 200, body: [] }),
     });
     renderApp();
 
+    fireEvent.click((await screen.findAllByRole("button", { name: "Add organization" }))[0]!);
     fireEvent.change(await screen.findByLabelText("New organization name"), { target: { value: "Org" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add organization" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(await screen.findByText(/multi-factor authentication/i, { selector: "p" })).toBeInTheDocument();
   });
 

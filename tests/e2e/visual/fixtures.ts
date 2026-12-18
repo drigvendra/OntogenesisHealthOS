@@ -100,6 +100,7 @@ export function respond(url: URL, method: string): { status: number; body?: Json
     "/api/core/tenancy/brand": () => ({ displayName: TENANT.name, brandColor: null, hasLogo: false, updatedAt: null, hasCover: false }),
     "/api/core/notifications": () => [],
     "/api/core/subscriptions": () => billingView(),
+    "/api/core/tenancy/structure": () => STRUCTURE,
     "/api/core/notifications/unread-count": () => ({ count: 2 }),
     "/api/clinicos/me": () => ({ readPatients: true, register: true, manageConsent: true, managePractitioners: true, manageAppointments: true, writeNotes: true, signNotes: true,
       manageFollowUps: true, manageBilling: true, reports: true, prescribe: true, discount: true, manageMessages: true }),
@@ -250,3 +251,19 @@ function billingView() {
     simulatedPayments: true, canManage: true,
   };
 }
+
+// Organization structure: two organizations, three sites, departments with recognisable names.
+const STRUCTURE = {
+  organizations: [{ id: "o-1", name: "Sunrise Dental & Eye Care" }, { id: "o-2", name: "Sunrise Diagnostics LLP" }],
+  sites: [
+    { id: "s-1", organizationId: "o-1", code: "MAIN", name: "Sunrise main clinic", timeZone: "Asia/Kolkata" },
+    { id: "s-2", organizationId: "o-1", code: "EYE", name: "Sunrise eye centre", timeZone: "Asia/Kolkata" },
+    { id: "s-3", organizationId: "o-2", code: "LAB-01", name: "Central lab", timeZone: "Asia/Dubai" },
+  ],
+  departments: [
+    { id: "d-1", siteId: "s-1", name: "OPD" }, { id: "d-2", siteId: "s-1", name: "Dental surgery" }, { id: "d-3", siteId: "s-1", name: "Reception" },
+    { id: "d-4", siteId: "s-1", name: "Pharmacy" }, { id: "d-5", siteId: "s-1", name: "Billing" },
+    { id: "d-6", siteId: "s-2", name: "Optometry" }, { id: "d-7", siteId: "s-2", name: "Eye OT" },
+    { id: "d-8", siteId: "s-3", name: "Laboratory" }, { id: "d-9", siteId: "s-3", name: "Radiology" }, { id: "d-10", siteId: "s-3", name: "Sample collection" },
+  ],
+};

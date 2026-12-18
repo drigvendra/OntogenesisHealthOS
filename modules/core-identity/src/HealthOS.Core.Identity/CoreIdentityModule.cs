@@ -47,6 +47,7 @@ public sealed partial class CoreIdentityModule : HealthOsModule
         services.AddModuleDatabase<IdentityDbContext>(Manifest.Id, IdentityDbContext.SchemaName);
         services.AddScoped<IUserDirectory, UserDirectory>();
         services.AddScoped<IMemberDirectory, MemberDirectory>();
+        services.AddScoped<HealthOS.Modules.Sdk.Composition.ISiteUsage, SiteRoleUsage>();
         services.AddScoped<ISetupContributor, IdentitySetup>();
         services.AddScoped<AccessControl>();
         services.AddScoped<IAccessControl>(sp => sp.GetRequiredService<AccessControl>());
