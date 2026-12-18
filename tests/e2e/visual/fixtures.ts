@@ -156,7 +156,16 @@ export function respond(url: URL, method: string): { status: number; body?: Json
     "/api/core/configuration/snapshots": () => [{ version: 1, createdAt: at(-40, 10), createdBy: "u-1", draftId: "dr-0", rolledBackTo: null, entryCount: 3 }, { version: 2, createdAt: at(-6, 16), createdBy: "u-1", draftId: "dr-3", rolledBackTo: null, entryCount: 4 }],
     "/api/core/configuration/forms": () => [{ code: "dental-finding", title: "Tooth-finding form", version: 2, source: "template", createdAt: at(-40, 10) }],
     "/api/core/configuration/workflows": () => [{ code: "sop-approval", title: "SOP approval", version: 1, source: "template", createdAt: at(-40, 10) }],
-    "/api/core/audit/events": () => [],
+    "/api/core/audit/events": () => AUDIT,
+    "/api/core/documents/": () => [
+      { id: "doc-1", title: "Sterilisation SOP", classification: "none", currentVersion: 3, createdAt: at(-30, 10) },
+      { id: "doc-2", title: "Consent form template", classification: "pii", currentVersion: 1, createdAt: at(-12, 11) },
+      { id: "doc-3", title: "Lab reference ranges", classification: "none", currentVersion: 2, createdAt: at(-8, 9) },
+      { id: "doc-4", title: "Referral letter sample (synthetic)", classification: "phi", currentVersion: 1, createdAt: at(-2, 16) },
+    ],
+    "/api/core/workflows/instances": () => WORKFLOWS,
+    "/api/core/workflows/overdue": () => WORKFLOWS.filter((w) => w.overdue),
+    "/api/core/configuration/workflows/": () => [{ code: "sop-approval", title: "SOP approval", version: 1, source: "template", createdAt: at(-40, 10) }],
     "/api/clinicos/practitioners/candidates": () => [],
     "/api/clinicos/patients/p-1/signatures": () => [],
     "/api/clinicos/calendar": () => {
@@ -335,4 +344,25 @@ const DRAFTS = [
   { id: "dr-5", baseVersion: 2, summary: "Shorter slots at the eye centre", status: "draft", entries: [{ key: "booking.slot.minutes", scope: "Site", scopeKey: "EYE", value: 10 }], createdAt: at(0, 9), createdBy: "u-1", approvedBy: null },
   { id: "dr-4", baseVersion: 2, summary: "Print prescriptions on A5", status: "approved", entries: [{ key: "documents.paper.size", scope: "Organization", scopeKey: "*", value: "A5" }], createdAt: at(-1, 15), createdBy: "u-1", approvedBy: "u-2" },
   { id: "dr-3", baseVersion: 1, summary: "Open online booking", status: "published", entries: [{ key: "booking.enabled", scope: "Organization", scopeKey: "*", value: true }, { key: "booking.slot.minutes", scope: "Site", scopeKey: "MAIN", value: 15 }], createdAt: at(-6, 15), createdBy: "u-1", approvedBy: "u-2" },
+];
+
+// Audit trail and workflow items.
+const AUDIT = [
+  { seq: 212, occurredAt: at(0, 11, 42), actorUserId: "u-3", action: "clinicos.patient.registered", resourceType: "patient", resourceId: "p-7f2a91c0", outcome: "success", details: "{}", hash: "h" },
+  { seq: 211, occurredAt: at(0, 11, 5), actorUserId: "u-2", action: "clinicos.note.signed", resourceType: "note", resourceId: "n-55d1e2aa", outcome: "success", details: "{}", hash: "h" },
+  { seq: 210, occurredAt: at(0, 10, 31), actorUserId: "u-6", action: "core.configuration.draft.approve", resourceType: "draft", resourceId: "dr-4", outcome: "denied", details: "{}", hash: "h" },
+  { seq: 209, occurredAt: at(0, 9, 58), actorUserId: "u-1", action: "core.tenancy.site.created", resourceType: "site", resourceId: "s-3c8e2f10", outcome: "success", details: "{}", hash: "h" },
+  { seq: 208, occurredAt: at(-1, 17, 20), actorUserId: "u-1", action: "core.identity.role.assigned", resourceType: "user", resourceId: "u-4", outcome: "success", details: "{}", hash: "h" },
+  { seq: 207, occurredAt: at(-1, 16, 2), actorUserId: "u-4", action: "clinicos.invoice.issued", resourceType: "invoice", resourceId: "i-0912ab33", outcome: "success", details: "{}", hash: "h" },
+  { seq: 206, occurredAt: at(-1, 12, 40), actorUserId: "u-1", action: "core.tenancy.data.exported", resourceType: "tenant", resourceId: "t-1", outcome: "success", details: "{}", hash: "h" },
+  { seq: 205, occurredAt: at(-1, 9, 15), actorUserId: null, action: "core.subscriptions.renewal.issued", resourceType: "invoice", resourceId: "si-3", outcome: "success", details: "{}", hash: "h" },
+];
+const wf = (id: string, subjectId: string, state: string, dueDays: number | null, overdue = false, completed = false) => ({
+  id, definitionCode: "sop-approval", definitionVersion: 1, subjectType: "sop", subjectId, state, completed, stateEnteredAt: at(-2, 9),
+  dueAt: dueDays === null ? null : at(dueDays, 17), overdue, createdAt: at(-5, 9), managedBy: null, subjectLink: null,
+});
+const WORKFLOWS = [
+  wf("w-1", "SOP-014 Sterilisation", "in-review", -1, true), wf("w-2", "SOP-021 Waste handling", "in-review", 2),
+  wf("w-3", "SOP-022 Hand hygiene", "draft", 5), wf("w-4", "SOP-030 Emergency kit", "awaiting-signature", 1),
+  wf("w-5", "SOP-002 Opening checks", "approved", null, false, true),
 ];

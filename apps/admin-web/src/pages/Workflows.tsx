@@ -1,9 +1,10 @@
-import { Alert, Badge, Button, Card, DataTable, EmptyState, HelpPanel, PageHeader, SelectField, StatCard, TextField } from "@healthos/ui-kit";
+import { Alert, Badge, Button, Card, EmptyState, HelpPanel, PageHeader, SelectField, StatCard, TextField } from "@healthos/ui-kit";
 import { AlarmClock, ArrowLeft, CheckCircle2, GitBranch, History, ListChecks, PenLine, Play, Workflow } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { loginUrl, post, type AvailableTransition, type DefinitionSummary, type WorkflowInstance, type WorkflowSummary } from "../api";
 import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
+import { useT } from "../i18n";
 
 const INSTANCES = "/api/core/workflows/instances";
 const OVERDUE = "/api/core/workflows/overdue";
@@ -14,7 +15,47 @@ function StateBadge({ w }: { w: WorkflowSummary }) {
   return <Badge tone="info">{w.state}</Badge>;
 }
 
+/** Items as cards in one column per state, overdue first; completed items in their own column. */
+function Board({ items }: { items: WorkflowSummary[] }) {
+  const t = useT();
+  const columns = new Map<string, WorkflowSummary[]>();
+  for (const w of [...items].sort((a, b) => Number(b.overdue) - Number(a.overdue))) {
+    const key = w.completed ? "__done" : w.state;
+    columns.set(key, [...(columns.get(key) ?? []), w]);
+  }
+  const ordered = [...columns.entries()].sort(([a], [b]) => Number(a === "__done") - Number(b === "__done"));
+  return (
+    <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2">
+      {ordered.map(([state, list], i) => (
+        <section key={state} aria-label={state === "__done" ? t("Completed") : state} className="w-64 shrink-0 snap-start rounded-xl bg-surface-sunken/60 p-2">
+          <h3 className="mb-2 flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-wide text-text-muted">
+            <span className={`h-2 w-2 rounded-full ${state === "__done" ? "bg-green-600" : COLUMN_DOTS[i % COLUMN_DOTS.length]}`} aria-hidden="true" />
+            {state === "__done" ? t("Completed") : state.replace(/-/g, " ")}<span className="font-normal">· {list.length}</span>
+          </h3>
+          <ul className="space-y-2">
+            {list.map((w) => (
+              <li key={w.id}>
+                <Link to={w.subjectLink ?? `/workflows/${w.id}`}
+                  className={`block rounded-lg border bg-surface-raised p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${w.overdue && !w.completed ? "border-danger-600/50" : "border-border"}`}>
+                  <p className="truncate text-sm font-medium text-link">{w.subjectType} · {w.subjectId}</p>
+                  <p className="mt-0.5 truncate text-xs text-text-muted">{w.definitionCode} v{w.definitionVersion}</p>
+                  <p className={`mt-2 flex items-center gap-1 text-xs ${w.overdue && !w.completed ? "font-semibold text-danger-text" : "text-text-muted"}`}>
+                    <AlarmClock className="h-3 w-3" aria-hidden="true" />
+                    {w.completed ? t("Started {date}", { date: formatDate(w.createdAt) }) : w.overdue ? t("Overdue since {date}", { date: formatDate(w.dueAt) }) : w.dueAt ? t("Due {date}", { date: formatDate(w.dueAt) }) : t("No target time")}
+                  </p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+const COLUMN_DOTS = ["bg-indigo-600", "bg-amber-600", "bg-violet-600", "bg-blue-600", "bg-rose-600", "bg-teal-600"];
+
 export function WorkflowsPage() {
+  const t = useT();
   const [openOnly, setOpenOnly] = useState(true);
   const instances = useApi<WorkflowSummary[]>(`${INSTANCES}${openOnly ? "?open=true" : ""}`);
   const overdue = useApi<WorkflowSummary[]>(OVERDUE);
@@ -30,21 +71,14 @@ export function WorkflowsPage() {
         <StatCard icon={<AlarmClock />} label="Overdue" value={overdue.data ? overdue.data.length : "—"} hint="Past the target time of their current step" />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Card title="Items" icon={<ListChecks />} tone="indigo"
           actions={<Button variant="secondary" onClick={() => setOpenOnly(!openOnly)}>{openOnly ? "Show completed too" : "Show open only"}</Button>}>
           <QueryState error={instances.error} isPending={instances.isPending} label="workflow items" />
-          {instances.data ? (
-            <DataTable caption="Workflow items" rows={instances.data} rowKey={(w) => w.id}
-              empty={<EmptyState illustration="chart" icon={<Workflow />} title="Nothing in progress" description="Start a workflow with the form on this page." />}
-              columns={[
-                { header: "Subject", cell: (w) => <Link className="font-medium text-link hover:underline" to={w.subjectLink ?? `/workflows/${w.id}`}>{w.subjectType} · {w.subjectId}</Link> },
-                { header: "Workflow", cell: (w) => `${w.definitionCode} v${w.definitionVersion}` },
-                { header: "State", cell: (w) => <StateBadge w={w} /> },
-                { header: "Due", cell: (w) => (w.completed ? "—" : formatDate(w.dueAt)) },
-                { header: "Started", cell: (w) => formatDate(w.createdAt) },
-              ]} />
+          {instances.data && instances.data.length === 0 ? (
+            <EmptyState illustration="chart" icon={<Workflow />} title={t("Nothing in progress")} description={t("Start a workflow with the form on this page.")} />
           ) : null}
+          {instances.data && instances.data.length > 0 ? <Board items={instances.data} /> : null}
         </Card>
         <div className="space-y-6">
           <StartWorkflow />
@@ -143,20 +177,23 @@ export function WorkflowPage() {
           </Card>
 
           <Card title="History" icon={<History />} tone="slate" description="Every step taken on this item. History cannot be changed.">
-            <DataTable caption="History" rows={wf.data.history} rowKey={(h) => String(h.seq)} empty="No steps taken yet."
-              columns={[
-                { header: "#", cell: (h) => h.seq },
-                { header: "Step", cell: (h) => `${h.fromState} → ${h.toState}` },
-                { header: "When", cell: (h) => formatDate(h.occurredAt) },
-                { header: "By", cell: (h) => h.actorUserId.slice(0, 8) },
-                { header: "Comment", cell: (h) => h.comment ?? "—" },
-                {
-                  header: "Signature",
-                  cell: (h) => (h.signatureSha256
-                    ? <span className="text-xs"><Badge tone="success">signed</Badge> “{h.signatureMeaning}” <code title={h.signatureSha256}>{h.signatureSha256.slice(0, 12)}…</code></span>
-                    : "—"),
-                },
-              ]} />
+            {wf.data.history.length === 0 ? <p className="text-sm text-text-muted">No steps taken yet.</p> : (
+              <ol className="relative ml-3 space-y-3 border-l-2 border-border pl-6" aria-label="History">
+                {wf.data.history.map((h) => (
+                  <li key={h.seq} className="relative">
+                    <span className={`absolute -left-[33px] top-1 flex h-4 w-4 items-center justify-center rounded-full ring-4 ring-surface-raised ${h.signatureSha256 ? "bg-violet-600" : "bg-indigo-600"}`} aria-hidden="true" />
+                    <p className="text-sm"><span className="font-medium">{h.fromState}</span> → <span className="font-medium">{h.toState}</span>
+                      <span className="ml-2 text-xs text-text-muted">{formatDate(h.occurredAt)} · {h.actorUserId.slice(0, 8)} · #{h.seq}</span></p>
+                    {h.comment ? <p className="mt-0.5 text-sm text-text-muted">“{h.comment}”</p> : null}
+                    {h.signatureSha256 ? (
+                      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs text-violet-700">
+                        <PenLine className="h-3 w-3" aria-hidden="true" />signed “{h.signatureMeaning}” <code title={h.signatureSha256}>{h.signatureSha256.slice(0, 12)}…</code>
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            )}
           </Card>
         </>
       ) : null}
