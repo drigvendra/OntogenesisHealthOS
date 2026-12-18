@@ -196,7 +196,7 @@ describe("App", () => {
 
     expect(await screen.findByText("Not enabled for this tenant.")).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "Enable" })[1]!);
-    expect(await screen.findByText(/also enables: clinicos.core/)).toBeInTheDocument();
+    expect(await screen.findByText(/also enables: ClinicOS/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Enable all" }));
     await waitFor(() => expect(calls[1]).toContain('"includeDependencies":true'));
     await expectNoAxeViolations(container);

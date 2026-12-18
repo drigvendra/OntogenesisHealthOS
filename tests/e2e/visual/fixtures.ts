@@ -7,7 +7,7 @@ const at = (offsetDays: number, h: number, m = 0) => { const d = day(offsetDays)
 const TENANT = { id: "t-1", code: "sunrise", name: "Sunrise Dental & Eye Care", regionCell: "IN-1", status: "active" };
 const PERMISSIONS = [
   "core.tenancy.structure.read", "core.tenancy.structure.manage", "core.subscriptions.read", "core.tenancy.data.export", "core.identity.users.read", "core.identity.users.manage", "core.identity.roles.manage",
-  "core.modules.status.read", "core.configuration.settings.read", "core.licensing.entitlements.read", "core.audit.events.read", "core.documents.files.read",
+  "core.modules.status.read", "core.configuration.settings.read", "core.configuration.drafts.edit", "core.configuration.drafts.approve", "core.configuration.snapshots.publish", "core.licensing.entitlements.read", "core.audit.events.read", "core.documents.files.read",
   "core.workflows.instances.read", "clinicos.patients.read", "clinicos.patients.register", "clinicos.appointments.manage", "clinicos.billing.manage",
   "clinicos.notes.write", "clinicos.notes.sign", "clinicos.reports.read", "clinicos.stock.manage", "clinicos.followups.manage", "clinicos.practitioners.manage",
   "specialty.dental.chart.read", "specialty.dental.chart.write",
@@ -148,7 +148,14 @@ export function respond(url: URL, method: string): { status: number; body?: Json
     "/api/core/identity/roles": () => ROLES,
     "/api/core/identity/permissions": () => [],
     "/api/core/tenancy/sites": () => [{ id: "s-1", organizationId: "o-1", code: "MAIN", name: "Main clinic", timeZone: "Asia/Kolkata" }],
-    "/api/core/modules": () => [{ id: "clinicos.core", displayName: "ClinicOS", kind: "product", version: "1.0.0", enabled: true, state: "Active", reasons: [], licenseFeature: null }],
+    "/api/core/modules": () => MODULES,
+    "/api/core/licensing/entitlements": () => ENTITLEMENTS,
+    "/api/core/configuration/effective": () => SETTINGS,
+    "/api/core/configuration/definitions": () => DEFINITIONS,
+    "/api/core/configuration/drafts": () => DRAFTS,
+    "/api/core/configuration/snapshots": () => [{ version: 1, createdAt: at(-40, 10), createdBy: "u-1", draftId: "dr-0", rolledBackTo: null, entryCount: 3 }, { version: 2, createdAt: at(-6, 16), createdBy: "u-1", draftId: "dr-3", rolledBackTo: null, entryCount: 4 }],
+    "/api/core/configuration/forms": () => [{ code: "dental-finding", title: "Tooth-finding form", version: 2, source: "template", createdAt: at(-40, 10) }],
+    "/api/core/configuration/workflows": () => [{ code: "sop-approval", title: "SOP approval", version: 1, source: "template", createdAt: at(-40, 10) }],
     "/api/core/audit/events": () => [],
     "/api/clinicos/practitioners/candidates": () => [],
     "/api/clinicos/patients/p-1/signatures": () => [],
@@ -284,4 +291,48 @@ const ROLES = [
   { id: "r-2", code: "doctor", name: "Doctor", isSystem: false, permissions: ["clinicos.patients.read", "clinicos.notes.write", "clinicos.notes.sign", "specialty.dental.chart.read", "core.documents.files.read", "ai.assistant.use"] },
   { id: "r-3", code: "front-desk", name: "Front desk", isSystem: false, permissions: ["clinicos.patients.read", "clinicos.patients.register", "clinicos.appointments.manage", "clinicos.billing.manage"] },
   { id: "r-4", code: "tenant-admin", name: "Administrator", isSystem: true, permissions: [] },
+];
+
+// Modules, licences and configuration.
+const MODULES = [
+  { id: "core.identity", displayName: "Identity", kind: "platform", version: "0.2.0", enabled: true, state: "Active", reasons: [], licenseFeature: null },
+  { id: "core.tenancy", displayName: "Tenancy", kind: "platform", version: "0.1.1", enabled: true, state: "Active", reasons: [], licenseFeature: null },
+  { id: "core.audit", displayName: "Audit", kind: "platform", version: "0.1.0", enabled: true, state: "Active", reasons: [], licenseFeature: null },
+  { id: "clinicos.core", displayName: "ClinicOS", kind: "product", version: "1.0.0", enabled: true, state: "Active", reasons: [], licenseFeature: "CLINICOS:core" },
+  { id: "careops.quality", displayName: "CareOps Quality", kind: "product", version: "0.3.0", enabled: false, state: "Inactive", reasons: [{ code: "NO_LICENSE", message: "Not licensed: add it in Plan & billing." }], licenseFeature: "CAREOPS:quality" },
+  { id: "specialty.dental", displayName: "Dental pack", kind: "pack", version: "0.4.0", enabled: true, state: "Active", reasons: [], licenseFeature: "DENTAL:pack" },
+  { id: "specialty.vision", displayName: "Eye clinic pack", kind: "pack", version: "0.4.0", enabled: true, state: "ReadOnly", reasons: [{ code: "LICENSE_EXPIRED", message: "Licence ended: records stay readable." }], licenseFeature: "VISION:pack" },
+  { id: "specialty.general", displayName: "General practice pack", kind: "pack", version: "0.2.0", enabled: false, state: "Inactive", reasons: [{ code: "NOT_ENABLED", message: "Licensed but switched off." }], licenseFeature: "GENERAL:pack" },
+  { id: "ai.assistant", displayName: "AI assistant", kind: "ai", version: "0.2.0", enabled: true, state: "Active", reasons: [], licenseFeature: "AI:assistant" },
+];
+const ENTITLEMENTS = [
+  { feature: "CLINICOS:core", state: "Active", validFrom: at(-12, 0), validTo: at(25, 0), graceDays: 7, source: "subscription" },
+  { feature: "DENTAL:pack", state: "Active", validFrom: at(-12, 0), validTo: at(9, 0), graceDays: 7, source: "subscription" },
+  { feature: "AI:assistant", state: "Active", validFrom: at(-60, 0), validTo: null, graceDays: 0, source: "trial" },
+  { feature: "VISION:pack", state: "ReadOnly", validFrom: at(-80, 0), validTo: at(-10, 0), graceDays: 7, source: "subscription" },
+  { feature: "GENERAL:pack", state: "Active", validFrom: at(-30, 0), validTo: at(150, 0), graceDays: 7, source: "manual" },
+];
+const trace = (value: string, steps: [string, string, string, string | null][]) => steps.map(([scope, scopeKey, effect, v]) => ({ scope, scopeKey, effect, value: v ?? value }));
+const SETTINGS = [
+  { key: "billing.currency", value: "INR", source: "Country", sourceKey: "IN", lockedAt: null, problems: [], trace: trace("INR", [["Default", "", "default", "USD"], ["Country", "IN", "set", "INR"]]) },
+  { key: "billing.tax.percent", value: 18, source: "Country", sourceKey: "IN", lockedAt: "Country", problems: [], trace: trace("18", [["Default", "", "default", "0"], ["Country", "IN", "set and locked", "18"]]) },
+  { key: "billing.invoice.prefix", value: "SUN", source: "Organization", sourceKey: "*", lockedAt: null, problems: [], trace: trace("SUN", [["Default", "", "default", "INV"], ["Organization", "*", "set", "SUN"]]) },
+  { key: "booking.enabled", value: true, source: "Organization", sourceKey: "*", lockedAt: null, problems: [], trace: trace("true", [["Default", "", "default", "false"], ["Organization", "*", "set", "true"]]) },
+  { key: "booking.slot.minutes", value: 15, source: "Site", sourceKey: "MAIN", lockedAt: null, problems: [], trace: trace("15", [["Default", "", "default", "20"], ["Industry", "dental", "set", "30"], ["Site", "MAIN", "set", "15"]]) },
+  { key: "documents.paper.size", value: "A4", source: "Country", sourceKey: "IN", lockedAt: null, problems: [], trace: trace("A4", [["Default", "", "default", "Letter"], ["Country", "IN", "set", "A4"]]) },
+  { key: "ai.assistant.enabled", value: true, source: "Organization", sourceKey: "*", lockedAt: null, problems: [], trace: trace("true", [["Default", "", "default", "false"], ["Organization", "*", "set", "true"]]) },
+];
+const DEFINITIONS = [
+  { key: "billing.currency", type: "String", description: "Currency for prices and invoices", default: "USD", options: ["INR", "USD", "EUR", "AED"], allowedScopes: ["Country", "Organization"] },
+  { key: "billing.tax.percent", type: "Decimal", description: "Tax rate on invoices", default: 0, allowedScopes: ["Country", "Organization"], unit: "%" },
+  { key: "billing.invoice.prefix", type: "String", description: "Prefix of invoice numbers", default: "INV", allowedScopes: ["Organization", "Site"] },
+  { key: "booking.enabled", type: "Boolean", description: "Online booking page is open", default: false, allowedScopes: ["Organization", "Site"] },
+  { key: "booking.slot.minutes", type: "Integer", description: "Length of a bookable slot", default: 20, min: 5, max: 120, allowedScopes: ["Industry", "Organization", "Site"], unit: "min" },
+  { key: "documents.paper.size", type: "String", description: "Paper size for printed documents", default: "Letter", options: ["A4", "A5", "Letter"], allowedScopes: ["Country", "Organization", "Site"] },
+  { key: "ai.assistant.enabled", type: "Boolean", description: "AI assistant drafts are offered", default: false, allowedScopes: ["Organization", "Role"] },
+];
+const DRAFTS = [
+  { id: "dr-5", baseVersion: 2, summary: "Shorter slots at the eye centre", status: "draft", entries: [{ key: "booking.slot.minutes", scope: "Site", scopeKey: "EYE", value: 10 }], createdAt: at(0, 9), createdBy: "u-1", approvedBy: null },
+  { id: "dr-4", baseVersion: 2, summary: "Print prescriptions on A5", status: "approved", entries: [{ key: "documents.paper.size", scope: "Organization", scopeKey: "*", value: "A5" }], createdAt: at(-1, 15), createdBy: "u-1", approvedBy: "u-2" },
+  { id: "dr-3", baseVersion: 1, summary: "Open online booking", status: "published", entries: [{ key: "booking.enabled", scope: "Organization", scopeKey: "*", value: true }, { key: "booking.slot.minutes", scope: "Site", scopeKey: "MAIN", value: 15 }], createdAt: at(-6, 15), createdBy: "u-1", approvedBy: "u-2" },
 ];
