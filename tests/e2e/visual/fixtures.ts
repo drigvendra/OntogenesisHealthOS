@@ -144,7 +144,9 @@ export function respond(url: URL, method: string): { status: number; body?: Json
       { key: "prices", title: "Set your price list", description: "Treatments and fees.", done: false, href: "/clinic/price-list", permission: null, detail: null, optional: false },
       { key: "booking", title: "Switch on online booking", description: "Patients ask for a time from their phone.", done: false, href: "/clinic/booking", permission: null, detail: null, optional: true },
     ] }] }),
-    "/api/core/identity/members": () => [{ userId: "u-1", displayName: "Dr. Nisha Inventa", email: null, status: "active", roles: ["tenant-admin"] }, { userId: "u-3", displayName: "Front Desk Synthetic", email: null, status: "active", roles: ["front-desk"] }],
+    "/api/core/identity/members": () => MEMBERS,
+    "/api/core/identity/roles": () => ROLES,
+    "/api/core/identity/permissions": () => [],
     "/api/core/tenancy/sites": () => [{ id: "s-1", organizationId: "o-1", code: "MAIN", name: "Main clinic", timeZone: "Asia/Kolkata" }],
     "/api/core/modules": () => [{ id: "clinicos.core", displayName: "ClinicOS", kind: "product", version: "1.0.0", enabled: true, state: "Active", reasons: [], licenseFeature: null }],
     "/api/core/audit/events": () => [],
@@ -267,3 +269,19 @@ const STRUCTURE = {
     { id: "d-8", siteId: "s-3", name: "Laboratory" }, { id: "d-9", siteId: "s-3", name: "Radiology" }, { id: "d-10", siteId: "s-3", name: "Sample collection" },
   ],
 };
+
+// Members & roles: invented people (example.invalid addresses), one suspended.
+const MEMBERS = [
+  { userId: "u-1", displayName: "Dr. Nisha Inventa", email: "nisha@example.invalid", status: "active", roles: ["tenant-admin"] },
+  { userId: "u-2", displayName: "Dr. Arjun Placeholder", email: "arjun@example.invalid", status: "active", roles: ["doctor"] },
+  { userId: "u-3", displayName: "Front Desk Synthetic", email: "desk@example.invalid", status: "active", roles: ["front-desk"] },
+  { userId: "u-4", displayName: "Meera Sampleton", email: "meera@example.invalid", status: "active", roles: ["front-desk", "accounts"] },
+  { userId: "u-5", displayName: "Kabir Testwala", email: "kabir@example.invalid", status: "suspended", roles: ["doctor"] },
+  { userId: "u-6", displayName: "Ritu Mockford", email: "ritu@example.invalid", status: "active", roles: [] },
+];
+const ROLES = [
+  { id: "r-1", code: "accounts", name: "Accounts", isSystem: false, permissions: ["clinicos.billing.manage", "clinicos.reports.read", "core.subscriptions.read"] },
+  { id: "r-2", code: "doctor", name: "Doctor", isSystem: false, permissions: ["clinicos.patients.read", "clinicos.notes.write", "clinicos.notes.sign", "specialty.dental.chart.read", "core.documents.files.read", "ai.assistant.use"] },
+  { id: "r-3", code: "front-desk", name: "Front desk", isSystem: false, permissions: ["clinicos.patients.read", "clinicos.patients.register", "clinicos.appointments.manage", "clinicos.billing.manage"] },
+  { id: "r-4", code: "tenant-admin", name: "Administrator", isSystem: true, permissions: [] },
+];
