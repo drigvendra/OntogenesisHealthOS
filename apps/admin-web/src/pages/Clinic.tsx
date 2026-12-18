@@ -3,7 +3,7 @@ import { useDraft } from "../drafts";
 import { DraftRestored } from "../Resilience";
 import { SignButton, SignedMark, useSignatures } from "./Signature";
 import {
-  Alert, Badge, Button, Card, DataTable, EmptyState, HelpPanel, PageHeader, SelectField, Sparkline, StatCard, TextAreaField, TextField,
+  Alert, Avatar, Badge, Button, Card, DataTable, EmptyState, HelpPanel, PageHeader, SelectField, Sparkline, StatCard, TextAreaField, TextField,
 } from "@healthos/ui-kit";
 import {
   AlertTriangle, ArrowLeft, Banknote, BadgeCheck, BellRing, CalendarPlus, CheckCircle2, Clock, FileDown, CalendarDays, ClipboardPlus, FileText, HeartPulse, ListTodo, LogIn, PenLine, Plus, Printer, Receipt,
@@ -842,16 +842,58 @@ function InvoicesCard({ rows }: { rows: InvoiceSummary[] }) {
   );
 }
 
+/** What an invoice is, for people: draft, due, partly paid, paid or void. */
+export function invoiceState(i: { status: string; totalMinor: number; paidMinor: number; balanceMinor: number }): { label: string; tone: "amber" | "blue" | "indigo" | "green" | "slate"; icon: ReactNode } {
+  if (i.status === "draft") return { label: "Draft", tone: "amber", icon: <PenLine className="size-3.5" /> };
+  if (i.status === "void") return { label: "Void", tone: "slate", icon: <RotateCcw className="size-3.5" /> };
+  if (i.balanceMinor <= 0) return { label: "Paid", tone: "green", icon: <CheckCircle2 className="size-3.5" /> };
+  if (i.paidMinor > 0) return { label: "Part paid", tone: "indigo", icon: <Clock className="size-3.5" /> };
+  return { label: "Due", tone: "blue", icon: <Wallet className="size-3.5" /> };
+}
+
+const STATE_CHIP: Record<string, string> = {
+  amber: "border-amber-700/25 bg-amber-50 text-amber-700", blue: "border-blue-700/25 bg-blue-50 text-blue-700", indigo: "border-indigo-700/25 bg-indigo-50 text-indigo-700",
+  green: "border-green-700/25 bg-green-50 text-green-700", slate: "border-slate-700/25 bg-slate-50 text-slate-700",
+};
+const STATE_BAR: Record<string, string> = { amber: "bg-amber-500", blue: "bg-blue-500", indigo: "bg-indigo-500", green: "bg-green-600", slate: "bg-slate-400" };
+
+export function InvoiceStateChip({ invoice }: { invoice: { status: string; totalMinor: number; paidMinor: number; balanceMinor: number } }) {
+  const t = useT();
+  const st = invoiceState(invoice);
+  return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${STATE_CHIP[st.tone]}`}>{st.icon}{t(st.label)}</span>;
+}
+
+/** Invoices as rows people can scan: who, how much, how much is paid (a bar), and where it stands. */
 export function InvoiceTable({ rows, showPatient = true }: { rows: InvoiceSummary[]; showPatient?: boolean }) {
+  const t = useT();
+  if (rows.length === 0) return <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-text-muted">{t("No invoices.")}</p>;
   return (
-    <DataTable caption="Invoices" rows={rows} rowKey={(i) => i.id} empty="No invoices."
-      columns={[
-        { header: "Number", cell: (i) => <Link className="font-mono font-medium text-link hover:underline" to={`/clinic/billing/${i.id}`}>{i.number}</Link> },
-        ...(showPatient ? [{ header: "Patient", cell: (i: InvoiceSummary) => `${i.patientName} (${i.mrn})` }] : []),
-        { header: "Total", cell: (i) => money(i.totalMinor, i.currency) },
-        { header: "Balance", cell: (i) => (i.status === "issued" ? money(i.balanceMinor, i.currency) : "—") },
-        { header: "Status", cell: (i) => <Badge tone={i.status === "issued" ? (i.balanceMinor === 0 ? "success" : "info") : i.status === "void" ? "neutral" : "warning"}>{i.status === "issued" && i.balanceMinor === 0 ? "paid" : i.status}</Badge> },
-      ]} />
+    <ul aria-label={t("Invoices")} className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+      {rows.map((i) => {
+        const st = invoiceState(i);
+        const pct = i.totalMinor > 0 ? Math.min(100, Math.round((i.paidMinor / i.totalMinor) * 100)) : 0;
+        return (
+          <li key={i.id} className="group relative flex flex-wrap items-center gap-x-4 gap-y-2 bg-surface px-4 py-3 transition hover:bg-surface-sunken">
+            <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${STATE_BAR[st.tone]}`} />
+            {showPatient ? <Avatar name={i.patientName} /> : <span aria-hidden className={`grid size-9 place-items-center rounded-lg ${STATE_CHIP[st.tone]}`}><Receipt className="size-4" /></span>}
+            <div className="min-w-0 flex-1 basis-48">
+              <Link className="font-mono text-sm font-semibold text-link hover:underline after:absolute after:inset-0" to={`/clinic/billing/${i.id}`}>{i.number}</Link>
+              <p className="truncate text-sm text-text-muted">{showPatient ? <>{i.patientName} <span className="text-xs">· {i.mrn}</span> · </> : null}{new Date(i.createdAt).toLocaleDateString(currentLocale(), { day: "numeric", month: "short", year: "numeric" })}</p>
+            </div>
+            <div className="w-40 max-sm:order-last max-sm:w-full">
+              {i.status === "issued" ? <>
+                <div className="flex justify-between text-xs text-text-muted"><span>{t("Paid {p}%", { p: pct })}</span>{i.balanceMinor > 0 ? <span className="font-medium text-text">{t("{amount} due", { amount: money(i.balanceMinor, i.currency) })}</span> : null}</div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-sunken ring-1 ring-border" role="progressbar" aria-label={t("Paid")} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+                  <div className={`h-full rounded-full ${STATE_BAR[st.tone]}`} style={{ width: `${pct}%` }} />
+                </div>
+              </> : <p className="text-xs text-text-muted">{i.status === "draft" ? t("Not issued yet") : t("Cancelled")}</p>}
+            </div>
+            <span className="w-28 text-right font-semibold tabular-nums">{money(i.totalMinor, i.currency)}</span>
+            <span className="w-24 text-right"><InvoiceStateChip invoice={i} /></span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

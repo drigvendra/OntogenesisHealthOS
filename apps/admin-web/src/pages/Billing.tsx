@@ -1,12 +1,13 @@
 import { UpiCard, WhatsAppButton } from "./Share";
 import { ExportButton } from "./Reports";
 import { Alert, Badge, Button, Card, DataTable, PageHeader, SelectField, StatCard, TextField } from "@healthos/ui-kit";
-import { ArrowLeft, Banknote, BadgeCheck, CalendarDays, ClipboardList, Download, FileText, Plus, Receipt, Tags, Trash2, Undo2, Wallet } from "lucide-react";
+import { ArrowLeft, Banknote, BadgeCheck, CalendarDays, ClipboardList, Download, FileText, Plus, Receipt, Search, Tags, Trash2, Undo2, Wallet } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, api, download, post, put, type ClinicCapabilities, type Invoice, type InvoiceSummary, type Receipt as ReceiptData } from "../api";
 import { formatDate, QueryState, SubmitError, useApi, useSubmit } from "../common";
-import { InvoiceTable, money, PdfButton, toMinor } from "./Clinic";
+import { useT } from "../i18n";
+import { InvoiceStateChip, InvoiceTable, invoiceState, money, PdfButton, toMinor } from "./Clinic";
 import { usePreferences, type PriceItem } from "./Estimates";
 import { DayCloseCard, InstalmentCard } from "./Operations";
 
@@ -19,35 +20,63 @@ function BackLink({ to, label }: { to: string; label: string }) {
   return <Link to={to} className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-text"><ArrowLeft className="size-4" /> {label}</Link>;
 }
 
-const statusBadge = (i: { status: string; balanceMinor: number }) =>
-  <Badge tone={i.status === "issued" ? (i.balanceMinor === 0 ? "success" : "info") : i.status === "void" ? "neutral" : "warning"}>{i.status === "issued" && i.balanceMinor === 0 ? "paid" : i.status}</Badge>;
-
 // ---------- billing home ----------
 
+const FILTERS = ["All", "Draft", "Due", "Part paid", "Paid", "Void"] as const;
+
 export function BillingPage() {
-  const [status, setStatus] = useState("");
-  const list = useApi<InvoiceSummary[]>(`${API}/invoices${status ? `?status=${status}` : ""}`);
+  const t = useT();
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
+  const [q, setQ] = useState("");
+  const list = useApi<InvoiceSummary[]>(`${API}/invoices`);
   const caps = useApi<ClinicCapabilities>(`${API}/me`).data;
+  const all = list.data ?? [];
+  const count = (f: string) => (f === "All" ? all.length : all.filter((i) => invoiceState(i).label === f).length);
+  const needle = q.trim().toLowerCase();
+  const rows = all.filter((i) => (filter === "All" || invoiceState(i).label === filter)
+    && (!needle || `${i.number} ${i.patientName} ${i.mrn}`.toLowerCase().includes(needle)));
+  const currency = all[0]?.currency ?? "INR";
+  const outstanding = all.filter((i) => i.status === "issued").reduce((n, i) => n + i.balanceMinor, 0);
+  const billed = all.filter((i) => i.status === "issued").reduce((n, i) => n + i.totalMinor, 0);
+  const drafts = count("Draft");
   return (
     <div className="space-y-6">
       <BackLink to="/clinic" label="Clinic" />
       <PageHeader icon={<Wallet />} tone="green" illustration="billing" tips={["Create and issue invoices with GST", "Take cash, card or UPI payments", "Credit notes and refunds", "Close the day by payment method"]} title="Billing"
         description="Invoices, payments and credit notes. Issued invoices are never edited: corrections and refunds are credit notes."
         actions={<span className="flex flex-wrap gap-2">
-          <Link className="inline-flex items-center gap-1 text-sm font-medium text-link hover:underline" to="/clinic/price-list"><Tags className="size-4" /> Price list</Link>
-          <Link className="inline-flex items-center gap-1 text-sm font-medium text-link hover:underline" to="/clinic/estimates"><ClipboardList className="size-4" /> Estimates</Link>
-          <Link className="inline-flex items-center gap-1 text-sm font-medium text-link hover:underline" to="/clinic/expenses"><Receipt className="size-4" /> Expenses</Link>
+          <Link className="inline-flex items-center gap-1 text-sm font-medium text-link hover:underline" to="/clinic/price-list"><Tags className="size-4" /> {t("Price list")}</Link>
+          <Link className="inline-flex items-center gap-1 text-sm font-medium text-link hover:underline" to="/clinic/estimates"><ClipboardList className="size-4" /> {t("Estimates")}</Link>
+          <Link className="inline-flex items-center gap-1 text-sm font-medium text-link hover:underline" to="/clinic/expenses"><Receipt className="size-4" /> {t("Expenses")}</Link>
         </span>} />
+      {list.data ? <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard icon={<Receipt />} tone="green" label={t("Billed")} value={money(billed, currency)} hint={t("{n} issued invoices", { n: all.filter((i) => i.status === "issued").length })} />
+        <StatCard icon={<Wallet />} tone="blue" label={t("Still to collect")} value={money(outstanding, currency)} hint={t("{n} invoices with a balance", { n: count("Due") + count("Part paid") })} />
+        <StatCard icon={<ClipboardList />} tone="amber" label={t("Drafts")} value={String(drafts)} hint={drafts ? t("Issue them to collect payment") : t("Nothing waiting")} />
+      </div> : null}
       <DayCloseCard />
-      <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
-        <Card title="Invoices" icon={<Receipt />} tone="green" actions={<div className="flex items-end gap-2"><SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All</option><option value="draft">Draft</option><option value="issued">Issued</option><option value="void">Void</option>
-        </SelectField>
-        <ExportButton fileName={`invoices${status ? `-${status}` : ""}.csv`} header={["Number", "Date", "Patient", "Patient ID", "Status", "Currency", "Total", "Paid", "Balance"]}
-          rows={(list.data ?? []).map((i) => [i.number, i.createdAt.slice(0, 10), i.patientName, i.mrn, i.status, i.currency, (i.totalMinor / 100).toFixed(2), (i.paidMinor / 100).toFixed(2), (i.balanceMinor / 100).toFixed(2)])} />
-        </div>}>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <Card title="Invoices" icon={<Receipt />} tone="green" actions={
+          <ExportButton fileName={`invoices${filter !== "All" ? `-${filter.toLowerCase().replace(" ", "-")}` : ""}.csv`} header={["Number", "Date", "Patient", "Patient ID", "Status", "Currency", "Total", "Paid", "Balance"]}
+            rows={rows.map((i) => [i.number, i.createdAt.slice(0, 10), i.patientName, i.mrn, invoiceState(i).label, i.currency, (i.totalMinor / 100).toFixed(2), (i.paidMinor / 100).toFixed(2), (i.balanceMinor / 100).toFixed(2)])} />}>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <div role="group" aria-label={t("Show")} className="flex flex-wrap gap-1.5">
+              {FILTERS.map((f) => (
+                <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium transition ${filter === f ? "border-green-700/40 bg-green-50 text-green-700" : "border-border bg-surface text-text-muted hover:text-text"}`}>
+                  {t(f)} <span className="rounded-full bg-surface-sunken px-1.5 text-xs tabular-nums">{count(f)}</span>
+                </button>
+              ))}
+            </div>
+            <label className="relative ml-auto min-w-48 flex-1 sm:max-w-64">
+              <span className="sr-only">{t("Search invoices")}</span>
+              <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
+              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Number, patient or ID")}
+                className="w-full rounded-lg border border-border bg-surface py-1.5 pl-8 pr-3 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20" />
+            </label>
+          </div>
           <QueryState error={list.error} isPending={list.isPending} label="invoices" />
-          {list.data ? <InvoiceTable rows={list.data} /> : null}
+          {list.data ? <InvoiceTable rows={rows} /> : null}
         </Card>
         {caps?.reports ? <AccountsExport /> : null}
       </div>
@@ -101,7 +130,7 @@ export function InvoicePage() {
           <PageHeader icon={<Receipt />} tone="green" title={`${gst ? "Tax invoice" : "Invoice"} ${i.number}`}
             actions={i.status !== "draft" ? <div className="flex flex-wrap items-start gap-2"><PdfButton path={`${path}/pdf`} fileName={`${i.number}.pdf`} />
               {i.status === "issued" ? <WhatsAppButton patientId={i.patientId} kind="invoice" id={i.id} /> : null}</div> : undefined}
-            description={<span className="flex flex-wrap items-center gap-2">{i.patientName} · {statusBadge(i)}
+            description={<span className="flex flex-wrap items-center gap-2">{i.patientName} · <InvoiceStateChip invoice={i} />
               {i.issuedAt ? <span>issued {formatDate(i.issuedAt)}</span> : null}
               {gst ? <Badge tone="info">{i.interState ? "IGST (other state)" : "CGST + SGST"}</Badge> : null}</span>} />
           {i.status === "void" ? <Alert tone="warning" title="Void">{i.voidReason}</Alert> : null}

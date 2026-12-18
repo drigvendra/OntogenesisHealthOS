@@ -60,8 +60,8 @@ const analytics = (from: string, to: string) => {
 };
 const invoices = patients.slice(0, 6).map((p, i) => ({
   id: `i-${i + 1}`, number: `INV-2026-${String(301 + i)}`, patientId: p.id, patientName: `${p.givenName} ${p.familyName}`, mrn: p.mrn, currency: "INR",
-  status: i < 4 ? "issued" : "paid", totalMinor: 250_000 + i * 75_000, paidMinor: i < 2 ? 0 : 250_000 + i * 75_000 - (i < 4 ? 50_000 : 0),
-  balanceMinor: i < 2 ? 250_000 + i * 75_000 : i < 4 ? 50_000 : 0, createdAt: at(-i, 11),
+  status: i === 5 ? "draft" : "issued", totalMinor: 250_000 + i * 75_000, paidMinor: i < 2 || i === 5 ? 0 : 250_000 + i * 75_000 - (i < 4 ? 50_000 : 0),
+  balanceMinor: i < 2 || i === 5 ? 250_000 + i * 75_000 : i < 4 ? 50_000 : 0, createdAt: at(-i, 11),
 }));
 const followUps = patients.slice(0, 4).map((p, i) => ({
   id: `f-${i + 1}`, patientId: p.id, patientName: `${p.givenName} ${p.familyName}`, encounterId: null, description: ["Review after RCT", "Suture removal", "Recheck vision", "Crown fitting"][i]!,
@@ -81,6 +81,8 @@ const patientChart = (id: string) => {
 
 type Json = unknown;
 /** Answers for GET requests by path (query string ignored unless a function needs it). */
+const expense = { id: "x-1", spentOn: iso(now), category: "Supplies", description: "Gloves and masks", amountMinor: 185_000, currency: "INR", method: "cash", paidTo: "Medi Supplies (synthetic)", createdAt: at(0, 12), createdByName: "Front desk", voided: false, voidReason: null };
+
 export function respond(url: URL, method: string): { status: number; body?: Json } | null {
   const path = url.pathname;
   const general = /^\/api\/specialty\/general\/patients\/([^/]+)\/record$/.exec(path);
@@ -137,7 +139,7 @@ export function respond(url: URL, method: string): { status: number; body?: Json
       { id: "fb-1", patientId: "p-1", patientName: "Aarav Testwala", practitionerName: "Dr. Nisha Inventa", rating: 5, comment: "Painless root canal, very gentle and explained everything.", respondedAt: at(-1, 18) },
       { id: "fb-2", patientId: "p-2", patientName: "Diya Sampleton", practitionerName: "Dr. Arjun Madeup", rating: 4, comment: "Short wait, friendly staff.", respondedAt: at(-2, 19) },
     ] }),
-    "/api/clinicos/recalls/lapsed": () => patients.slice(4, 8).map((p, i) => ({ patientId: p.id, patientName: `${p.givenName} ${p.familyName}`, mrn: p.mrn, phone: "+91 90000 0000" + i, lastVisitAt: at(-200 - i * 30, 10), lastPractitioner: "Dr. Nisha Inventa" })),
+    "/api/clinicos/recalls/lapsed": () => patients.slice(4, 8).map((p, i) => ({ patientId: p.id, name: `${p.givenName} ${p.familyName}`, mrn: p.mrn, lastVisit: iso(day(-200 - i * 30)), visits: 3 + i, hasMobile: i !== 2, mayContact: i !== 3 })),
     "/api/core/setup": () => ({ required: 6, completed: 4, groups: [{ moduleId: "clinicos.core", moduleName: "ClinicOS", steps: [
       { key: "brand", title: "Add your clinic's name and logo", description: "Shown on every printed document.", done: true, href: "/organization/branding", permission: null, detail: null, optional: false },
       { key: "doctors", title: "Add your doctors", description: "With working hours.", done: true, href: "/clinic/practitioners", permission: null, detail: null, optional: false },
@@ -182,8 +184,11 @@ export function respond(url: URL, method: string): { status: number; body?: Json
       { id: "s-1", name: "Composite resin A2", category: "Consumable", unit: "syringe", quantity: 3, reorderLevel: 5, active: true, updatedAt: at(-1, 10) },
       { id: "s-2", name: "Lignocaine 2% cartridges", category: "Medicine", unit: "box", quantity: 12, reorderLevel: 4, active: true, updatedAt: at(-3, 10) },
     ],
-    "/api/clinicos/expenses": () => [{ id: "x-1", day: iso(now), category: "Supplies", description: "Gloves and masks", amountMinor: 185_000, method: "cash", createdAt: at(0, 12), createdByName: "Front desk", voidedAt: null, voidReason: null }],
-    "/api/clinicos/day-close": () => ({ day: iso(now), cashInMinor: 1_250_000, cashRefundsMinor: 0, cashExpensesMinor: 185_000, expectedCashMinor: 1_065_000, closing: null }),
+    "/api/clinicos/expenses": () => [expense],
+    "/api/clinicos/day-close": () => ({ day: iso(now), currency: "INR", expensesMinor: 185_000, cashExpensesMinor: 185_000, expectedCashMinor: 1_065_000, closing: null,
+      collections: { timeZone: "Asia/Kolkata", receivedMinor: 2_150_000, refundedMinor: 0, netMinor: 2_150_000, receipts: 9, creditNotes: 0,
+        methods: [{ method: "cash", receivedMinor: 1_250_000, refundedMinor: 0, count: 5 }, { method: "upi", receivedMinor: 650_000, refundedMinor: 0, count: 3 }, { method: "card", receivedMinor: 250_000, refundedMinor: 0, count: 1 }] },
+      expenses: [expense] }),
     "/api/clinicos/instalments/due": () => [],
     "/api/clinicos/preferences": () => ({ currency: "INR", paperSize: "A4", estimateValidDays: 30, appointmentMinutes: 15 }),
     "/api/clinicos/estimates": () => [],

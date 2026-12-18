@@ -14,6 +14,9 @@ const pages: [string, string][] = [
   ["practitioners", "/clinic/practitioners"], ["export", "/organization/export"], ["plan-billing", "/organization/billing"], ["structure", "/structure"], ["members", "/members"], ["modules", "/modules"], ["licenses", "/licenses"], ["configuration", "/configuration"], ["audit", "/audit"], ["documents", "/documents"], ["workflows", "/workflows"], ["vitals", "/clinic/general/patients/p-1"], ["certificates", "/clinic/general"], ["rx-templates", "/clinic/prescription-templates"], ["not-found", "/clinic/nothing-here"],
   ["public-booking", "/book/sunrise"], ["public-feedback", "/feedback/sunrise/AbCdEfGhIjKlMnOpQrStUvWx"],
 ];
+// TOUR_PAGES=billing,recalls limits a run to those pages (quicker while working on them).
+const only = process.env.TOUR_PAGES?.split(",").map((p) => p.trim()).filter(Boolean);
+const toured = only?.length ? pages.filter(([name]) => only.includes(name)) : pages;
 const sizes = [["phone", 390, 844], ["tablet", 820, 1180], ["laptop", 1366, 768]] as const;
 
 for (const theme of ["light", "dark"] as const) {
@@ -30,7 +33,7 @@ for (const theme of ["light", "dark"] as const) {
       });
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));
-      for (const [name, path] of pages) {
+      for (const [name, path] of toured) {
         await page.goto(path);
         await page.waitForLoadState("networkidle");
         await page.waitForTimeout(300);
@@ -38,6 +41,8 @@ for (const theme of ["light", "dark"] as const) {
         // Nothing may stick out sideways on any size.
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect.soft(overflow, `${name} scrolls sideways by ${overflow}px at ${size}`).toBeLessThanOrEqual(1);
+        // The error boundary swallows render crashes, so look for its screen too.
+        expect.soft(await page.getByText("This page ran into a problem").count(), `${name} crashed at ${size}`).toBe(0);
       }
       expect.soft(errors, "page errors").toEqual([]);
     });
